@@ -1025,6 +1025,7 @@
     if (z < SEA_EDGE) return Math.hypot(x - BAA.x, z - BAA.z) < 90 ? 'Burj Al Arab Island' : 'Arabian Gulf';
     if (Math.hypot(x - BK.x, z - BK.z) < 110) return 'Downtown Dubai';
     if (Math.abs(z) < 9 && Math.abs(cx) <= 14) return 'Sheikh Zayed Road';
+    if (zoneOf(cx, cz) === 'military') return 'Military Base';
     switch (zoneOf(cx, cz)) {
       case 'beach': return cx <= -8 ? 'JBR Beach' : 'Jumeirah Beach';
       case 'jumeirah': return 'Jumeirah';
@@ -8621,6 +8622,725 @@
     }, 400);
   }
   // </TRAVEL2>
+  // <MILITARY>
+  // ================= Military base: a fenced compound with soldiers and tanks, and a tank you can drive =================
+  // Dubai chunks cx 12..15, cz 4..6 (world x 920..1240, z 280..520). The city roads stop at the fence; the main gate faces west on the z = 400 road.
+  const MB = { x0: 920, x1: 1240, z0: 280, z1: 520, cx0: 12, cx1: 15, cz0: 4, cz1: 6, gz0: 392, gz1: 408 };
+  const inBaseChunk = (cx, cz) => WORLD.id === 'dubai' && cx >= MB.cx0 && cx <= MB.cx1 && cz >= MB.cz0 && cz <= MB.cz1;
+  const inBase = (x, z, m = 0) => WORLD.id === 'dubai' && x > MB.x0 - m && x < MB.x1 + m && z > MB.z0 - m && z < MB.z1 + m;
+  const baseDist = (x, z) => Math.hypot(Math.max(MB.x0 - x, 0, x - MB.x1), Math.max(MB.z0 - z, 0, z - MB.z1));
+  const GATE_IN = { x: 934, z: 400 }, GATE_OUT = { x: 904, z: 400 };
+
+  // ---- materials ----
+  const camoTex = canvasTex(64, 64, (g) => {
+    g.fillStyle = '#5b6b3a'; g.fillRect(0, 0, 64, 64);
+    const cs = ['#3f4a29', '#7a7a4f', '#2f3522', '#6b5d3c'];
+    for (let i = 0; i < 46; i++) { g.fillStyle = cs[i % 4]; g.beginPath(); g.ellipse(Math.random() * 64, Math.random() * 64, 3 + Math.random() * 7, 2 + Math.random() * 5, Math.random() * 3, 0, 7); g.fill(); }
+  });
+  const CAMO = new THREE.MeshLambertMaterial({ map: camoTex });
+  const tankTex = canvasTex(128, 128, (g) => {
+    g.fillStyle = '#55613a'; g.fillRect(0, 0, 128, 128);
+    const cs = ['#414b2b', '#6d6a45', '#3a3f28'];
+    for (let i = 0; i < 40; i++) { g.fillStyle = cs[i % 3]; g.beginPath(); g.ellipse(Math.random() * 128, Math.random() * 128, 8 + Math.random() * 14, 5 + Math.random() * 8, Math.random() * 3, 0, 7); g.fill(); }
+  });
+  const TANK_GREEN = new THREE.MeshLambertMaterial({ map: tankTex });
+  const TANK_DARK = mat(0x2a2d24), TRACK_M = mat(0x1e1f1b), HELMET = mat(0x4b5430), VEST = mat(0x3d432a);
+  const MB_GROUND = mat(0x8f8b73), MB_PARADE = mat(0xa9a593), MB_WALL = mat(0xc9b98f), MB_ROOF = mat(0x56633c), MB_OLIVE = mat(0x4f5a34);
+  const MB_METAL = mat(0x7c8087), MB_SAND = mat(0xb8a679), MB_CRATE = mat(0x6b5a35), MB_DOOR = mat(0x2a2d24), MB_HANGAR = mat(0x8c9196);
+  const fenceTex = canvasTex(64, 64, (g) => {
+    g.clearRect(0, 0, 64, 64); g.strokeStyle = 'rgba(190,196,204,0.95)'; g.lineWidth = 3;
+    for (let i = -64; i < 128; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 64, 64); g.stroke(); g.beginPath(); g.moveTo(i + 64, 0); g.lineTo(i, 64); g.stroke(); }
+  });
+  const FENCE_M = new THREE.MeshLambertMaterial({ map: fenceTex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide });
+  const wireTex = canvasTex(64, 32, (g) => {
+    g.clearRect(0, 0, 64, 32); g.strokeStyle = 'rgba(210,214,220,0.95)'; g.lineWidth = 2;
+    for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(8 + i * 16, 16, 9, 13, 0, 0, 7); g.stroke(); }
+  });
+  const WIRE_M = new THREE.MeshLambertMaterial({ map: wireTex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide });
+  const BEAM_M = new THREE.MeshBasicMaterial({ color: 0xfff6d0, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+  const flagTex = canvasTex(96, 48, (g) => {
+    g.fillStyle = '#ff0000'; g.fillRect(0, 0, 26, 48);
+    g.fillStyle = '#00732f'; g.fillRect(26, 0, 70, 16); g.fillStyle = '#ffffff'; g.fillRect(26, 16, 70, 16); g.fillStyle = '#000000'; g.fillRect(26, 32, 70, 16);
+  });
+  const FLAG_M = new THREE.MeshLambertMaterial({ map: flagTex, side: THREE.DoubleSide });
+  const WHEEL_GEO = new THREE.CylinderGeometry(0.42, 0.42, 0.55, 10).rotateZ(Math.PI / 2);
+
+  // ---- the base plan: every piece in world coordinates; each chunk builds the pieces whose centre lies in it ----
+  const TOWERS = [[932, 292], [1080, 292], [1228, 292], [932, 508], [1080, 508], [1228, 508]];
+  const BARRACKS = [[975, 315], [975, 340], [1030, 315], [1030, 340]];
+  const HANGARS = [[1170, 316], [1170, 354]];
+  const TANK_SLOTS = [{ x: 1150, z: 425 }, { x: 1150, z: 437 }, { x: 1150, z: 449 }];
+  const MB_ANIM = new Map();   // chunk key -> animated meshes (searchlights, flag, barrier)
+  function inChunk(cx, cz, x, z) { return x >= cx * CH - CH / 2 && x < cx * CH + CH / 2 && z >= cz * CH - CH / 2 && z < cz * CH + CH / 2; }
+  function buildBaseChunk(cx, cz) {
+    const g = new THREE.Group(), ox = cx * CH, oz = cz * CH;
+    g.position.set(ox, 0, oz);
+    const cols = [], anim = [];
+    planBase(cx, cz, g, cols, anim);
+    mergeStatic(g);
+    scene.add(g);
+    MB_ANIM.set(key(cx, cz), { g, anim });
+    return { g, cols };
+  }
+  const MB_COLS = new Map();
+  function baseColsFor(cx, cz) {
+    const k = key(cx, cz);
+    if (!MB_COLS.has(k)) { const cols = []; planBase(cx, cz, null, cols, null); MB_COLS.set(k, cols); }
+    return MB_COLS.get(k);
+  }
+  function planBase(cx, cz, g, cols, anim) {
+    const ox = cx * CH, oz = cz * CH, X0 = ox - CH / 2, X1 = ox + CH / 2, Z0 = oz - CH / 2, Z1 = oz + CH / 2;
+    const col = (wx, wz, w, d, h) => cols.push({ minX: wx - w / 2, maxX: wx + w / 2, minZ: wz - d / 2, maxZ: wz + d / 2, h });
+    const B = (w, h, d, m, wx, y, wz, ry) => { if (!g) return null; const b = box(w, h, d, m, wx - ox, y, wz - oz, g); if (ry) b.rotation.y = ry; return b; };
+    const P = (geo, m, wx, y, wz, ry) => (g ? put(g, geo, m, wx - ox, y, wz - oz, ry || 0) : null);
+    const S = (w, h, m, wx, y, wz, ry) => (g ? sign(g, w, h, m, wx - ox, y, wz - oz, ry) : null);
+    const rect = (x0, x1, z0, z1, m, y) => {      // a flat rectangle clipped to this chunk
+      const a = Math.max(x0, X0), b = Math.min(x1, X1), c = Math.max(z0, Z0), d = Math.min(z1, Z1);
+      if (g && a < b && c < d) plane(g, b - a, d - c, m, (a + b) / 2 - ox, y, (c + d) / 2 - oz);
+    };
+    const here = (x, z) => inChunk(cx, cz, x, z);
+    if (g) { const gr = new THREE.Mesh(G.ground, MB_GROUND); gr.receiveShadow = true; g.add(gr); }
+    // internal roads and the parade ground
+    rect(MB.x0, 1212, 395, 405, ASPHALT, 0.02);
+    rect(1075, 1085, 300, 500, ASPHALT, 0.02);
+    rect(1035, 1075, 438, 468, MB_PARADE, 0.025);
+    rect(1100, 1135, 305, 368, MB_PARADE, 0.025);
+    // the fence: posts, chain link, razor wire on top; a gap for the gate on the west side
+    const fenceRun = (ax, az, bx, bz, outward) => {
+      // a straight run from a to b, clipped to this chunk, with collision
+      const horiz = az === bz, lo = horiz ? Math.max(Math.min(ax, bx), X0) : Math.max(Math.min(az, bz), Z0), hi = horiz ? Math.min(Math.max(ax, bx), X1) : Math.min(Math.max(az, bz), Z1);
+      if (hi - lo < 0.1) return;
+      if (horiz ? !(az >= Z0 - 0.5 && az <= Z1 + 0.5) : !(ax >= X0 - 0.5 && ax <= X1 + 0.5)) return;
+      const L = hi - lo, mid = (lo + hi) / 2, fx = horiz ? mid : ax, fz = horiz ? az : mid;
+      col(fx, fz, horiz ? L : 0.6, horiz ? 0.6 : L, 4.6);
+      if (!g) return;
+      const geo = new THREE.PlaneGeometry(L, 4); const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * L / 2, uv.getY(i) * 2);
+      const fm = P(geo, FENCE_M, fx, 2.2, fz, horiz ? 0 : Math.PI / 2); fm.castShadow = false;
+      const wgeo = new THREE.PlaneGeometry(L, 0.9); const wuv = wgeo.attributes.uv;
+      for (let i = 0; i < wuv.count; i++) wuv.setXY(i, wuv.getX(i) * L / 1.6, wuv.getY(i));
+      const wm = P(wgeo, WIRE_M, fx + (horiz ? 0 : outward * 0.25), 4.55, fz + (horiz ? outward * 0.25 : 0), horiz ? 0 : Math.PI / 2); wm.castShadow = false;
+      wm.rotation.order = 'YXZ'; wm.rotation.x = outward * 0.45;      // the coil leans outwards
+      for (let s = Math.ceil(lo / 6) * 6; s <= hi; s += 6) B(0.16, 4.9, 0.16, MB_METAL, horiz ? s : ax, 2.45, horiz ? az : s);
+    };
+    fenceRun(MB.x0, MB.z0, MB.x1, MB.z0, -1);
+    fenceRun(MB.x0, MB.z1, MB.x1, MB.z1, 1);
+    fenceRun(MB.x1, MB.z0, MB.x1, MB.z1, 1);
+    fenceRun(MB.x0, MB.z0, MB.x0, MB.gz0, -1);
+    fenceRun(MB.x0, MB.gz1, MB.x0, MB.z1, -1);
+    // warning signs on the outside of the fence
+    if (g) {
+      const warn = labelMat('RESTRICTED AREA · MILITARY ZONE', '#ffffff', '#b3141d', 640, 96, 40);
+      for (let z = 300; z < 520; z += 40) if (here(MB.x0 - 0.4, z) && (z < MB.gz0 - 8 || z > MB.gz1 + 8)) S(6, 0.9, warn, MB.x0 - 0.4, 2.6, z, -Math.PI / 2);
+      for (let z = 300; z < 520; z += 40) if (here(MB.x1 + 0.4 - 0.01, z)) S(6, 0.9, warn, MB.x1 + 0.4, 2.6, z, Math.PI / 2);
+      for (let x = 940; x < 1240; x += 40) { if (here(x, MB.z0 - 0.4)) S(6, 0.9, warn, x, 2.6, MB.z0 - 0.4, Math.PI); if (here(x, MB.z1 + 0.4 - 0.01)) S(6, 0.9, warn, x, 2.6, MB.z1 + 0.4, 0); }
+    }
+    // the main gate: pillars, a barrier, a guard booth, sandbags and a big sign
+    if (here(MB.x0 + 0.5, 400)) {
+      for (const z of [MB.gz0 - 0.7, MB.gz1 + 0.7]) { B(1.4, 5.4, 1.4, MB_WALL, MB.x0, 2.7, z); col(MB.x0, z, 1.4, 1.4, 5.4); B(1.6, 0.4, 1.6, MB_OLIVE, MB.x0, 5.6, z); }
+      B(0.5, 0.6, 18, MB_OLIVE, MB.x0, 6.1, 400);
+      S(10, 1.4, labelMat('MILITARY BASE · NO ENTRY', '#ffffff', '#2f3a20', 640, 90, 42), MB.x0 - 0.3, 6.1, 400, -Math.PI / 2);
+      B(3.6, 3, 3.6, MB_WALL, 931, 1.5, 386); col(931, 386, 3.6, 3.6, 3.2);
+      B(3.62, 1.1, 3.62, GLASS, 931, 2.1, 386); B(4.2, 0.3, 4.2, MB_OLIVE, 931, 3.15, 386);
+      if (g) {
+        const arm = new THREE.Group(); arm.position.set(MB.x0 + 1.4 - ox, 1.05, MB.gz0 - oz); g.add(arm);
+        const bar = box(0.18, 0.18, 15.6, mat(0xd8d8d8), 0, 0, 7.8, arm); bar.userData.keep = true;
+        for (let i = 0; i < 5; i++) { const r = box(0.2, 0.2, 1.4, mat(0xc8102e), 0, 0, 1.5 + i * 3, arm); r.userData.keep = true; }
+        B(0.5, 1.2, 0.5, MB_METAL, MB.x0 + 1.4, 0.6, MB.gz0 - 0.4);
+        anim.push({ kind: 'barrier', o: arm });
+      }
+      for (const [x, z] of [[925, 381], [925, 419], [937, 381], [937, 419]]) { B(3.2, 0.9, 1.1, MB_SAND, x, 0.45, z); B(3.0, 0.45, 1.0, MB_SAND, x, 1.12, z); col(x, z, 3.2, 1.1, 1.3); }
+    }
+    // watchtowers with searchlights
+    for (const [x, z] of TOWERS) {
+      if (!here(x, z)) continue;
+      col(x, z, 3.8, 3.8, 12);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(0.32, 9.2, 0.32, MB_OLIVE, x + sx * 1.7, 4.6, z + sz * 1.7);
+      B(4.6, 0.3, 4.6, MB_OLIVE, x, 9.15, z);
+      for (const [dx, dz, w, d] of [[0, -2.2, 4.6, 0.2], [0, 2.2, 4.6, 0.2], [-2.2, 0, 0.2, 4.6], [2.2, 0, 0.2, 4.6]]) B(w, 1.1, d, MB_OLIVE, x + dx, 9.85, z + dz);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(0.16, 2.3, 0.16, MB_OLIVE, x + sx * 2.15, 10.6, z + sz * 2.15);
+      B(5.4, 0.3, 5.4, MB_ROOF, x, 11.85, z);
+      for (let i = 0; i < 7; i++) B(0.5, 0.06, 0.12, MB_METAL, x + 1.9, 1.0 + i * 1.2, z + 1.95);
+      B(0.7, 0.5, 0.7, MB_METAL, x, 12.25, z);
+      if (g) {
+        const pivot = new THREE.Group(); pivot.position.set(x - ox, 12.3, z - oz); g.add(pivot);
+        const lamp = box(0.6, 0.6, 0.9, LAMP, 0, 0, -0.4, pivot); lamp.userData.keep = true;
+        const beam = new THREE.Mesh(new THREE.ConeGeometry(4.2, 36, 14, 1, true).translate(0, -18, 0).rotateX(-Math.PI / 2 + 0.34), BEAM_M);
+        beam.userData.keep = true; beam.userData.own = true; beam.castShadow = false; pivot.add(beam);
+        anim.push({ kind: 'light', o: pivot, beam, ph: x * 0.013 + z * 0.007 });
+      }
+      for (const [dx, dz] of [[-3.2, 0], [3.2, 0]]) { B(1.0, 0.8, 3.4, MB_SAND, x + dx, 0.4, z + dz); }
+    }
+    // barracks
+    for (const [x, z] of BARRACKS) {
+      if (!here(x, z)) continue;
+      B(30, 4.6, 10, MB_WALL, x, 2.3, z); col(x, z, 30, 10, 4.6);
+      B(31, 0.4, 11, MB_ROOF, x, 4.8, z);
+      for (let i = -3; i <= 3; i++) { B(1.6, 1.0, 0.1, MB_DOOR, x + i * 4, 2.7, z + 5.02); B(1.6, 1.0, 0.1, MB_DOOR, x + i * 4, 2.7, z - 5.02); }
+      B(1.8, 2.6, 0.12, MB_DOOR, x - 13, 1.3, z + 5.04);
+      if (z === 315) S(8, 1.0, labelMat('BARRACKS', '#ffffff', '#2f3a20', 384, 64, 40), x, 4.0, z + 5.1, 0);
+    }
+    // command HQ with a flag on the parade ground
+    if (here(985, 470)) {
+      B(30, 8, 16, MB_WALL, 985, 4, 470); col(985, 470, 30, 16, 8);
+      B(31, 0.5, 17, MB_ROOF, 985, 8.25, 470);
+      for (let i = -3; i <= 3; i++) for (const y of [2.2, 5.6]) B(2.2, 1.4, 0.1, GLASS, 985 + i * 4, y, 461.95);
+      B(3.4, 3, 0.14, MB_DOOR, 985, 1.5, 461.9);
+      S(12, 1.4, labelMat('COMMAND HQ', '#ffffff', '#2f3a20', 512, 64, 44), 985, 7.0, 461.85, Math.PI);
+      for (const x of [972, 998]) { B(3.4, 0.9, 1.1, MB_SAND, x, 0.45, 458); col(x, 458, 3.4, 1.1, 1.0); }
+    }
+    if (here(1055, 432)) {
+      P(new THREE.CylinderGeometry(0.12, 0.16, 14, 8), MB_METAL, 1055, 7, 432);
+      col(1055, 432, 0.6, 0.6, 14);
+      if (g) {
+        const fp = new THREE.Group(); fp.position.set(1055 - ox, 12.6, 432 - oz); g.add(fp);
+        const flag = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.1).translate(2.1, 0, 0), FLAG_M); flag.userData.keep = true; flag.userData.own = true; fp.add(flag);
+        anim.push({ kind: 'flag', o: fp });
+      }
+    }
+    // hangars
+    for (const [x, z] of HANGARS) {
+      if (!here(x, z)) continue;
+      const half = new THREE.CylinderGeometry(15, 15, 40, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2);
+      P(half, MB_HANGAR, x, 0, z, Math.PI / 2);
+      col(x, z, 40, 28, 13);
+      B(0.3, 10, 22, MB_DOOR, x - 20.05, 5, z);
+      S(14, 1.6, labelMat('HANGAR ' + (z < 330 ? '1' : '2'), '#ffffff', '#2f3a20', 384, 64, 42), x - 20.3, 11.5, z, -Math.PI / 2);
+    }
+    // helipad
+    if (here(1190, 470)) {
+      if (g) {
+        plane(g, 22, 22, MB_PARADE, 1190 - ox, 0.03, 470 - oz);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(8.4, 9.2, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf2c230 })); ring.position.set(1190 - ox, 0.05, 470 - oz); own(ring); g.add(ring);
+        const hM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        plane(g, 1.2, 7, hM, 1187.4 - ox, 0.06, 470 - oz); plane(g, 1.2, 7, hM, 1192.6 - ox, 0.06, 470 - oz); plane(g, 4, 1.2, hM, 1190 - ox, 0.06, 470 - oz);
+      }
+    }
+    // army trucks and jeeps parked by the hangars
+    const truck = (x, z) => {
+      if (!here(x, z)) return;
+      B(2.5, 1.9, 2.2, MB_OLIVE, x, 1.6, z - 3.0); B(2.52, 0.8, 0.1, GLASS, x, 2.0, z - 4.12);
+      B(2.5, 0.5, 5.6, MB_OLIVE, x, 0.95, z + 0.9); B(2.6, 2.3, 5.4, MB_ROOF, x, 2.35, z + 1.0);
+      for (const sx of [-1, 1]) for (const wz of [-3.0, 0.4, 2.6]) P(WHEEL_GEO, TRACK_M, x + sx * 1.15, 0.45, z + wz);
+      col(x, z, 2.7, 8.2, 3.5);
+    };
+    const jeep = (x, z) => {
+      if (!here(x, z)) return;
+      B(1.9, 0.9, 4.2, MB_OLIVE, x, 0.95, z); B(1.8, 0.6, 1.6, MB_OLIVE, x, 1.65, z + 0.6); B(1.82, 0.55, 0.08, GLASS, x, 1.75, z - 0.6);
+      for (const sx of [-1, 1]) for (const wz of [-1.4, 1.4]) P(WHEEL_GEO, TRACK_M, x + sx * 0.95, 0.42, z + wz);
+      col(x, z, 2.0, 4.4, 2.0);
+    };
+    truck(1106, 320); truck(1116, 320); truck(1126, 320); jeep(1106, 350); jeep(1114, 350); jeep(1122, 350);
+    // fuel tanks, ammo crates and lamps
+    for (const [x, z] of [[1218, 338], [1218, 356]]) if (here(x, z)) { P(new THREE.CylinderGeometry(4, 4, 6, 16), mat(0xd9d5c6), x, 3, z); col(x, z, 8, 8, 6); }
+    for (const [x, z] of [[1192, 330], [1194, 334], [1192, 338], [1060, 330], [1062, 334]]) if (here(x, z)) { B(1.6, 1.1, 1.1, MB_CRATE, x, 0.55, z); col(x, z, 1.6, 1.1, 1.1); }
+    for (let x = 950; x < 1210; x += 30) if (here(x, 392)) {
+      P(G.pole, mat(0x4a4f57), x, 3.25, 392); if (g) { const l = new THREE.Mesh(G.lamp, LAMP); l.position.set(x - ox, 6.4, 392.9 - oz); g.add(l); }
+      col(x, 392, 0.4, 0.4, 6.5);
+    }
+  }
+
+  // ---- claim the base chunks: no city roads, no city buildings ----
+  const zoneOfM0 = zoneOf;
+  zoneOf = function (cx, cz) { return inBaseChunk(cx, cz) ? 'military' : zoneOfM0(cx, cz); };
+  const chunkLayoutM0 = chunkLayout;
+  chunkLayout = function (cx, cz) { return inBaseChunk(cx, cz) ? [] : chunkLayoutM0(cx, cz); };
+  const layoutColsM0 = layoutCols;
+  layoutCols = function (cx, cz) { return inBaseChunk(cx, cz) ? baseColsFor(cx, cz) : layoutColsM0(cx, cz); };
+  const buildChunkM0 = buildChunk;
+  buildChunk = function (cx, cz) { return inBaseChunk(cx, cz) ? buildBaseChunk(cx, cz) : buildChunkM0(cx, cz); };
+  const streetAtM0 = streetAt;
+  streetAt = function (x, z) { return inBase(x, z) ? 'Restricted Area' : streetAtM0(x, z); };
+  const staticPoisM0 = staticPois;
+  staticPois = function () {
+    const L = staticPoisM0();
+    if (WORLD.id === 'dubai' && !L.some((p) => p.k === 'military')) {
+      try { POI_COL.military = '#8a9a4a'; POI_ICON.military = 'A'; } catch (e) {}
+      L.push({ n: 'Military Base', x: 1080, z: 400, k: 'military', major: true });
+    }
+    return L;
+  };
+  // traffic and people never wander inside the fence
+  const placeTrafficM0 = placeTraffic;
+  placeTraffic = function (t, near) {
+    for (let i = 0; i < 6; i++) { placeTrafficM0(t, near); if (!inBase(t.x, t.z, 8)) return; }
+    t.x = MB.x0 - 40; t.z = 403.5; t.f = { x: -1, z: 0 }; t.h = Math.atan2(1, 0);
+  };
+  const placePedM0 = placePed;
+  placePed = function (p, near) {
+    for (let i = 0; i < 6; i++) { placePedM0(p, near); if (!inBase(p.x, p.z, 4)) return; }
+    p.x = MB.x0 - 30; p.z = 391; p.hum.g.position.set(p.x, 0, p.z);
+  };
+
+  // ================= Soldiers =================
+  const army = [];
+  const MS = { t: 0, active: false, alarm: false, alarmT: 0, warned: false, wasInside: false, sirenT: 0, reinT: 0, tankT: 0, cool: 0, spawned: 0 };
+  function makeSoldier(x, z, h, opts = {}) {
+    const hum = makeHuman(0x5b6b3a, 0x4a4f35, pick(SKINS), false);
+    hum.g.traverse((m) => { if (m.isMesh && (m.userData.role === 'shirt' || m.userData.role === 'pants')) m.material = CAMO; });
+    box(0.5, 0.18, 0.5, HELMET, 0, 1.12, 0, hum.upper); box(0.54, 0.06, 0.24, HELMET, 0, 1.05, -0.28, hum.upper);
+    box(0.6, 0.48, 0.36, VEST, 0, 0.42, 0, hum.upper);
+    hum.hand.add(gunModel('rifle'));
+    hum.armR.rotation.x = 0.3; hum.armL.rotation.x = 0.5;
+    const o = { hum, x, z, h, y: opts.y || 0, hp: 120, maxHp: 120, state: opts.state || 'guard', dead: false, inCar: false, fireT: rand(0.3, 1.2), phase: Math.random() * 6, deadT: 0, post: { x, z, h }, tower: !!opts.tower, route: opts.route || null, ri: 0, soldier: true };
+    hum.g.position.set(x, o.y, z); hum.g.rotation.y = h; scene.add(hum.g);
+    army.push(o);
+    return o;
+  }
+  function dropSoldier(i) {
+    const o = army[i];
+    scene.remove(o.hum.g); disposeTree(o.hum.g);
+    if (o.blood) scene.remove(o.blood);
+    army.splice(i, 1);
+  }
+  const PATROL = [[938, 300], [1222, 300], [1222, 500], [938, 500]];
+  function activateBase() {
+    MS.active = true;
+    const outward = (x, z) => Math.atan2(-(x - 1080), -(z - 400));
+    TOWERS.forEach(([x, z]) => makeSoldier(x, z, outward(x, z), { y: 9.3, tower: true }));
+    makeSoldier(928, 384, Math.PI / 2); makeSoldier(928, 416, Math.PI / 2);
+    makeSoldier(940, 300, 0, { state: 'patrol', route: PATROL }).ri = 1;
+    makeSoldier(1222, 500, 0, { state: 'patrol', route: PATROL }).ri = 3;
+    makeSoldier(985, 457, Math.PI); makeSoldier(1142, 338, Math.PI / 2);
+    for (const s of TANK_SLOTS) if (!mTanks.some((v) => !v.dead && Math.hypot(v.x - s.x, v.z - s.z) < 4)) spawnTank(s.x, s.z, Math.PI / 2, false);
+  }
+  function deactivateBase(all) {
+    MS.active = false; MS.alarm = false;
+    for (let i = army.length - 1; i >= 0; i--) dropSoldier(i);
+    if (all) { for (const v of mTanks.slice()) if (v !== current && vehicles.includes(v)) removeVehicle(v); mTanks.length = 0; }
+  }
+  function raiseAlarm() {
+    if (!MS.alarm) {
+      toast('RESTRICTED AREA! The army is attacking you.', 'fail', 4500);
+      beep([880, 660, 880, 660], 1.2, 'square', 0.06);
+      MS.reinT = 2; MS.tankT = 1; MS.spawned = 0;
+    }
+    MS.alarm = true; MS.alarmT = 50;
+    stars = 5; wantedT = Math.max(wantedT, WANTED_TIME); lastCrime = performance.now() / 1000;
+    for (const o of army) if (!o.dead) o.state = 'engage';
+    for (const v of mTanks) if (!v.dead && v !== current && !v.army) crewTank(v);
+  }
+  // A soldier's way to the player: through the gate when the fence is in the way
+  function routeTo(x, z, T) {
+    const a = inBase(x, z, -0.5), b = inBase(T.x, T.z, -0.5);
+    if (a === b) return T;
+    if (a) return Math.hypot(x - GATE_IN.x, z - GATE_IN.z) < 5 ? GATE_OUT : GATE_IN;
+    return Math.hypot(x - GATE_OUT.x, z - GATE_OUT.z) < 5 ? GATE_IN : GATE_OUT;
+  }
+  const _from = new THREE.Vector3(), _to = new THREE.Vector3(), _dir = new THREE.Vector3();
+  const onFence = (p) => Math.abs(p.x - MB.x0) < 0.8 || Math.abs(p.x - MB.x1) < 0.8 || Math.abs(p.z - MB.z0) < 0.8 || Math.abs(p.z - MB.z1) < 0.8;
+  function soldierShoot(o, T, ty, d) {
+    const f = fwd(o.h);
+    _from.set(o.x + f.x * 0.7 - f.z * 0.36, 1.5 + o.y, o.z + f.z * 0.7 + f.x * 0.36);
+    _to.set(T.x, ty, T.z);
+    _dir.copy(_to).sub(_from); const len = _dir.length(); _dir.normalize();
+    const wall = castRay(_from, _dir, len, null, true);
+    if (wall.type === 'building' && wall.t < len - 1.5 && !onFence(wall.point)) return;
+    const chance = clamp(0.55 - d * 0.007, 0.2, 0.52) * (mode === 'drive' ? 0.8 : 1);
+    const hitP = Math.random() < chance;
+    const end = hitP ? _to : new THREE.Vector3(_to.x + rand(-1.6, 1.6), _to.y + rand(-0.5, 1), _to.z + rand(-1.6, 1.6));
+    tracer(_from, end);
+    emit(_from.x, _from.y, _from.z, { color: 0xffd27a, life: 0.05, size: 0.5, add: true });
+    if (d < 80) shot(1100, 0.12, clamp(0.3 - d / 160, 0.04, 0.28));
+    if (hitP) {
+      if (mode === 'drive' && current && current.spec.tank && !current.dead) damageVehicle(current, 4, false, 'bullet', _to);
+      else damagePlayer(5);   // army rifles hit harder than police pistols
+    }
+  }
+  function updateSoldiers(dt, combat) {
+    const T = focus(), ty = mode === 'drive' && current ? (current.spec.H || 1.2) * 0.6 : 1.3;
+    for (let i = army.length - 1; i >= 0; i--) {
+      const o = army[i];
+      if (o.dead) { o.deadT += dt; if (o.deadT > 25) dropSoldier(i); continue; }
+      let mx = 0, mz = 0, sp = 0;
+      const dx = T.x - o.x, dz = T.z - o.z, d = Math.hypot(dx, dz);
+      if (o.state === 'engage') {
+        if (!o.tower) {
+          const far = baseDist(o.x, o.z) > 160;
+          if (far && !inBase(T.x, T.z)) { o.state = 'return'; continue; }
+          if (d > 15) { const w = routeTo(o.x, o.z, T), wx = w.x - o.x, wz = w.z - o.z, wl = Math.hypot(wx, wz) || 1; mx = wx / wl; mz = wz / wl; sp = 5.4; }
+        }
+        o.h = sp ? Math.atan2(-mx, -mz) : Math.atan2(-dx, -dz);
+        o.hum.armR.rotation.x = sp ? 0.7 : Math.PI / 2; o.hum.armL.rotation.x = sp ? 0.5 : 1.25;
+        o.fireT -= dt;
+        if (combat && o.fireT <= 0 && d < (o.tower ? 95 : 65)) {
+          o.fireT = rand(0.55, 0.95);
+          if (sp) o.fireT += 0.4;
+          o.h = Math.atan2(-dx, -dz);
+          soldierShoot(o, T, ty, d);
+        }
+      } else if (o.state === 'patrol' && o.route) {
+        const [px, pz] = o.route[o.ri], wx = px - o.x, wz = pz - o.z, wl = Math.hypot(wx, wz);
+        if (wl < 1.5) o.ri = (o.ri + 1) % o.route.length;
+        else { mx = wx / wl; mz = wz / wl; sp = 1.7; }
+        o.h = Math.atan2(-mx, -mz);
+        o.hum.armR.rotation.x = 0.3;
+      } else if (o.state === 'return') {
+        const w = routeTo(o.x, o.z, o.post), wx = w.x - o.x, wz = w.z - o.z, wl = Math.hypot(wx, wz);
+        if (wl < 1.2 && w === o.post) { o.state = o.route ? 'patrol' : 'guard'; o.h = o.post.h; }
+        else { mx = wx / (wl || 1); mz = wz / (wl || 1); sp = 3.2; o.h = Math.atan2(-mx, -mz); }
+        o.hum.armR.rotation.x = 0.3; o.hum.armL.rotation.x = 0.5;
+      } else {
+        o.h = o.post.h + Math.sin(MS.t * 0.4 + o.phase) * 0.5;      // guards scan slowly
+        o.hum.armR.rotation.x = 0.3; o.hum.armL.rotation.x = 0.5;
+      }
+      if (sp > 0) {
+        const r = resolve(o.x + mx * sp * dt, o.z + mz * sp * dt, 0.35);
+        o.x = r.x; o.z = r.z;
+        o.phase += dt * sp * 2.2; animWalk(o.hum, o.phase, sp > 3 ? 0.9 : 0.5);
+      } else { o.hum.legL.rotation.x = o.hum.legR.rotation.x = 0; }
+      o.hum.g.position.set(o.x, o.y, o.z); o.hum.g.rotation.y = o.h;
+      // a car that ploughs into a soldier at speed knocks him down
+      if (current && mode === 'drive' && !o.tower && Math.abs(current.speed) > 9 && Math.hypot(current.x - o.x, current.z - o.z) < current.r * 0.85) { killHuman(o); if (!MS.alarm) raiseAlarm(); }
+    }
+  }
+
+  // ================= Tanks =================
+  const TANK = { num: '7001', name: 'Army Tank', group: 'Military', kind: 'tank', tank: true, tpl: 'boxy', color: 0x55613a, len: 7.4, wid: 3.6, H: 2.7, max: 15, acc: 5.5, turn: 1.1, nos: 1.15, cam: [16, 7] };
+  const mTanks = [];
+  function buildTank() {
+    const g = new THREE.Group(), wheels = [];
+    box(3.1, 0.9, 6.4, TANK_GREEN, 0, 1.0, 0, g);
+    const gl = box(3.1, 0.18, 1.9, TANK_GREEN, 0, 1.25, -3.6, g); gl.rotation.x = -0.42;
+    box(3.6, 0.16, 7.2, TANK_GREEN, 0, 1.52, 0, g);
+    box(2.9, 0.3, 1.0, TANK_DARK, 0, 1.35, 3.35, g);
+    for (const sx of [-1, 1]) {
+      box(0.72, 0.36, 7.3, TRACK_M, sx * 1.55, 0.18, 0, g); box(0.72, 0.3, 6.6, TRACK_M, sx * 1.55, 1.08, 0, g);
+      const f1 = box(0.72, 0.3, 0.9, TRACK_M, sx * 1.55, 0.62, -3.55, g); f1.rotation.x = 0.75;
+      const f2 = box(0.72, 0.3, 0.9, TRACK_M, sx * 1.55, 0.62, 3.55, g); f2.rotation.x = -0.75;
+      for (let i = 0; i < 6; i++) { const w = new THREE.Mesh(WHEEL_GEO, TANK_DARK); w.position.set(sx * 1.55, 0.55, -2.7 + i * 1.08); w.castShadow = true; g.add(w); wheels.push(w); }
+      box(0.3, 0.35, 1.4, TANK_DARK, sx * 1.2, 1.75, 2.6, g);
+    }
+    const turret = new THREE.Group(); turret.position.set(0, 1.6, 0.4); g.add(turret);
+    box(2.6, 0.85, 3.2, TANK_GREEN, 0, 0.42, 0.15, turret);
+    const front = box(2.2, 0.7, 0.9, TANK_GREEN, 0, 0.4, -1.65, turret); front.rotation.x = 0.25;
+    box(1.9, 0.5, 0.9, TANK_GREEN, 0, 0.35, 1.9, turret);
+    put(turret, new THREE.CylinderGeometry(0.45, 0.45, 0.28, 12), TANK_DARK, -0.55, 0.98, 0.5);
+    put(turret, new THREE.CylinderGeometry(0.035, 0.035, 2.4, 4), TANK_DARK, 0.85, 2.0, 1.2);
+    box(0.12, 0.12, 0.9, TANK_DARK, -0.55, 1.25, 0.1, turret);
+    for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) put(turret, new THREE.CylinderGeometry(0.07, 0.07, 0.3, 6).rotateX(Math.PI / 2 - 0.4), TANK_DARK, sx * (1.25 + i * 0.01), 0.65 + i * 0.15, -1.2);
+    const barrel = new THREE.Group(); barrel.position.set(0, 0.45, -2.0); turret.add(barrel);
+    put(barrel, new THREE.CylinderGeometry(0.12, 0.15, 4.6, 10).rotateX(Math.PI / 2), TANK_DARK, 0, 0, -2.3);
+    put(barrel, new THREE.CylinderGeometry(0.2, 0.2, 0.7, 10).rotateX(Math.PI / 2), TANK_DARK, 0, 0, -1.6);
+    put(barrel, new THREE.CylinderGeometry(0.19, 0.19, 0.55, 10).rotateX(Math.PI / 2), TANK_DARK, 0, 0, -4.5);
+    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    return { mesh: g, wheels, fronts: [], blink: [], seat: null, wr: 0.42, turret, barrel };
+  }
+  const buildVehicleM0 = buildVehicle;
+  buildVehicle = function (s, col) { return s.tank ? buildTank(s, col) : buildVehicleM0(s, col); };
+  function spawnTank(x, z, h, crewed) {
+    const v = createVehicle(TANK, x, z, h, {});
+    v.hp = v.maxHp = 2400; v.turretYaw = 0; v.recoil = 0; v.tankHome = { x, z, h };
+    if (crewed) crewTank(v);
+    mTanks.push(v);
+    return v;
+  }
+  function crewTank(v) { v.army = { state: 'chase', fireT: rand(1.5, 3), stuck: 0, rev: 0, spd: v.speed || 0 }; }
+  function tankGoal(v, T) {
+    const a = inBase(v.x, v.z, -1), b = inBase(T.x, T.z, -1);
+    if (a !== b) {
+      if (a) return Math.hypot(v.x - GATE_IN.x, v.z - GATE_IN.z) < 7 ? GATE_OUT : (Math.abs(v.z - 400) < 4 ? GATE_IN : { x: Math.max(v.x, 960), z: 400 });
+      return Math.hypot(v.x - GATE_OUT.x, v.z - GATE_OUT.z) < 7 ? GATE_IN : GATE_OUT;
+    }
+    return a ? T : policeWaypoint(v, T);
+  }
+  function updateArmyTank(v, dt, combat) {
+    const a = v.army, T = focus();
+    const dx = T.x - v.x, dz = T.z - v.z, d = Math.hypot(dx, dz);
+    const inp = { up: 0, down: 0, steer: 0, brake: 0 };
+    let goal = null;
+    if (a.state === 'chase') {
+      if (!MS.alarm) a.state = 'return';
+      else if (d > 32 || inBase(v.x, v.z, -1) !== inBase(T.x, T.z, -1)) goal = tankGoal(v, T);
+      else inp.brake = 1;
+    }
+    if (a.state === 'return') {
+      const H = v.tankHome;
+      if (Math.hypot(H.x - v.x, H.z - v.z) < 5) { v.army = null; v.speed = 0; return; }
+      goal = tankGoal(v, H);
+    }
+    if (goal) {
+      const hd = Math.atan2(-(goal.x - v.x), -(goal.z - v.z)), diff = wrapAngle(hd - v.h);
+      if (a.rev > 0) { a.rev -= dt; inp.down = 1; inp.steer = -Math.sign(diff); }
+      else {
+        inp.steer = clamp(diff * 1.8, -1, 1);
+        if (Math.abs(diff) < 0.9) inp.up = 1;
+        if (inp.up && Math.abs(a.spd) < 0.7) { a.stuck += dt; if (a.stuck > 1.6) { a.stuck = 0; a.rev = 1.3; } } else a.stuck = 0;
+      }
+    }
+    v.speed = a.spd; updateDrive(v, dt, inp, false); a.spd = v.speed;
+    // the turret swings onto the player
+    const want = wrapAngle(Math.atan2(-dx, -dz) - v.h), delta = wrapAngle(want - v.turretYaw);
+    v.turretYaw = wrapAngle(v.turretYaw + clamp(delta, -1.3 * dt, 1.3 * dt));
+    a.fireT -= dt;
+    if (combat && a.state === 'chase' && a.fireT <= 0 && d < 150 && Math.abs(delta) < 0.12) {
+      _from.set(v.x, 2.4, v.z); _dir.set(dx, (mode === 'drive' ? 1 : 1.2) - 2.4, dz).normalize();
+      const wall = castRay(_from, _dir, d, null, true);
+      if (!(wall.type === 'building' && wall.t < d - 3 && !onFence(wall.point))) { fireShell(v, false, { x: T.x, y: mode === 'drive' ? 0.9 : 1.0, z: T.z }); a.fireT = rand(3.4, 5.2); }
+      else a.fireT = 0.6;
+    }
+    poseVehicle(v, dt);
+  }
+  function poseTank(v, dt) {
+    if (!v.turret) return;
+    v.turret.rotation.y = v.turretYaw || 0;
+    if (v.recoil > 0) v.recoil = Math.max(0, v.recoil - dt * 1.6);
+    v.barrel.position.z = -2.0 + (v.recoil || 0);
+  }
+  // shells
+  const SHELL_GEO = new THREE.CylinderGeometry(0.1, 0.1, 0.9, 6).rotateX(Math.PI / 2);
+  const SHELL_MAT = new THREE.MeshBasicMaterial({ color: 0xffd27a });
+  const shells = [];
+  for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(SHELL_GEO, SHELL_MAT); m.visible = false; scene.add(m); shells.push({ m, on: false, vx: 0, vy: 0, vz: 0, t: 0, src: null, by: false }); }
+  let shIdx = 0;
+  function fireShell(v, byPlayer, target) {
+    const yaw = v.h + (v.turretYaw || 0), f = fwd(yaw);
+    const mx = v.x + f.x * 6.6, mz = v.z + f.z * 6.6, my = 2.05;
+    const SP = 115;
+    let vx = f.x * SP, vz = f.z * SP, vy = 0.4;
+    if (target) {
+      const dist = Math.max(4, Math.hypot(target.x - mx, target.z - mz)), t = dist / SP;
+      vy = clamp((target.y - my) / t + 4.9 * t, -10, 14);
+    }
+    const s = shells[shIdx = (shIdx + 1) % shells.length];
+    s.on = true; s.m.visible = true; s.m.position.set(mx, my, mz); s.m.rotation.set(0, yaw, 0);
+    s.vx = vx; s.vy = vy; s.vz = vz; s.t = 0; s.src = v; s.by = byPlayer;
+    v.recoil = 0.55;
+    for (let i = 0; i < 10; i++) emit(mx + rand(-0.4, 0.4), my + rand(-0.3, 0.3), mz + rand(-0.4, 0.4), { color: pick([0xffb347, 0xffe08a, 0xff7a1a]), vx: f.x * rand(4, 10), vy: rand(0, 2), vz: f.z * rand(4, 10), life: 0.22, size: rand(0.8, 1.5), add: true });
+    for (let i = 0; i < 6; i++) emit(mx, my, mz, { color: 0x8a8a84, vx: f.x * rand(1, 3) + rand(-1, 1), vy: rand(0.5, 1.5), vz: f.z * rand(1, 3) + rand(-1, 1), life: 1.6, size: 1.2, grow: 1.5, op: 0.5 });
+    const F = focus(), dd = Math.hypot(F.x - mx, F.z - mz);
+    if (dd < 220) { boom(clamp(0.8 - dd / 260, 0.08, 0.8)); beep([55, 40], 0.4, 'sawtooth', clamp(0.12 - dd / 2000, 0.02, 0.12)); }
+    if (v === current) shake = Math.max(shake, 0.5);
+    else if (dd < 40) shake = Math.max(shake, 0.25);
+  }
+  function updateShells(dt) {
+    for (const s of shells) {
+      if (!s.on) continue;
+      const n = Math.max(1, Math.ceil(Math.hypot(s.vx, s.vz) * dt / 1.6));
+      const h = dt / n;
+      for (let k = 0; k < n && s.on; k++) {
+        s.vy -= 9.8 * h; s.t += h;
+        const p = s.m.position;
+        p.x += s.vx * h; p.y += s.vy * h; p.z += s.vz * h;
+        let hit = p.y <= 0.15 || s.t > 3.2 || insideSolid(p.x, p.y, p.z);
+        if (!hit) for (const v of vehicles.concat(traffic)) { if (v !== s.src && !v.dead && Math.hypot(v.x - p.x, v.z - p.z) < v.r * 0.9 && p.y < (v.spec.H || 1.3) + 0.3) { hit = true; break; } }
+        if (!hit && mode === 'foot' && !s.by && Math.hypot(P.x - p.x, P.z - p.z) < 1.4 && p.y < 2.3) hit = true;
+        if (!hit && s.by) for (const o of army) if (!o.dead && Math.hypot(o.x - p.x, o.z - p.z) < 0.9 && Math.abs(p.y - o.y - 1) < 1.2) { hit = true; break; }
+        if (hit) { s.on = false; s.m.visible = false; if (s.t <= 3.2) explode(p.x, Math.max(0.4, p.y), p.z, 6.5, 170, s.by); }
+      }
+      if (s.on && Math.random() < 0.7) emit(s.m.position.x, s.m.position.y, s.m.position.z, { color: 0xbdbdb5, life: 0.45, size: 0.35, grow: 0.9, op: 0.45 });
+    }
+  }
+  // the player's tank: FIRE shoots the cannon, the turret leans onto the nearest enemy in front
+  function tankTarget(v) {
+    const f = fwd(v.h);
+    let best = null, bs = Infinity;
+    const consider = (x, y, z) => {
+      const dx = x - v.x, dz = z - v.z, dist = Math.hypot(dx, dz);
+      if (dist > 150 || dist < 4) return;
+      const ang = Math.acos(clamp((dx * f.x + dz * f.z) / dist, -1, 1));
+      if (ang > 0.75) return;
+      const sc = ang * 2 + dist / 150;
+      if (sc < bs) { bs = sc; best = { x, y, z }; }
+    };
+    for (const t of mTanks) if (t !== v && !t.dead && t.army) consider(t.x, 1.3, t.z);
+    for (const o of army) if (!o.dead) consider(o.x, 1.0 + o.y, o.z);
+    for (const c of vehicles) if (c.ai && !c.dead) consider(c.x, 0.8, c.z);
+    return best;
+  }
+  function tankTrigger() {
+    const v = current;
+    if (!v || !v.spec.tank || v.dead || MS.cool > 0) return false;
+    MS.cool = 1.5;
+    fireShell(v, true, tankTarget(v));
+    return true;
+  }
+  const fireM0 = fire;
+  fire = function () { if (mode === 'drive' && current && current.spec.tank) { tankTrigger(); return; } fireM0(); };
+
+  // ---- hooks into damage, explosions, hits and driving ----
+  const damageVehicleM0 = damageVehicle;
+  damageVehicle = function (v, dmg, byPlayer, kind = 'blast', at = null) {
+    if (v && v.spec && v.spec.tank) {
+      if (v.dead) return;
+      if (kind === 'bullet') {
+        v.hp -= dmg * 0.06;
+        const p = at || { x: v.x, y: 1.6, z: v.z };
+        for (let i = 0; i < 3; i++) emit(p.x, p.y, p.z, { color: 0xffe08a, vx: rand(-3, 3), vy: rand(1, 4), vz: rand(-3, 3), life: 0.2, size: 0.15, g: 12, add: true });
+      } else v.hp -= dmg;
+      if (byPlayer && v.army && !MS.alarm) raiseAlarm();
+      if (v.hp <= 0) { v.army = null; v.burnT = 45; explodeVehicle(v, byPlayer); v.fly = null; v.mesh.position.y = 0; v.lean = 0; }
+      return;
+    }
+    damageVehicleM0(v, dmg, byPlayer, kind, at);
+  };
+  const damagePlayerM0 = damagePlayer;
+  damagePlayer = function (d) { if (mode === 'drive' && current && current.spec.tank && !current.dead) return; damagePlayerM0(d); };   // the armour takes it
+  const explodeM0 = explode;
+  explode = function (x, y, z, radius, dmg, byPlayer) {
+    explodeM0(x, y, z, radius, dmg, byPlayer);
+    let hit = false;
+    for (const o of army) if (!o.dead && Math.hypot(o.x - x, o.z - z) < radius && Math.abs(o.y - y) < radius) { killHuman(o); o.hum.g.position.y = o.y + 0.15; hit = true; }
+    if (hit && byPlayer && !MS.alarm) raiseAlarm();
+  };
+  const castRayM0 = castRay;
+  castRay = function (o, d, maxT, ignore, buildingsOnly) {
+    const best = castRayM0(o, d, maxT, ignore, buildingsOnly);
+    if (buildingsOnly || !army.length) return best;
+    let hitO = null, bt = best.t;
+    for (const h of army) {
+      if (h.dead) continue;
+      const t = rayBox(o.x, o.y, o.z, d.x, d.y, d.z, h.x - 0.32, h.y, h.z - 0.32, h.x + 0.32, h.y + 1.95, h.z + 0.32);
+      if (t < bt) { bt = t; hitO = h; }
+    }
+    if (!hitO) return best;
+    if (!MS.alarm) raiseAlarm();
+    return { t: bt, type: 'cop', obj: hitO, point: new THREE.Vector3(o.x + d.x * bt, o.y + d.y * bt, o.z + d.z * bt) };
+  };
+  const findTargetM0 = findTarget;
+  findTarget = function (o, f, range, cone) {
+    const best = findTargetM0(o, f, range, cone);
+    let pickT = best, bs = Infinity;
+    if (best) { const dx = best.p.x - o.x, dz = best.p.z - o.z, dist = Math.hypot(dx, dz) || 1; bs = Math.acos(clamp((dx * f.x + dz * f.z) / dist, -1, 1)) * 2 + dist / range; }
+    for (const s of army) {
+      if (s.dead) continue;
+      const dx = s.x - o.x, dz = s.z - o.z, dist = Math.hypot(dx, dz);
+      if (dist > range || dist < 0.5) continue;
+      const ang = Math.acos(clamp((dx * f.x + dz * f.z) / dist, -1, 1));
+      if (ang > cone) continue;
+      const sc = ang * 2 + dist / range - 0.4;
+      if (sc < bs) { bs = sc; pickT = { obj: s, type: 'cop', p: new THREE.Vector3(s.x, 1.3 + s.y, s.z) }; }
+    }
+    return pickT;
+  };
+  const vehImpactM0 = vehImpact;
+  vehImpact = function (v, sp, isPlayer, px, pz, other) {
+    if (v && v.spec.tank) {
+      if (other && !other.dead && !other.spec.tank && !other.spec.heli) vehImpactM0(other, sp * 1.4, false, -px, -pz, null);   // the tank crushes what it hits
+      if (isPlayer && sp > 6 && typeof crashSound === 'function') crashSound(clamp(sp / 40, 0.1, 0.6));
+      return;
+    }
+    if (other && other.spec && other.spec.tank) other = null;
+    vehImpactM0(v, sp, isPlayer, px, pz, other);
+  };
+  const updateDriveM0 = updateDrive;
+  updateDrive = function (v, dt, inp, isPlayer) {
+    if (v.spec.tank && !v.dead) { const slow = 1 - clamp(Math.abs(v.speed) / 5, 0, 1); v.h += (inp.steer || 0) * 1.05 * slow * dt; }   // tracks turn on the spot
+    updateDriveM0(v, dt, inp, isPlayer);
+  };
+  const enterM0 = enter;
+  enter = function (v) {
+    if (v && v.spec.tank && v.army) {      // pull the crew out
+      const f = fwd(v.h); v.army = null;
+      const o = makeSoldier(v.x + f.z * 3, v.z - f.x * 3, v.h, { state: 'engage' }); o.fireT = 1.5;
+      if (!MS.alarm) raiseAlarm();
+    }
+    enterM0(v);
+    if (mode === 'drive' && current === v && v.spec.tank) toast('You are in the tank. Tap FIRE to shoot the cannon.', 'win', 4200);
+  };
+  const exitM0 = exit;
+  exit = function (force) { const wasTank = current && current.spec.tank; exitM0(force); if (wasTank && mode === 'foot') $('fireBtn').hidden = wi < 0; };
+  const resetWorldM0 = resetWorld;
+  resetWorld = function () { for (let i = army.length - 1; i >= 0; i--) dropSoldier(i); mTanks.length = 0; MS.active = false; MS.alarm = false; for (const s of shells) { s.on = false; s.m.visible = false; } resetWorldM0(); };
+
+  // ================= Each frame =================
+  function milTick(dt) {
+    MS.t += dt;
+    if (WORLD.id !== 'dubai') { if (MS.active || army.length || mTanks.length) deactivateBase(true); return; }
+    if (INT.active || !started) return;
+    const combat = !phoneOpen && !mapOpen && !panelOpen && !uiBusy && wastedT < 0;
+    const F = focus(), bd = baseDist(F.x, F.z), inside = inBase(F.x, F.z, -0.5);
+    MS.cool -= dt;
+    // the player's tank, anywhere in the city
+    if (mode === 'drive' && current && current.spec.tank && !current.dead) {
+      $('fireBtn').hidden = false;
+      if ((trigger || triggerPressed) && combat) { tankTrigger(); triggerPressed = false; }
+      const tg = tankTarget(current), ty = current.turretYaw || 0;
+      const want = tg ? wrapAngle(Math.atan2(-(tg.x - current.x), -(tg.z - current.z)) - current.h) : 0;
+      current.turretYaw = wrapAngle(ty + clamp(wrapAngle(want - ty), -1.6 * dt, 1.6 * dt));
+      poseTank(current, dt);
+    }
+    // the base wakes up when you come near and sleeps when you are far and nothing is chasing you
+    if (!MS.active && bd < 260) activateBase();
+    if (MS.active && bd > 420 && !MS.alarm) deactivateBase(false);
+    if (MS.active) {
+      if (inside && wastedT < 0) raiseAlarm();
+      else if (!inside && bd < 40 && !MS.alarm && !MS.warned) { MS.warned = true; toast('Restricted area: Military Base. Keep out!', 'fail', 3800); }
+      if (bd > 80) MS.warned = false;
+      if (MS.alarm) {
+        if (!inside) MS.alarmT -= dt;
+        stars = 5; wantedT = Math.max(wantedT, 30);
+        if (MS.alarmT <= 0 || wastedT >= 0) {
+          MS.alarm = false;
+          for (const o of army) if (!o.dead && o.state === 'engage') o.state = o.tower ? 'guard' : 'return';
+          for (const v of mTanks) if (v.army) v.army.state = 'return';
+          if (wastedT < 0) toast('The army has stopped chasing you.', 'win');
+        }
+        MS.sirenT -= dt;
+        if (MS.sirenT <= 0 && bd < 220) { MS.sirenT = 1.5; beep([523, 392], 0.6, 'sawtooth', clamp(0.06 - bd / 5000, 0.015, 0.06)); }
+        // reinforcements from the barracks and tanks from the depot
+        let alive = 0; for (const o of army) if (!o.dead) alive++;
+        MS.reinT -= dt;
+        if (MS.reinT <= 0 && alive < 12 && MS.spawned < 24) { MS.reinT = 2.6; MS.spawned++; makeSoldier(990 + rand(-6, 6), 327.5, 0, { state: 'engage' }); }
+        let crewed = 0, live = 0, idle = null;
+        for (const v of mTanks) { if (v.dead || v === current) continue; live++; if (v.army) crewed++; else if (!idle && inBase(v.x, v.z)) idle = v; }
+        MS.tankT -= dt;
+        if (MS.tankT <= 0 && crewed < 3) {
+          MS.tankT = 12;
+          if (idle) crewTank(idle);
+          else if (live < 6) spawnTank(1145, 480, Math.PI / 2, true);
+        }
+      }
+      updateSoldiers(dt, combat);
+    }
+    // tanks: the army's chase and return, burning wrecks, and clearing tanks you left far behind
+    for (let i = mTanks.length - 1; i >= 0; i--) {
+      const v = mTanks[i];
+      if (!vehicles.includes(v)) { mTanks.splice(i, 1); continue; }
+      if (v === current) continue;
+      const dist = Math.hypot(v.x - F.x, v.z - F.z);
+      if (dist > 330 && !(v.army && v.army.state === 'chase' && MS.alarm)) { removeVehicle(v); mTanks.splice(i, 1); continue; }
+      if (v.dead) {
+        if (v.burnT > 0) {
+          v.burnT -= dt;
+          if (dist < 140) {
+            if (Math.random() < dt * 12) emit(v.x + rand(-1.2, 1.2), 1.8, v.z + rand(-1.2, 1.2), { color: pick([0xff7a1a, 0xffb347]), vy: rand(1.5, 3), life: 0.6, size: rand(0.9, 1.6), grow: 0.4, add: true });
+            if (Math.random() < dt * 8) emit(v.x + rand(-1, 1), 2.4, v.z + rand(-1, 1), { color: 0x2b2b2b, vy: rand(1.5, 3), vx: rand(-0.4, 0.4), life: 2.6, size: 1.4, grow: 1.8, op: 0.6 });
+          }
+        }
+        continue;
+      }
+      if (v.army) updateArmyTank(v, dt, combat);
+      poseTank(v, dt);
+    }
+    // keep the city out of the base
+    if (bd < 400) {
+      for (const t of traffic) if (inBase(t.x, t.z, 3)) placeTraffic(t, false);
+      for (const p of peds) if (p.state !== 'dead' && inBase(p.x, p.z, 1)) placePed(p, false);
+    }
+  }
+  function milAnim(t) {
+    const night = 1 - dayFactor(GC.min);
+    BEAM_M.opacity = 0.03 + night * 0.16;
+    for (const [k, rec] of MB_ANIM) {
+      const c = chunks.get(k);
+      if (!c || c.g !== rec.g) { MB_ANIM.delete(k); continue; }
+      for (const a of rec.anim) {
+        if (a.kind === 'light') { a.o.rotation.y = Math.sin(t * 0.35 + a.ph) * 1.4 + a.ph; a.beam.visible = night > 0.15 || MS.alarm; }
+        else if (a.kind === 'flag') a.o.rotation.y = Math.sin(t * 1.7) * 0.25 + 0.4;
+        else if (a.kind === 'barrier') { const want = MS.alarm ? -1.35 : 0; a.o.rotation.x += (want - a.o.rotation.x) * 0.05; }
+      }
+    }
+  }
+  const updateDubaiM0 = updateDubai;
+  updateDubai = function (dt, now) {
+    updateDubaiM0(dt, now);
+    milTick(dt);
+    updateShells(dt);
+    if (WORLD.id === 'dubai') milAnim(now / 1000);
+  };
+  if (location.hash === '#debug') window.__mil = { MB, MS, army, mTanks, shells, spawnTank, makeSoldier, raiseAlarm, activateBase, fireShell, tankTrigger, inBase, baseDist, get hp() { return hp; }, set hp(v) { hp = v; } };
+  // </MILITARY>
   // <MALL>
   // ================= The Dubai Mall: five floors, shops, the Gold Souk, and your Bag =================
   save.inventory = save.inventory || {};
