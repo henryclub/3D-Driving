@@ -906,6 +906,127 @@
     }),
   });
   BADGE.map.wrapS = BADGE.map.wrapT = THREE.ClampToEdgeWrapping;
+  // ---- Car logos: each car wears its own maker's emblem (drawn on a canvas, cached per brand) ----
+  let LOGO_SPEC = null;
+  const LOGO_CACHE = new Map();
+  const LOGO_WORDS = [['lamborghini', 'lambo'], ['ferrari', 'ferrari'], ['porsche', 'porsche'], ['mercedes', 'merc'], ['bmw', 'bmw'], ['audi', 'audi'], ['rolls', 'rolls'], ['tesla', 'tesla'], ['bugatti', 'bugatti'], ['koenigsegg', 'koenig'],
+    ['range rover', 'landrover'], ['land rover', 'landrover'], ['velar', 'landrover'], ['defender', 'landrover'], ['land cruiser', 'toyota'], ['toyota', 'toyota'], ['fortuner', 'toyota'], ['innova', 'toyota'], ['honda', 'honda'], ['activa', 'honda'],
+    ['hyundai', 'hyundai'], ['creta', 'hyundai'], ['tata', 'tata'], ['nexon', 'tata'], ['mahindra', 'mahindra'], ['scorpio', 'mahindra'], ['thar', 'mahindra'], ['bolero', 'mahindra'], ['maruti', 'suzuki'], ['swift', 'suzuki'], ['dzire', 'suzuki'],
+    ['mustang', 'mustang'], ['ford', 'ford'], ['force', 'force'], ['bajaj', 'bajaj'], ['pulsar', 'bajaj'], ['hero', 'hero'], ['royal enfield', 'enfield'], ['ktm', 'ktm'], ['kawasaki', 'kawasaki'], ['suzuki', 'suzuki'], ['hayabusa', 'suzuki']];
+  function logoKey(s) {
+    const n = ((s && s.name) || '').toLowerCase();
+    for (const [w, k] of LOGO_WORDS) if (n.includes(w)) return k;
+    return 'plain';
+  }
+  const chrome = (c, y0 = 20, y1 = 236) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#fafbfc'); g.addColorStop(0.5, '#9aa2ac'); g.addColorStop(1, '#e8ecef'); return g; };
+  const shieldPath = (c, x0, y0, x1, y1) => { const m = (x0 + x1) / 2; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y0); c.lineTo(x1, y0 + (y1 - y0) * 0.55); c.quadraticCurveTo(x1, y1 - 14, m, y1); c.quadraticCurveTo(x0, y1 - 14, x0, y0 + (y1 - y0) * 0.55); c.closePath(); };
+  const HORSE = [[84, 30], [88, 38], [80, 40], [74, 38], [70, 44], [72, 52], [80, 56], [90, 52], [94, 58], [84, 64], [74, 64], [70, 72], [64, 78], [66, 92], [58, 96], [52, 96], [54, 82], [46, 76], [36, 84], [30, 94], [22, 92], [30, 74], [34, 60], [30, 50], [18, 58], [12, 70], [10, 62], [18, 46], [30, 40], [40, 42], [48, 36], [52, 24], [54, 12], [60, 10], [62, 22], [72, 24], [80, 26]];
+  const horse = (c, cx, cy, sc, col) => { c.fillStyle = col; c.beginPath(); HORSE.forEach(([x, y], i) => { const px = cx + (x - 58) * sc, py = cy + (y - 52) * sc; if (i) c.lineTo(px, py); else c.moveTo(px, py); }); c.closePath(); c.fill(); };
+  const oval = (c, rx, ry, fill, rim, rw = 12) => { c.beginPath(); c.ellipse(128, 128, rx, ry, 0, 0, 7); c.fillStyle = fill; c.fill(); if (rim) { c.lineWidth = rw; c.strokeStyle = rim; c.stroke(); } };
+  const word = (c, t, y, size, col, font = 'Arial Black, Arial, sans-serif', style = 'bold') => { c.font = style + ' ' + size + 'px ' + font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(t, 128, y); };
+  const LOGOS = {
+    merc(c) {
+      c.beginPath(); c.arc(128, 128, 116, 0, 7); c.fillStyle = '#14171c'; c.fill(); c.lineWidth = 12; c.strokeStyle = chrome(c); c.stroke();
+      c.beginPath(); for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + i * Math.PI / 3, r = i % 2 ? 16 : 100; const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r; if (i) c.lineTo(x, y); else c.moveTo(x, y); } c.closePath(); c.fillStyle = chrome(c); c.fill();
+    },
+    bmw(c) {
+      c.beginPath(); c.arc(128, 128, 118, 0, 7); c.fillStyle = '#0c0c0e'; c.fill(); c.lineWidth = 6; c.strokeStyle = chrome(c); c.stroke();
+      const q = (a0, col) => { c.beginPath(); c.moveTo(128, 128); c.arc(128, 128, 84, a0, a0 + Math.PI / 2); c.closePath(); c.fillStyle = col; c.fill(); };
+      q(Math.PI, '#1c69d4'); q(-Math.PI / 2, '#f4f6f8'); q(0, '#1c69d4'); q(Math.PI / 2, '#f4f6f8');
+      c.beginPath(); c.arc(128, 128, 86, 0, 7); c.lineWidth = 5; c.strokeStyle = chrome(c); c.stroke();
+    },
+    audi(c) { c.lineWidth = 12; c.strokeStyle = chrome(c, 80, 180); for (const x of [59, 105, 151, 197]) { c.beginPath(); c.arc(x, 128, 40, 0, 7); c.stroke(); } },
+    toyota(c) {
+      c.lineWidth = 13; c.strokeStyle = chrome(c, 50, 206);
+      c.beginPath(); c.ellipse(128, 128, 112, 76, 0, 0, 7); c.stroke();
+      c.beginPath(); c.ellipse(128, 138, 68, 32, 0, 0, 7); c.stroke();
+      c.beginPath(); c.ellipse(128, 106, 28, 50, 0, 0, 7); c.stroke();
+    },
+    honda(c) {
+      c.fillStyle = chrome(c, 50, 206); const w = 30;
+      c.beginPath(); c.moveTo(60, 50); c.lineTo(60 + w + 6, 50); c.lineTo(60 + w, 206); c.lineTo(60, 206); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(196, 50); c.lineTo(196 - w - 6, 50); c.lineTo(196 - w, 206); c.lineTo(196, 206); c.closePath(); c.fill();
+      c.fillRect(60 + w, 108, 136 - 2 * w, 36);
+    },
+    hyundai(c) {
+      c.lineWidth = 13; c.strokeStyle = chrome(c, 50, 206); c.beginPath(); c.ellipse(128, 128, 112, 76, 0, 0, 7); c.stroke();
+      c.save(); c.transform(1, 0, -0.28, 1, 36, 0); word(c, 'H', 134, 120, '#cfd5dc', 'Arial, sans-serif', 'italic bold'); c.restore();
+    },
+    ford(c) { oval(c, 112, 70, '#1b4b96', chrome(c, 50, 206), 10); word(c, 'Ford', 130, 76, '#ffffff', 'Georgia, serif', 'italic bold'); },
+    mustang(c) { c.beginPath(); c.arc(128, 128, 116, 0, 7); c.fillStyle = '#16181d'; c.fill(); c.lineWidth = 9; c.strokeStyle = chrome(c); c.stroke(); horse(c, 128, 130, 1.7, chrome(c, 40, 220)); },
+    tesla(c) {
+      c.fillStyle = chrome(c, 30, 226); c.strokeStyle = chrome(c, 30, 226); c.lineCap = 'round';
+      c.lineWidth = 22; c.beginPath(); c.moveTo(34, 92); c.quadraticCurveTo(128, 30, 222, 92); c.stroke();
+      c.beginPath(); c.moveTo(34, 92); c.quadraticCurveTo(128, 62, 222, 92); c.lineWidth = 8; c.stroke();
+      c.beginPath(); c.moveTo(112, 70); c.lineTo(144, 70); c.lineTo(138, 222); c.lineTo(128, 232); c.lineTo(118, 222); c.closePath(); c.fill();
+    },
+    lambo(c) {
+      shieldPath(c, 46, 36, 210, 226); c.fillStyle = '#0f0f12'; c.fill(); c.lineWidth = 9; c.strokeStyle = '#c9a227'; c.stroke();
+      word(c, 'LAMBORGHINI', 66, 20, '#d4af37', 'Arial, sans-serif');
+      c.fillStyle = '#d4af37';
+      c.beginPath(); c.ellipse(132, 148, 50, 27, 0, 0, 7); c.fill();                                  // body
+      c.beginPath(); c.ellipse(86, 132, 22, 17, -0.3, 0, 7); c.fill();                                 // head
+      c.lineWidth = 6; c.strokeStyle = '#d4af37'; c.beginPath(); c.moveTo(78, 120); c.quadraticCurveTo(62, 100, 74, 92); c.moveTo(96, 120); c.quadraticCurveTo(110, 100, 98, 90); c.stroke();   // horns
+      for (const x of [98, 114, 150, 166]) c.fillRect(x, 160, 9, 34);                                // legs
+      c.beginPath(); c.moveTo(180, 138); c.quadraticCurveTo(204, 130, 200, 170); c.lineWidth = 5; c.stroke();
+    },
+    ferrari(c) {
+      shieldPath(c, 48, 36, 208, 226); c.fillStyle = '#ffd400'; c.fill(); c.lineWidth = 5; c.strokeStyle = '#1a1a1a'; c.stroke();
+      c.fillStyle = '#12852f'; c.fillRect(54, 40, 49, 18); c.fillStyle = '#f4f4f4'; c.fillRect(103, 40, 50, 18); c.fillStyle = '#d3202c'; c.fillRect(153, 40, 49, 18);
+      horse(c, 128, 150, 1.75, '#111');
+      c.font = 'bold 36px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#111'; c.fillText('S', 82, 96); c.fillText('F', 176, 96);
+    },
+    porsche(c) {
+      shieldPath(c, 48, 36, 208, 226); c.fillStyle = '#d4af37'; c.fill(); c.lineWidth = 5; c.strokeStyle = '#2a2a2a'; c.stroke();
+      word(c, 'PORSCHE', 56, 22, '#111', 'Arial, sans-serif');
+      c.save(); shieldPath(c, 58, 70, 198, 218); c.clip();
+      c.fillStyle = '#111'; c.fillRect(58, 70, 140, 150);
+      c.fillStyle = '#c4161c'; for (let x = 62; x < 128; x += 16) c.fillRect(x, 74, 8, 68);
+      for (let x = 136; x < 198; x += 16) c.fillRect(x, 146, 8, 70);
+      c.strokeStyle = '#d4af37'; c.lineWidth = 6; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(150 + i * 14, 142); c.lineTo(160 + i * 14, 86); c.stroke(); c.beginPath(); c.moveTo(106 - i * 14, 146); c.lineTo(96 - i * 14, 200); c.stroke(); }
+      c.restore();
+      shieldPath(c, 98, 100, 158, 184); c.fillStyle = '#d4af37'; c.fill(); horse(c, 128, 144, 0.7, '#111');
+    },
+    rolls(c) {
+      c.beginPath(); c.roundRect ? c.roundRect(34, 34, 188, 188, 26) : c.rect(34, 34, 188, 188); c.fillStyle = '#0b0b0d'; c.fill(); c.lineWidth = 8; c.strokeStyle = chrome(c); c.stroke();
+      c.fillStyle = chrome(c, 70, 190); c.font = 'bold 128px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('R', 98, 132); c.save(); c.translate(158, 0); c.scale(-1, 1); c.fillText('R', 0, 132); c.restore();
+    },
+    bugatti(c) {
+      oval(c, 110, 78, '#c8102e', '#f2f2f2', 9);
+      word(c, 'EB', 142, 82, '#f2f2f2', 'Georgia, serif', 'italic bold');
+      word(c, 'BUGATTI', 80, 22, '#f2f2f2', 'Arial, sans-serif');
+    },
+    koenig(c) {
+      shieldPath(c, 46, 36, 210, 226); c.save(); c.clip();
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { c.fillStyle = (i + j) % 2 ? '#f4f4f4' : '#d3202c'; c.fillRect(46 + i * 21, 36 + j * 24, 21, 24); }
+      c.restore(); shieldPath(c, 46, 36, 210, 226); c.lineWidth = 9; c.strokeStyle = chrome(c); c.stroke();
+      word(c, 'K', 134, 110, '#101010', 'Arial Black, Arial, sans-serif');
+    },
+    landrover(c) { oval(c, 114, 66, '#0b4a2b', chrome(c, 60, 196), 9); word(c, 'LAND ROVER', 130, 30, '#f2f2f2', 'Arial, sans-serif'); },
+    mahindra(c) {
+      c.fillStyle = '#c8102e'; c.beginPath(); c.moveTo(28, 196); c.lineTo(92, 56); c.lineTo(122, 120); c.lineTo(150, 56); c.lineTo(228, 196); c.lineTo(190, 196); c.lineTo(150, 120); c.lineTo(122, 178); c.lineTo(96, 120); c.lineTo(68, 196); c.closePath(); c.fill();
+    },
+    tata(c) { oval(c, 112, 76, '#1d4f9a', chrome(c, 50, 206), 11); word(c, 'T', 136, 110, '#e8ecef', 'Georgia, serif'); },
+    suzuki(c) { c.save(); c.transform(1, 0, -0.18, 1, 24, 0); word(c, 'S', 136, 196, '#d6001c', 'Arial Black, Arial, sans-serif'); c.restore(); },
+    force(c) { oval(c, 112, 60, '#123a7a', chrome(c, 60, 196), 9); word(c, 'FORCE', 130, 44, '#f2f2f2', 'Arial, sans-serif'); },
+    bajaj(c) { oval(c, 112, 62, '#1b5aa8', chrome(c, 60, 196), 9); word(c, 'BAJAJ', 130, 48, '#f2f2f2', 'Arial, sans-serif'); },
+    hero(c) { c.fillStyle = '#d3202c'; c.fillRect(24, 76, 208, 104); word(c, 'HERO', 130, 70, '#f6f6f6', 'Arial, sans-serif'); },
+    enfield(c) { c.beginPath(); c.arc(128, 128, 112, 0, 7); c.fillStyle = '#16120c'; c.fill(); c.lineWidth = 9; c.strokeStyle = '#d4af37'; c.stroke(); word(c, 'RE', 132, 92, '#d4af37', 'Georgia, serif'); },
+    ktm(c) { c.fillStyle = '#ff6a00'; c.fillRect(20, 80, 216, 96); word(c, 'KTM', 130, 78, '#ffffff', 'Arial, sans-serif'); },
+    kawasaki(c) { c.fillStyle = '#0d0d0d'; c.fillRect(14, 86, 228, 84); word(c, 'KAWASAKI', 130, 40, '#6fd01e', 'Arial, sans-serif'); },
+    plain(c) { c.beginPath(); c.arc(128, 128, 90, 0, 7); c.fillStyle = '#16181d'; c.fill(); c.lineWidth = 12; c.strokeStyle = chrome(c); c.stroke(); },
+  };
+  function logoMat(key) {
+    let m = LOGO_CACHE.get(key);
+    if (m) return m;
+    m = new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(256, 256, (c) => { c.clearRect(0, 0, 256, 256); (LOGOS[key] || LOGOS.plain)(c); }) });
+    m.map.wrapS = m.map.wrapT = THREE.ClampToEdgeWrapping; m.userData.logo = true;
+    LOGO_CACHE.set(key, m);
+    return m;
+  }
+  const logoMatFor = (s) => logoMat(logoKey(s));
+  if (location.hash === '#debug') window.__logos = { LOGOS, logoKey, LOGO_WORDS };
   const POLICE_TXT = textMat('POLICE', '#1d4fbf', null, 256, 64, 46);
   const AMB_TXT = textMat('AMBULANCE', '#d62828', null, 320, 64, 40);
   const VIP_TXT = textMat('VIP', '#d4a017', null, 256, 102, 92);
@@ -949,8 +1070,8 @@
     leaf: new THREE.IcosahedronGeometry(1.7, 0),
     pole: new THREE.CylinderGeometry(0.1, 0.13, 6.5, 6),
     lamp: new THREE.BoxGeometry(0.45, 0.18, 0.7),
-    badge: new THREE.PlaneGeometry(0.42, 0.14),
-    badgeSmall: new THREE.PlaneGeometry(0.3, 0.1),
+    badge: new THREE.PlaneGeometry(0.26, 0.26),
+    badgeSmall: new THREE.PlaneGeometry(0.17, 0.17),
     blood: new THREE.CircleGeometry(0.9, 14).rotateX(-Math.PI / 2),
   };
   const LEAF = new THREE.MeshLambertMaterial({ color: 0x4f8f3a, flatShading: true });
@@ -2060,7 +2181,7 @@
     return mesh;
   }
   function badge(parent, x, y, z, facing, small) {
-    const p = new THREE.Mesh(small ? G.badgeSmall : G.badge, BADGE);
+    const p = new THREE.Mesh(small ? G.badgeSmall : G.badge, logoMatFor(LOGO_SPEC));
     p.position.set(x, y, z);
     p.rotation.y = facing === 'front' ? Math.PI : facing === 'left' ? -Math.PI / 2 : facing === 'right' ? Math.PI / 2 : 0;
     parent.add(p);
@@ -2150,7 +2271,7 @@
     };
     const hoodLamp = (x, uf, w, d, rotY = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, d), HEAD); m.userData.own = true; onHood(m, x, uf); m.rotation.y = rotY; };
     const hoodBadge = (uf) => {
-      const p = new THREE.Mesh(G.badgeSmall, BADGE);
+      const p = new THREE.Mesh(G.badgeSmall, logoMatFor(s));
       const slope = onHood(p, 0, uf, 0.012);
       p.rotation.set(-Math.PI / 2 - slope, 0, Math.PI);
     };
@@ -3763,9 +3884,10 @@
   // </CARS>
 
   function buildVehicle(s, col) {
+    LOGO_SPEC = s;
     const b = s.kind === 'heli' ? buildHeli(s, col) : s.kind === 'bike' ? buildBike(s, col) : s.kind === 'auto' ? buildAuto(s, col) : buildCar(s, col);
     if (s.kind !== 'heli') bakeVehicle(b);
-    b.mesh.traverse((o) => { if (o.isMesh && o.material !== BADGE && o.material !== FLAME) o.castShadow = true; });
+    b.mesh.traverse((o) => { if (o.isMesh && !(o.material && o.material.userData && o.material.userData.logo) && o.material !== BADGE && o.material !== FLAME) o.castShadow = true; });
     return b;
   }
 
