@@ -10415,6 +10415,8 @@
     skyX.sunCol.value.setHex(0xfff0d6).lerp(C_WARM, Math.min(1, w * 0.9));
     // windows
     const em = 0.95 * (1 - f);
+    // materials added later (foreign city palettes, the villa) get a tint and a multiplier the first time they are seen
+    for (let i = WIN_MUL.length; i < NIGHT_MATS.length; i++) { const m = NIGHT_MATS[i]; if (m.emissive) m.emissive.setHex(WIN_TINTS[i % WIN_TINTS.length]); WIN_MUL.push(1 + ((i * 37) % 7) / 14); }
     for (let i = 0; i < NIGHT_MATS.length; i++) NIGHT_MATS[i].emissiveIntensity = em * WIN_MUL[i];
     // reflections: the night map after dusk, and softer reflections in the dark
     const night = f < 0.42;
