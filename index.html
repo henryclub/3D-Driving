@@ -685,7 +685,7 @@
   'use strict';
   const CH = 80;          // chunk size: a road cross through the middle, four lots around it
   const VIEW_R = window.matchMedia('(pointer: coarse)').matches ? 2 : 3;       // chunks loaded in each direction
-  const HOME_SPAWN = { x: -23, z: -26, h: -Math.PI / 2 };
+  const HOME_SPAWN = { x: -27.5, z: -22, h: -Math.PI / 2 };
   const MAX_HP = 200;
   const $ = (id) => document.getElementById(id);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1039,32 +1039,10 @@
     cols.push({ minX: ox + x - 0.35, maxX: ox + x + 0.35, minZ: oz + z - 0.35, maxZ: oz + z + 0.35, h });
   }
 
+  // The home lot's lawn; the villa, its walls, garden and pool are one persistent group built in <MANSION>
   function buildHome(g, cols) {
     const lot = new THREE.Mesh(G.lot, MAT.grass); lot.position.set(-25.5, 0.01, -25.5); lot.receiveShadow = true; g.add(lot);
-    const pl = (w, d, c, x, z) => plane(g, w, d, mat(c), x, 0.02, z);
-    pl(16, 7, 0xa8a49a, -19.5, -15.5);
-    pl(15, 2.2, 0xc9b99a, -18.5, -26);
-    pl(9, 6, 0xa8a49a, -17, -33);
-
-    const wall = mat(0xf1e4cc);
-    box(10, 5, 12, wall, -31, 2.5, -26, g);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4), mat(0xb4553d));
-    roof.scale.set(11.5 / Math.SQRT2, 3.6, 13.5 / Math.SQRT2); roof.position.set(-31, 5 + 1.8, -26); roof.castShadow = true; roof.userData.own = true; g.add(roof);
-    box(0.12, 2.4, 1.5, mat(0x6b3e26), -25.95, 1.2, -26, g);
-    box(0.12, 1.3, 1.8, GLASS, -25.95, 2.9, -22.4, g);
-    box(0.12, 1.3, 1.8, GLASS, -25.95, 2.9, -29.6, g);
-    box(1.6, 0.3, 3.2, mat(0xb9ad98), -25.2, 0.15, -26, g);
-    box(7, 4, 7, wall, -31, 2, -15.5, g);
-    box(0.12, 3.1, 5.2, mat(0x8d949e), -27.45, 1.55, -15.5, g);
-    box(7.4, 0.25, 7.4, mat(0xb4553d), -31, 4.1, -15.5, g);
-    box(0.25, 1.1, 0.25, mat(0x5a5f69), -12.6, 0.55, -23.2, g);
-    box(0.5, 0.4, 0.7, mat(0xc8402f), -12.6, 1.25, -23.2, g);
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.9).rotateY(Math.PI / 2), textMat('MY HOME', '#ffc93c', '#12161f', 256, 72, 40));
-    sg.position.set(-25.88, 4.3, -26); sg.userData.own = true; g.add(sg);
-
-    cols.push({ minX: -36, maxX: -26, minZ: -32, maxZ: -20, h: 8.6 }, { minX: -34.5, maxX: -27.5, minZ: -19, maxZ: -12, h: 4.3 }, { minX: -12.9, maxX: -12.3, minZ: -23.5, maxZ: -22.9, h: 1.5 });
-    addTree(g, cols, 0, 0, -37, -37);
-    addTree(g, cols, 0, 0, -37, -14);
+    cols.push(...HOME_COLS);
   }
 
   // ---- buildings: shapes, footprints for collisions and meshes ----
@@ -1158,6 +1136,7 @@
     const lots = [];
     if (zone !== 'sea') for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       if (cx === 0 && cz === 0 && sx === -1 && sz === -1) { lots.push({ sx, sz, home: true, buildings: [], trees: [], deco: [] }); continue; }
+      if (cx === -1 && cz === 0 && sx === 1 && sz === -1) { lots.push({ sx, sz, home2: true, ground: 'grass', buildings: [], trees: [], deco: [] }); continue; }   // the villa's garden and pool (see <MANSION>)
       const lot = { sx, sz, ground: 'plaza', park: false, trees: [], buildings: [], deco: [] };
       lots.push(lot);
       const r = rnd();
@@ -1220,7 +1199,7 @@
     // street palms: a pair at every junction side in the city
     if (zone !== 'sea' && zone !== 'desert') {
       for (const [x, z] of [[11.6, 25], [11.6, -25], [-11.6, 25], [-11.6, -25], [25, 11.6], [-25, 11.6], [25, -11.6], [-25, -11.6]]) {
-        if (rnd() < 0.55) lots.push({ street: true, trees: [[x, z]], buildings: [], deco: [] });
+        if (rnd() < 0.55 && !estateBlocks(cx, cz, x, z)) lots.push({ street: true, trees: [[x, z]], buildings: [], deco: [] });
       }
     }
     if (layoutCache.size > 800) layoutCache.clear();
@@ -1702,6 +1681,7 @@
   function updateDubai(dt, now) {
     const t = now / 1000;
     updateAirport(dt);
+    updateEstate(dt, t);
     WAVE.offset.set((t * 0.004) % 1, (t * 0.0025) % 1);
     for (const tr of dubai.trains) {
       const u = (((t / SEG_T + tr.userData.phase) % 13) + 13) % 13, n = Math.floor(u), f = u - n;
@@ -5209,6 +5189,7 @@
     return best;
   }
   function nearestDoor(x, z) {
+    if (WORLD.id === 'dubai') { const hd = homeDoorAt(x, z); if (hd) return hd; }
     if (WORLD.id === 'dubai' && Math.hypot(x - AIR.door.x, z - (AIR.door.z + 3)) < 7) return { kind: 'airport', name: 'Dubai International Airport' };
     if (WORLD.id === 'dubai' && Math.hypot(x - BAA.x, z - (BAA.z + 21.4)) < 4.6) return { kind: 'baa', name: 'Burj Al Arab Jumeirah' };
     if (WORLD.id === 'dubai' && Math.hypot(x - BK.x, z - (BK.z + 33.4)) < 4.6) return { kind: 'bk', name: 'Burj Khalifa' };
@@ -5251,6 +5232,7 @@
     else if (d.kind === 'mosque') enterMosque(d.name);
     else if (d.kind === 'airport') enterAirport();
     else if (d.kind === 'station') enterStation();
+    else if (d.kind === 'home') enterMansion(d.via);
   }
 
   // Walking into a hotel, restaurant, mall or masjid pauses the street: no traffic, no police, no mission clock
@@ -8013,6 +7995,411 @@
   }
   if (location.hash === '#debug') window.__mall = { mallFloor, enterMall, openShop, SHOPS_DATA, ITEMS, goldRate, goldPrice, goldSell, addItem, renderBag, useItem, rideMallLift, openMallLift, FLOOR_INFO, buyItem, startGuards, settleTab, openBill };
   // </MALL>
+  // <MANSION>
+  // ================= Your villa: a walled estate with a gate, a big modern house, a pool, and rooms you can use =================
+  // The estate covers the home lot and the lot west of it: x -68.5..-11.5, z -39.5..-12.6 in Dubai (the metro station's lift stands just south of it).
+  // The gate faces the street (x = -11.5), the front door faces the forecourt, the pool is behind the house.
+  // Everything outside is one persistent group (merged once), the gate and the fountain jets move.
+  const ESTATE = { gate: { x: -11.5, z: -25 }, front: { x: -28.8, z: -22 }, pool: { x: -51.2, z: -22 }, garage: { x: -26.8, z: -35 } };
+  HOME_COLS.length = 0;
+  const ecol = (x0, x1, z0, z1, h) => { const c = { minX: Math.min(x0, x1), maxX: Math.max(x0, x1), minZ: Math.min(z0, z1), maxZ: Math.max(z0, z1), h }; HOME_COLS.push(c); return c; };
+  ecol(-68.7, -11.3, -39.7, -39.3, 2.6);                              // boundary wall: north, south, west
+  ecol(-68.7, -11.3, -12.8, -12.4, 2.6);
+  ecol(-68.7, -68.3, -39.7, -12.4, 2.6);
+  ecol(-11.7, -11.3, -39.7, -29.3, 2.6); ecol(-11.7, -11.3, -20.7, -12.4, 2.6);   // east wall either side of the gate
+  const gateCol = ecol(-11.8, -11.2, -29.3, -20.7, 2.6);
+  const GATE_SPAN = { minX: gateCol.minX, maxX: gateCol.maxX };
+  ecol(-50, -30, -30, -14, 8.8);                                     // the villa (two floors)
+  ecol(-40, -28, -39, -31, 4.6);                                     // its garage, with the helipad on the roof
+  ecol(-23.6, -19.4, -26.6, -22.4, 1.0);                             // fountain
+  ecol(-63.4, -54.6, -32.4, -19.6, 0.6);                             // pool
+  // street palms that would grow out of the wall or block the gate are left out (see chunkLayout)
+  function estateBlocks(cx, cz, x, z) {
+    const wx = cx * CH + x, wz = cz * CH + z;
+    return WORLD.id === 'dubai' && wx > -69.5 && wx < -10.5 && wz > -40.5 && wz < -10.5;
+  }
+
+  const VILLA_GLASS = new THREE.MeshPhongMaterial({ color: 0x5d7f99, shininess: 120, specular: 0xeef6ff, emissive: 0xb08850, emissiveIntensity: 0 });
+  const RAIL_GLASS = new THREE.MeshPhongMaterial({ color: 0xbfe0f0, transparent: true, opacity: 0.35, shininess: 120, specular: 0xffffff, depthWrite: false });
+  NIGHT_MATS.push(VILLA_GLASS);
+  const estate = { g: null, gateL: null, gateR: null, open: 0, jets: [], t: 0, chimed: false };
+  function buildEstate() {
+    const g = new THREE.Group(); scene.add(g);
+    const stone = mat(0xd9d2c3), paving = mat(0xcbc2ad), wallM = mat(0xf1ece2), coping = mat(0xb7ad99), lawn = mat(0x4f8f3a), hedge = mat(0x3d7a33);
+    const white = mat(0xf6f4ef), darkM = mat(0x2b2e34), wood = mat(0x7a5638), iron = mat(0x1d2024), flower = [mat(0xd9415a), mat(0xf2c230), mat(0xe86fa0), mat(0xffffff)];
+    // ground: paved forecourt and drive, lawns, the pool deck
+    plane(g, 16.5, 26.7, paving, -19.8, 0.03, -25.95);
+    plane(g, 21.6, 9.2, lawn, -39.4, 0.025, -34.6);
+    plane(g, 21.6, 1.4, lawn, -39.4, 0.025, -13.5);
+    plane(g, 15, 19, stone, -58.5, 0.035, -25.5);
+    plane(g, 8, 12, POOL_MAT, -59, 0.07, -26);
+    for (const [w, d, x, z] of [[8.8, 0.4, -59, -32.2], [8.8, 0.4, -59, -19.8], [0.4, 12, -63.2, -26], [0.4, 12, -54.8, -26]]) box(w, 0.32, d, mat(0xe8e2d2), x, 0.16, z, g);
+    for (const z of [-31, -21]) { box(0.08, 1.1, 0.08, SILVER, -55.2, 0.55, z, g); box(0.08, 1.1, 0.08, SILVER, -55.2, 0.55, z + 0.7, g); }
+    // boundary wall with coping and little lamps
+    const wallRun = (w, d, x, z) => { box(w, 2.4, d, wallM, x, 1.2, z, g); box(w + 0.2, 0.2, d + 0.2, coping, x, 2.5, z, g); };
+    wallRun(57.2, 0.4, -40, -39.5); wallRun(57.2, 0.4, -40, -12.6); wallRun(0.4, 27.1, -68.5, -26.05);
+    wallRun(0.4, 10.4, -11.5, -34.5); wallRun(0.4, 8.3, -11.5, -16.55);
+    for (let x = -64; x < -14; x += 8) for (const z of [-39.5, -12.6]) box(0.3, 0.25, 0.3, LAMP, x, 2.72, z, g);
+    // gate pillars, lamps and the sign
+    for (const z of [-29.8, -20.2]) { box(1.2, 3.4, 1.2, stone, -11.5, 1.7, z, g); box(1.4, 0.2, 1.4, coping, -11.5, 3.5, z, g); box(0.55, 0.5, 0.55, LAMP, -11.5, 3.85, z, g); }
+    sign(g, 2.6, 0.7, labelMat('MY HOME', '#ffc93c', '#12161f', 256, 72, 40), -10.87, 2.5, -29.8, Math.PI / 2);
+    sign(g, 2.6, 0.7, labelMat('VILLA 1', '#12161f', '#e8c76a', 256, 72, 40), -10.87, 2.5, -20.2, Math.PI / 2);
+    // hedges and flower beds along the walls
+    for (const [w, d, x, z] of [[17, 0.9, -59.5, -38.6], [17, 0.9, -59.5, -13.4], [0.9, 18, -67.6, -25.5], [9, 0.9, -45, -38.6]]) box(w, 0.9, d, hedge, x, 0.45, z, g);
+    for (let i = 0; i < 8; i++) for (const [x0, z0] of [[-27.2, -27.5], [-27.2, -16.6]]) put(g, new THREE.SphereGeometry(0.28, 6, 4), flower[i % 4], x0 + (i % 2) * 0.6, 0.3, z0 + i * 0.5, 0, false);
+    box(1.2, 0.35, 3.8, mat(0x6a4a2a), -27.2, 0.17, -25.7, g); box(1.2, 0.35, 3.8, mat(0x6a4a2a), -27.2, 0.17, -14.9, g);
+    // the villa: a white ground floor with tall glass, a dark timber upper floor that overhangs the entrance, flat roofs
+    box(21, 0.4, 17, stone, -40, 0.2, -22, g);
+    box(20, 4.2, 16, white, -40, 2.5, -22, g);
+    const glassP = (w, h, d, x, y, z) => box(w, h, d, VILLA_GLASS, x, y, z, g);
+    glassP(0.1, 3.6, 5.4, -29.94, 2.5, -26.4); glassP(0.1, 3.6, 5.4, -29.94, 2.5, -17.6);
+    glassP(18, 3.6, 0.1, -40, 2.5, -13.94); glassP(8, 3.6, 0.1, -45, 2.5, -30.06);
+    glassP(0.1, 3.6, 12, -50.06, 2.5, -22);
+    for (const z of [-29.1, -23.7, -20.3, -14.9]) box(0.25, 4.2, 0.25, darkM, -29.9, 2.5, z, g);
+    for (let x = -49; x <= -31; x += 3) box(0.2, 4.2, 0.2, darkM, x, 2.5, -13.9, g);
+    for (let z = -28; z <= -16; z += 3) box(0.2, 4.2, 0.2, darkM, -50.05, 2.5, z, g);
+    // front door: double wooden door, gold handles, steps, porch lights
+    box(0.14, 3.3, 1.35, wood, -29.88, 2.05, -22.68, g); box(0.14, 3.3, 1.35, wood, -29.88, 2.05, -21.32, g);
+    box(0.06, 0.7, 0.08, GOLD, -29.78, 2.1, -22.1, g); box(0.06, 0.7, 0.08, GOLD, -29.78, 2.1, -21.9, g);
+    box(0.3, 3.6, 3.2, darkM, -29.95, 2.2, -22, g).scale.set(0.5, 1, 1);
+    box(1.6, 0.27, 4.4, stone, -28.9, 0.13, -22, g); box(0.8, 0.14, 4.4, stone, -27.8, 0.07, -22, g);
+    sign(g, 2, 0.55, labelMat('MY HOME', '#ffc93c', '#12161f', 256, 72, 40), -29.82, 3.95, -25.3, Math.PI / 2);
+    // upper floor and roofs
+    box(21, 0.3, 17, white, -40, 4.75, -22, g);
+    box(18, 3.8, 12, mat(0x3b3f46), -37, 6.8, -22, g);
+    glassP(0.1, 3, 11, -27.94, 6.8, -22); glassP(17, 3, 0.1, -37, 6.8, -15.94); glassP(0.1, 3, 10, -46.06, 6.8, -22);
+    for (let z = -27; z <= -17; z += 2.5) box(0.18, 3.8, 0.18, mat(0x8a6446), -27.9, 6.8, z, g);
+    box(19, 0.4, 13, white, -37, 8.9, -22, g); box(19.2, 0.6, 0.2, white, -37, 9.4, -28.5, g); box(19.2, 0.6, 0.2, white, -37, 9.4, -15.5, g);
+    box(15, 1.1, 0.06, RAIL_GLASS, -38, 5.45, -13.6, g); box(0.06, 1.1, 16, RAIL_GLASS, -50.4, 5.45, -22, g);
+    for (const z of [-24.5, -19.5]) box(0.5, 0.08, 0.5, LAMP, -28.6, 4.66, z, g);
+    for (const [x, z] of [[-35, -13.4], [-45, -13.4], [-50.6, -26], [-50.6, -18]]) box(0.25, 0.4, 0.15, LAMP, x, 3.6, z, g);
+    // the garage, its roller door and the helipad on its roof
+    box(12, 4.4, 8, white, -34, 2.2, -35, g);
+    box(12.4, 0.2, 8.4, mat(0x55585e), -34, 4.5, -35, g);
+    const pad = canvasTex(256, 256, (c) => { c.fillStyle = '#3f4248'; c.fillRect(0, 0, 256, 256); c.strokeStyle = '#ffffff'; c.lineWidth = 10; c.beginPath(); c.arc(128, 128, 100, 0, 7); c.stroke(); c.fillStyle = '#ffc93c'; c.font = 'bold 140px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', 128, 136); });
+    plane(g, 7.4, 7.4, new THREE.MeshLambertMaterial({ map: pad }), -34, 4.62, -35);
+    box(0.12, 3.3, 5.4, mat(0x8b9098), -27.94, 1.65, -35, g);
+    for (let y = 0.4; y < 3.3; y += 0.45) box(0.16, 0.06, 5.4, mat(0x6b7078), -27.9, y, -35, g);
+    box(0.3, 0.2, 0.8, LAMP, -27.85, 3.7, -35, g);
+    // fountain in the middle of the forecourt
+    put(g, new THREE.CylinderGeometry(2.2, 2.35, 0.6, 24), stone, -21.5, 0.3, -24.5);
+    put(g, new THREE.CylinderGeometry(1.98, 1.98, 0.06, 24), POOL_MAT, -21.5, 0.58, -24.5, 0, false);
+    put(g, new THREE.CylinderGeometry(0.3, 0.45, 1.4, 10), stone, -21.5, 1.0, -24.5);
+    put(g, new THREE.CylinderGeometry(0.95, 0.55, 0.3, 16), stone, -21.5, 1.75, -24.5);
+    const jetM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false });
+    const jetG = new THREE.CylinderGeometry(0.04, 0.1, 1, 6).translate(0, 0.5, 0);
+    for (let i = 0; i < 7; i++) {
+      const a = i / 6 * Math.PI * 2, r = i === 6 ? 0 : 1.45;
+      const j = new THREE.Mesh(jetG, jetM); j.position.set(-21.5 + Math.cos(a) * r, i === 6 ? 1.9 : 0.6, -24.5 + Math.sin(a) * r);
+      j.scale.y = i === 6 ? 1.6 : 0.9; j.userData.keep = true; g.add(j); estate.jets.push(j);
+    }
+    // pool deck: loungers, an umbrella, a table
+    for (let i = 0; i < 3; i++) {
+      const z = -30 + i * 3.4;
+      box(0.9, 0.3, 2, white, -52.6, 0.35, z, g);
+      const back = box(0.9, 0.08, 0.9, white, -52.6, 0.75, z - 1.0, g); back.rotation.x = 0.8;
+      box(0.95, 0.12, 2.05, mat(0x2f86b8), -52.6, 0.55, z + 0.05, g);
+    }
+    put(g, new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), MAT.rail, -53, 1.3, -19.6);
+    put(g, new THREE.ConeGeometry(1.7, 0.7, 10), MAT.umbR, -53, 2.75, -19.6);
+    put(g, new THREE.CylinderGeometry(0.5, 0.5, 0.06, 12), white, -51.8, 0.7, -18.4); put(g, new THREE.CylinderGeometry(0.05, 0.05, 0.7, 6), MAT.rail, -51.8, 0.35, -18.4);
+    // garden lamps along the drive
+    for (const [x, z] of [[-26.6, -38.6], [-26.6, -13.7], [-13.2, -31.6], [-13.2, -18.4], [-55, -37.8], [-55, -14.2]]) {
+      put(g, new THREE.CylinderGeometry(0.07, 0.09, 1.2, 6), darkM, x, 0.6, z); box(0.3, 0.3, 0.3, LAMP, x, 1.3, z, g);
+    }
+    // palms
+    for (const [x, z] of [[-13.3, -37.8], [-13.4, -14.4], [-66.4, -37.6], [-66.4, -14.6], [-44.5, -37.4], [-52.5, -37.6]]) addTree(g, HOME_COLS, 0, 0, x, z);
+    mergeStatic(g);
+    // the gate: two iron leaves that swing inward
+    const leaf = (px, pz) => {
+      const grp = new THREE.Group(); grp.position.set(px, 0, pz);
+      const inner = new THREE.Group(); grp.add(inner);
+      box(0.12, 0.14, 4.1, GOLD, 0, 2.65, 2.05, inner); box(0.12, 0.16, 4.1, iron, 0, 0.3, 2.05, inner); box(0.12, 0.1, 4.1, iron, 0, 1.6, 2.05, inner);
+      for (let i = 0; i <= 13; i++) { box(0.06, 2.4, 0.06, iron, 0, 1.45, 0.12 + i * 0.3, inner); box(0.1, 0.18, 0.1, GOLD, 0, 2.8, 0.12 + i * 0.3, inner); }
+      mergeStatic(inner); inner.traverse((o) => { o.userData.keep = true; });
+      g.add(grp); return grp;
+    };
+    estate.gateL = leaf(-11.5, -29.1); estate.gateR = leaf(-11.5, -20.9); estate.gateR.rotation.y = Math.PI;
+    estate.g = g;
+    return g;
+  }
+  dubai.roots.push(buildEstate());
+  function setGate(k) {
+    estate.open = k;
+    estate.gateL.rotation.y = -k * Math.PI / 2;
+    estate.gateR.rotation.y = Math.PI + k * Math.PI / 2;
+    if (k > 0.75) { gateCol.minX = gateCol.maxX = 1e6; } else { gateCol.minX = GATE_SPAN.minX; gateCol.maxX = GATE_SPAN.maxX; }
+  }
+  // Called from updateDubai: the gate opens by itself when you walk or drive up to it, from either side
+  function updateEstate(dt, t) {
+    if (WORLD.id !== 'dubai' || INT.active) return;
+    const F = focus(), d = Math.hypot(F.x - ESTATE.gate.x, F.z - ESTATE.gate.z);
+    const want = d < 14 ? 1 : 0;
+    if (want && estate.open < 0.02 && !estate.chimed) { estate.chimed = true; beep([523, 659], 0.35, 'sine', 0.05); }
+    if (!want) estate.chimed = false;
+    if (Math.abs(want - estate.open) > 1e-3) setGate(estate.open + clamp(want - estate.open, -dt * 0.9, dt * 0.9));
+    for (let i = 0; i < estate.jets.length; i++) estate.jets[i].scale.y = (i === 6 ? 1.6 : 0.9) * (1 + 0.18 * Math.sin(t * 3.2 + i * 1.3));
+  }
+  // The villa's doors: the front door, the glass doors by the pool and the garage door
+  function homeDoorAt(x, z) {
+    if (Math.hypot(x - ESTATE.front.x, z - ESTATE.front.z) < 3.2) return { kind: 'home', name: 'your villa', via: 'front' };
+    if (Math.hypot(x - ESTATE.pool.x, z - ESTATE.pool.z) < 3.2) return { kind: 'home', name: 'your villa (pool doors)', via: 'pool' };
+    if (Math.hypot(x - ESTATE.garage.x, z - ESTATE.garage.z) < 2.6) return { kind: 'home', name: 'your villa (garage door)', via: 'garage' };
+    return null;
+  }
+
+  // ---- inside the villa ----
+  const HOME_BULB = new THREE.MeshBasicMaterial({ color: 0xfff1c8 });
+  const home = { lights: true, fans: [], tvOn: false, tvT: 0, tv: null, seat: null, fridge: null, fridgeT: 0 };
+  function homeArt(seed) {
+    return canvasTex(256, 192, (c) => {
+      const rnd = mulberry(seed);
+      const bg = c.createLinearGradient(0, 0, 256, 192); bg.addColorStop(0, ['#1d2c4a', '#e8dcc0', '#2b2420'][seed % 3]); bg.addColorStop(1, ['#c86a3a', '#6a8aa8', '#d9b24a'][seed % 3]);
+      c.fillStyle = bg; c.fillRect(0, 0, 256, 192);
+      for (let i = 0; i < 9; i++) { c.fillStyle = ['rgba(255,255,255,0.5)', 'rgba(20,20,30,0.45)', 'rgba(232,199,106,0.7)'][i % 3]; c.beginPath(); c.arc(rnd() * 256, rnd() * 192, 12 + rnd() * 50, 0, 7); c.fill(); }
+      c.strokeStyle = '#c9a23c'; c.lineWidth = 10; c.strokeRect(5, 5, 246, 182);
+    });
+  }
+  function drawTV(t) {
+    const c = home.tv.c, g = c.getContext('2d');
+    if (!home.tvOn) {
+      const gr = g.createLinearGradient(0, 0, 512, 288); gr.addColorStop(0, '#0b0d12'); gr.addColorStop(0.5, '#1a1e26'); gr.addColorStop(1, '#0b0d12');
+      g.fillStyle = gr; g.fillRect(0, 0, 512, 288); home.tv.t.needsUpdate = true; return;
+    }
+    const ch = Math.floor(t / 12) % 3;
+    if (ch === 0) {          // news
+      g.fillStyle = '#10305a'; g.fillRect(0, 0, 512, 288);
+      g.fillStyle = '#e8c76a'; g.fillRect(0, 0, 512, 46); g.fillStyle = '#10305a'; g.font = 'bold 30px Arial'; g.fillText('DUBAI 24 NEWS', 16, 34);
+      g.fillStyle = '#2a5a9a'; g.fillRect(28, 70, 210, 150); g.fillStyle = '#f2d2b0'; g.beginPath(); g.arc(133, 120, 32, 0, 7); g.fill(); g.fillStyle = '#1b1f2a'; g.fillRect(93, 158, 80, 62);
+      g.fillStyle = '#ffffff'; g.font = 'bold 22px Arial'; g.fillText('Burj Khalifa lights up', 260, 120); g.fillText('for the weekend', 260, 150);
+      g.fillStyle = '#c8102e'; g.fillRect(0, 248, 512, 40); g.fillStyle = '#ffffff'; g.font = 'bold 20px Arial';
+      g.fillText('Weather: sunny, 34 C   ·   Gold up 0.6%   ·   Metro runs till midnight   ·   ', 512 - ((t * 70) % 1100), 275);
+    } else if (ch === 1) {   // football
+      g.fillStyle = '#2f8a3a'; g.fillRect(0, 0, 512, 288);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect(20, 20, 472, 248); g.beginPath(); g.moveTo(256, 20); g.lineTo(256, 268); g.stroke(); g.beginPath(); g.arc(256, 144, 40, 0, 7); g.stroke();
+      for (let i = 0; i < 10; i++) { const x = 256 + Math.sin(t * 0.9 + i * 1.7) * 200, y = 144 + Math.cos(t * 0.7 + i * 2.3) * 100; g.fillStyle = i < 5 ? '#c8102e' : '#1d4fa8'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); }
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(256 + Math.sin(t * 1.3) * 180, 144 + Math.sin(t * 2.1) * 90, 5, 0, 7); g.fill();
+      g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(14, 14, 150, 30); g.fillStyle = '#ffffff'; g.font = 'bold 18px Arial'; g.fillText('UAE 2 - 1 KSA', 24, 36);
+    } else {                 // cartoons
+      g.fillStyle = '#8fd0ff'; g.fillRect(0, 0, 512, 288); g.fillStyle = '#5fbf4a'; g.fillRect(0, 210, 512, 78);
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(440, 60, 30, 0, 7); g.fill();
+      const x = (t * 90) % 600 - 60;
+      g.fillStyle = '#ff7a1a'; g.fillRect(x, 160, 70, 40); g.fillStyle = '#1b1f2a'; g.beginPath(); g.arc(x + 15, 205, 10, 0, 7); g.arc(x + 55, 205, 10, 0, 7); g.fill();
+      g.fillStyle = '#ffffff'; g.font = 'bold 22px Arial'; g.fillText('Cartoon time!', 18, 36);
+    }
+    home.tv.t.needsUpdate = true;
+  }
+  function makeFan(it, x, z, H) {
+    const f = new THREE.Group(); f.position.set(x, H - 0.75, z);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.25, 10), mat(0xd8d2c4)); f.add(hub);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.6, 6), mat(0xd8d2c4)); rod.position.y = 0.4; f.add(rod);
+    const blades = new THREE.Group(); f.add(blades);
+    for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 0.3), mat(0x7a5638)); b.position.set(Math.cos(i * Math.PI / 2) * 0.85, -0.05, Math.sin(i * Math.PI / 2) * 0.85); b.rotation.y = -i * Math.PI / 2; blades.add(b); }
+    f.traverse((o) => { o.userData.keep = true; });
+    it.g.add(f);
+    const fan = { blades, on: false, w: 0 };
+    home.fans.push(fan);
+    return fan;
+  }
+  // Sitting: the seat is in room coordinates, face is the heading you look in, y lifts you onto the seat
+  function homeSeat(it, x, z, face, y, label, extra) {
+    const s = it.spot(x, z, 1.15, () => (home.seat && home.seat.s === s ? (extra ? 'sit back: TV, fan, stand up' : 'stand up') : label), () => {
+      if (home.seat && home.seat.s === s) { if (extra) openSofaPanel(it); else homeStand(); return; }
+      if (home.seat) homeStand();
+      homeSit(it, s, x, z, face, y);
+    });
+    return s;
+  }
+  function homeSit(it, s, x, z, face, y) {
+    home.seat = { s, x: it.bx + x, z: it.bz + z, face };
+    INT.frozen = true;
+    P.x = it.bx + x; P.z = it.bz + z; P.h = face;
+    player.position.set(P.x, y, P.z); player.rotation.set(0, P.h, 0);
+    PL.upper.rotation.set(0, 0, 0); PL.legL.rotation.x = PL.legR.rotation.x = 1.45; PL.armL.rotation.x = PL.armR.rotation.x = 0.6;
+    snapCam = true;
+    beep([330], 0.12, 'sine', 0.04);
+  }
+  function homeStand() {
+    if (!home.seat) return;
+    const f = fwd(home.seat.face);
+    INT.frozen = false; resetPose();
+    // step out to whichever side is free: forward, back, then left or right
+    let nx = home.seat.x + f.x * 1.1, nz = home.seat.z + f.z * 1.1;
+    for (const [ax, az] of [[f.x, f.z], [-f.x, -f.z], [-f.z, f.x], [f.z, -f.x]]) {
+      const tx = home.seat.x + ax * 1.15, tz = home.seat.z + az * 1.15;
+      if (!resolve(tx, tz, 0.35).hit) { nx = tx; nz = tz; break; }
+    }
+    P.x = nx; P.z = nz;
+    player.position.set(P.x, 0, P.z);
+    home.seat = null;
+  }
+  function openSofaPanel(it) {
+    let html = '<p class="note">Relax on the sofa. The TV and the fan are yours to control.</p>';
+    html += '<div class="row"><div class="nm">TV<small>' + (home.tvOn ? 'On: news, football and cartoons' : 'Off') + '</small></div><button class="b" data-act="tv">' + (home.tvOn ? 'Turn off' : 'Turn on') + '</button></div>';
+    html += '<div class="row"><div class="nm">Ceiling fan<small>' + (home.fans[0].on ? 'On' : 'Off') + '</small></div><button class="b alt" data-act="fan">' + (home.fans[0].on ? 'Turn off' : 'Turn on') + '</button></div>';
+    html += '<div class="row"><div class="nm">Lights<small>' + (home.lights ? 'On' : 'Off') + '</small></div><button class="b alt" data-act="lights">' + (home.lights ? 'Turn off' : 'Turn on') + '</button></div>';
+    html += '<div class="row"><div class="nm">Get up</div><button class="b alt" data-act="stand">Stand up</button></div>';
+    openPanel('Living room', html, (act) => {
+      if (act === 'tv') toggleTV(); else if (act === 'fan') toggleFan(0); else if (act === 'lights') toggleLights();
+      closePanel(); if (act === 'stand') homeStand(); else openSofaPanel(it);
+    });
+  }
+  function toggleTV() { home.tvOn = !home.tvOn; drawTV(home.tvT); beep(home.tvOn ? [880, 1320] : [660, 330], 0.2, 'sine', 0.05); toast(home.tvOn ? 'TV on. The channel changes every few seconds.' : 'TV off.'); }
+  function toggleFan(i) { const f = home.fans[i]; f.on = !f.on; beep([220, 260], 0.15, 'square', 0.03); toast(f.on ? 'Fan on.' : 'Fan off.'); }
+  function toggleLights() { home.lights = !home.lights; HOME_BULB.color.setHex(home.lights ? 0xfff1c8 : 0x3a3a36); beep([1200], 0.06, 'square', 0.04); toast(home.lights ? 'Lights on.' : 'Lights off.'); }
+  const HOME_MEALS = [['Chicken Biryani', 45, 30], ['Lamb Mandi with rice', 50, 30], ['Dal, rice and roti', 35, 22], ['Grilled fish and salad', 32, 26], ['Fresh fruit bowl', 15, 14], ['Karak chai and biscuits', 8, 4]];
+  const HOME_FRIDGE = [['Cold mango juice', 10, 8], ['Bottle of water', 3, 6], ['Laban (yoghurt drink)', 8, 6], ['Chocolate ice cream', 12, 2], ['Leftover pizza slice', 20, 6], ['Fresh dates', 9, 5]];
+  function homeEat(item, kind) {
+    addFood(item[1]); hp = Math.min(MAX_HP, hp + item[2]); addXP(2);
+    beep([392, 523], 0.25, 'sine', 0.05);
+    toast((kind === 'fridge' ? 'You had ' : 'You ate ') + item[0] + '. Food +' + item[1] + ', health +' + item[2] + '.', 'win', 3200);
+  }
+  function openHomeFood(kind) {
+    const list = kind === 'fridge' ? HOME_FRIDGE : HOME_MEALS;
+    let html = '<p class="note">' + (kind === 'fridge' ? 'The fridge is full. Take whatever you like.' : 'Home-cooked food on the kitchen island. It is free, and it restores health.') + '</p>';
+    list.forEach((m, i) => { html += '<div class="row"><div class="nm">' + m[0] + '<small>Food +' + m[1] + ' · Health +' + m[2] + '</small></div><button class="b" data-act="eat" data-i="' + i + '">' + (kind === 'fridge' ? 'Take' : 'Eat') + '</button></div>'; });
+    if (kind === 'fridge') { home.fridgeT = 99; }
+    openPanel(kind === 'fridge' ? 'Fridge' : 'Kitchen', html, (act, d) => { if (act === 'eat') homeEat(list[+d.i], kind); });
+  }
+  function openHomeSleep() {
+    const toMorning = wrapDay(390 - GC.min) || 1440;
+    const opts = [['Nap for 1 hour', 60], ['Sleep for 3 hours', 180], ['Sleep until morning', Math.round(toMorning)]];
+    let html = '<p class="note">Sleep in your own bed to restore your health. Time passes while you sleep.</p>';
+    opts.forEach((o, i) => { html += '<div class="row"><div class="nm">' + o[0] + '<small>' + Math.floor(o[1] / 60) + 'h ' + (o[1] % 60) + 'm</small></div><button class="b" data-act="sleep" data-m="' + o[1] + '">Sleep</button></div>'; });
+    openPanel('Your bed', html, (act, d) => {
+      const mins = +d.m; closePanel();
+      fadeThen(() => { advanceClock(mins); hp = Math.min(MAX_HP, hp + MAX_HP * Math.min(1, mins / 120)); food = Math.max(5, food - mins * 0.02); applyLight(true); toast('Good sleep! Health restored.', 'win'); addXP(15); }, 600);
+    });
+  }
+  function homeExit(x, z, h) {
+    homeStand();
+    INT.ret = { x, z, h };
+    leaveInterior();
+  }
+  function buildMansionInterior() {
+    const it = newInterior('home:villa', 'My villa');
+    const W = 44, D = 30, H = 5;
+    it.W = W; it.D = D;
+    it.room(W, D, H, pho(texMarble(W, D, 5, '#efe9dc', '#e2dac8', '#c4b89e'), 100), mat(0xf3eee4), mat(0xfbf8f1));
+    const wallM = mat(0xf3eee4), wood = mat(0x6b4a2f), darkM = mat(0x24262b), counter = mat(0x2b2d31), stoneTop = mat(0xefe9dc), white = mat(0xf7f5f0);
+    const wall = (x0, z0, x1, z1) => { if (x0 === x1) it.box(0.3, H, Math.abs(z1 - z0), wallM, x0, H / 2, (z0 + z1) / 2, true); else it.box(Math.abs(x1 - x0), H, 0.3, wallM, (x0 + x1) / 2, H / 2, z0, true); };
+    const bulb = (x, y, z, r = 0.3) => put(it.g, new THREE.SphereGeometry(r, 8, 6), HOME_BULB, x, y, z, 0, false);
+    const sw = (x, y, z, ry) => { const p = it.box(0.25, 0.35, 0.05, white, x, y, z); p.rotation.y = ry; };
+    // rooms: bedroom (north-west), bathroom (south-west), study, the hall and stairs, kitchen and dining (north-east), living room (south-east)
+    wall(-4, -15, -4, -9); wall(-4, -6, -4, 0); wall(-22, 0, -4, 0);
+    wall(-10, 0, -10, 7); wall(-10, 10, -10, 15);
+    it.cyl(0.35, H, white, 4, H / 2, -5, true, 10); it.cyl(0.35, H, white, 4, H / 2, 5, true, 10);
+    it.plane(17.6, 14.6, lam(texCarpet(17.6, 14.6, '#3a4a6a', '#c9b27a')), -13, 0.03, -7.5);
+    it.plane(11.6, 14.6, lam(texTiles(11.6, 14.6, '#eef2f4', '#b9c6cf')), -16, 0.03, 7.5);
+    it.plane(9, 6.5, lam(texCarpet(9, 6.5, '#7a1f2e', '#d9c27a')), 13, 0.03, 11.3);
+    // ---- living room ----
+    it.box(6.6, 3.7, 0.2, darkM, 13, 2.6, 14.75);
+    const tc = document.createElement('canvas'); tc.width = 512; tc.height = 288; const tt = new THREE.CanvasTexture(tc);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 3.45), new THREE.MeshBasicMaterial({ map: tt })); scr.position.set(13, 2.6, 14.63); scr.rotation.y = Math.PI; scr.userData.keep = true; it.g.add(scr);
+    home.tv = { c: tc, t: tt }; drawTV(0);
+    it.box(7.4, 0.6, 0.9, wood, 13, 0.3, 14.3, true);
+    sofa(it, 11.3, 8.4, 0, 0x2f3b52); sofa(it, 14.7, 8.4, 0, 0x2f3b52); sofa(it, 7.2, 11.6, Math.PI / 2, 0x2f3b52); sofa(it, 18.8, 11.6, -Math.PI / 2, 0x2f3b52);
+    it.box(2.8, 0.45, 1.4, mat(0x2a2018), 13, 0.22, 11.6, true); put(it.g, new THREE.CylinderGeometry(0.25, 0.2, 0.3, 10), GOLD, 13, 0.6, 11.6);
+    for (const x of [10.5, 12.1, 13.9, 15.5]) homeSeat(it, x, 8.45, Math.PI, -0.27, 'sit on the sofa', true);
+    homeSeat(it, 7.25, 11.6, -Math.PI / 2, -0.27, 'sit on the sofa', true); homeSeat(it, 18.75, 11.6, Math.PI / 2, -0.27, 'sit on the sofa', true);
+    it.spot(13, 13.1, 1.5, () => (home.tvOn ? 'turn the TV off' : 'turn the TV on'), toggleTV);
+    put(it.g, new THREE.CylinderGeometry(0.05, 0.05, 2.2, 6), MAT.rail, 21, 1.1, 13.8); bulb(21, 2.3, 13.8, 0.35);
+    makeFan(it, 13, 9.5, H);
+    sw(21.83, 1.35, 4.6, -Math.PI / 2);
+    it.spot(20.8, 4.6, 1.3, () => (home.lights ? 'switch the lights off' : 'switch the lights on'), toggleLights);
+    it.spot(5.1, 5, 1.3, () => (home.fans[0].on ? 'switch the living room fan off' : 'switch the living room fan on'), () => toggleFan(0));
+    sw(4.37, 1.35, 5, Math.PI / 2);
+    // the front door and the pool doors
+    it.box(0.2, 3.4, 2.6, wood, W / 2 - 0.1, 1.7, 8); it.box(0.1, 0.8, 0.1, GOLD, W / 2 - 0.25, 1.7, 7.5);
+    it.sign(2.6, 0.5, 'FRONT DOOR', '#12161f', '#e8c76a', W / 2 - 0.2, 3.8, 8, -Math.PI / 2, 26);
+    it.spot(20.6, 8, 1.7, 'go out the front door', () => homeExit(ESTATE.front.x + 1.4, ESTATE.front.z, -Math.PI / 2));
+    it.box(3.2, 3.4, 0.08, RAIL_GLASS, 20, 1.7, 14.86); it.box(0.12, 3.5, 0.15, darkM, 18.4, 1.75, 14.86); it.box(0.12, 3.5, 0.15, darkM, 21.6, 1.75, 14.86);
+    it.sign(2.6, 0.5, 'POOL', '#ffffff', '#2f86b8', 20, 3.8, 14.8, Math.PI, 26);
+    it.spot(20, 13.4, 1.5, 'go out to the pool', () => homeExit(ESTATE.pool.x - 0.4, ESTATE.pool.z - 1, Math.PI));
+    // ---- kitchen and dining ----
+    it.box(14.6, 0.95, 1.2, counter, 12.3, 0.475, -14.2, true); it.box(14.8, 0.08, 1.3, stoneTop, 12.3, 0.99, -14.15);
+    it.box(14.6, 1.1, 0.5, white, 12.3, 3.2, -14.7);
+    it.box(1.4, 0.06, 0.9, darkM, 9, 1.04, -14.2); for (const [dx, dz] of [[-0.35, -0.2], [0.35, -0.2], [-0.35, 0.22], [0.35, 0.22]]) put(it.g, new THREE.CylinderGeometry(0.13, 0.13, 0.02, 10), mat(0x8a2a1a), 9 + dx, 1.08, -14.2 + dz, 0, false);
+    put(it.g, new THREE.CylinderGeometry(0.3, 0.26, 0.35, 12), SILVER, 9.35, 1.25, -13.98); put(it.g, new THREE.CylinderGeometry(0.27, 0.27, 0.02, 12), mat(0xd9862a), 9.35, 1.42, -13.98, 0, false);
+    it.box(1.4, 0.8, 0.7, SILVER, 9, 2.7, -14.5);
+    it.box(1.1, 0.06, 0.7, SILVER, 14.5, 1.04, -14.2); put(it.g, new THREE.CylinderGeometry(0.04, 0.04, 0.5, 6), SILVER, 14.5, 1.3, -14.6);
+    it.box(1.6, 2.3, 1.2, SILVER, 20.6, 1.15, -14.2, true);
+    const fd = new THREE.Group(); fd.position.set(21.4, 1.15, -13.56);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.3, 0.08), SILVER); door.position.x = -0.8; fd.add(door);
+    const hd = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.8, 0.08), darkM); hd.position.set(-1.45, 0.2, 0.08); fd.add(hd);
+    fd.traverse((o) => { o.userData.keep = true; }); it.g.add(fd); home.fridge = fd;
+    it.box(1.4, 2.0, 0.05, HOME_BULB, 20.6, 1.15, -13.66);
+    for (let i = 0; i < 6; i++) it.box(0.22, 0.35, 0.22, mat([0xf29a2e, 0xffffff, 0xe8d8a0, 0x6a3a1a, 0xc8102e, 0x7a4a1a][i]), 20.0 + (i % 3) * 0.5, 0.6 + Math.floor(i / 3) * 0.9, -13.75);
+    it.spot(20.6, -12.4, 1.4, 'open the fridge', () => openHomeFood('fridge'));
+    it.box(5, 0.95, 1.8, counter, 13, 0.475, -8, true); it.box(5.2, 0.08, 2, stoneTop, 13, 0.99, -8);
+    for (const [x, c] of [[11.4, 0xd98a2a], [12.8, 0x5aa83a], [14.2, 0xc8402a]]) { put(it.g, new THREE.CylinderGeometry(0.42, 0.36, 0.06, 14), white, x, 1.06, -8, 0, false); put(it.g, new THREE.SphereGeometry(0.28, 8, 6), mat(c), x, 1.13, -8, 0, false).scale.y = 0.45; }
+    put(it.g, new THREE.CylinderGeometry(0.45, 0.3, 0.25, 12), wood, 15.1, 1.15, -7.7); for (let i = 0; i < 5; i++) put(it.g, new THREE.SphereGeometry(0.13, 6, 4), mat([0xd93a2a, 0xf2c230, 0x6ab03a, 0xf29a2e, 0x8a2a8a][i]), 15.0 + (i % 3) * 0.12, 1.32, -7.8 + (i % 2) * 0.15, 0, false);
+    it.spot(16.4, -8, 1.5, 'eat a home-cooked meal', () => openHomeFood('meal'));
+    for (const x of [11.4, 12.9, 14.4]) { put(it.g, new THREE.CylinderGeometry(0.34, 0.34, 0.08, 12), mat(0x2f3b52), x, 0.78, -6.5); put(it.g, new THREE.CylinderGeometry(0.05, 0.05, 0.78, 6), SILVER, x, 0.39, -6.5); homeSeat(it, x, -6.5, 0, -0.2, 'sit at the kitchen island'); }
+    it.box(3.6, 0.08, 1.7, mat(0x3a2418), 7.4, 0.8, -4.6); for (const [dx, dz] of [[-1.6, -0.7], [1.6, -0.7], [-1.6, 0.7], [1.6, 0.7]]) it.box(0.1, 0.8, 0.1, mat(0x3a2418), 7.4 + dx, 0.4, -4.6 + dz);
+    it.col(7.4, -4.6, 3.6, 1.7, 0.9);
+    for (const [x, c] of [[6.4, 0xd98a2a], [8.4, 0x5aa83a]]) for (const z of [-5.1, -4.1]) { put(it.g, new THREE.CylinderGeometry(0.28, 0.24, 0.04, 12), white, x, 0.86, z, 0, false); put(it.g, new THREE.SphereGeometry(0.18, 6, 4), mat(c), x, 0.9, z, 0, false).scale.y = 0.45; }
+    for (const x of [6.2, 7.4, 8.6]) for (const s of [-1, 1]) {
+      const z = -4.6 + s * 1.35;
+      it.box(0.55, 0.08, 0.55, mat(0x8a6446), x, 0.5, z); it.box(0.55, 0.7, 0.08, mat(0x8a6446), x, 0.85, z + s * 0.26);
+      homeSeat(it, x, z, s > 0 ? 0 : Math.PI, -0.45, 'sit at the dining table');
+    }
+    for (const x of [11.6, 14.4]) { put(it.g, new THREE.CylinderGeometry(0.02, 0.02, 1.4, 4), darkM, x, H - 0.7, -8); bulb(x, H - 1.5, -8, 0.28); }
+    // ---- hall: stairs, a chandelier, art, the garage door ----
+    for (let i = 0; i < 10; i++) { const h = 0.4 * (i + 1); it.box(2.6, h, 0.85, wood, 2.3, h / 2, -5.8 - i * 0.85, true); }
+    it.box(0.06, 1, 8.6, RAIL_GLASS, 1.0, 3.2, -10.1);
+    it.sign(3.2, 0.5, 'UPSTAIRS: ROOF TERRACE', '#12161f', '#e8c76a', 2.3, 4.6, -5.3, 0, 22);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; bulb(Math.cos(a) * 1.1, H - 1.1, 2 + Math.sin(a) * 1.1, 0.2); }
+    bulb(0, H - 1.5, 2, 0.4); put(it.g, new THREE.CylinderGeometry(0.06, 0.06, 1.1, 5), GOLD, 0, H - 0.55, 2);
+    sign(it.g, 3.4, 2.4, new THREE.MeshBasicMaterial({ map: homeArt(1) }), 0, 2.6, 14.83, Math.PI);
+    sign(it.g, 2.2, 1.6, new THREE.MeshBasicMaterial({ map: homeArt(2) }), -3.83, 2.5, -12, Math.PI / 2);
+    sign(it.g, 2.4, 1.8, new THREE.MeshBasicMaterial({ map: homeArt(3) }), 21.83, 2.6, 12, -Math.PI / 2);
+    it.box(2, 3, 0.15, mat(0x55585e), -2, 1.5, -14.85); it.sign(2, 0.45, 'GARAGE', '#ffffff', '#55585e', -2, 3.3, -14.8, 0, 24);
+    it.spot(-2, -13.6, 1.5, 'go out through your garage', () => homeExit(ESTATE.garage.x + 2.2, ESTATE.garage.z, -Math.PI / 2));
+    for (const [x, z, s] of [[3, 14, 1.1], [-3.2, 1.2, 0.9], [21, 1, 1.1], [5.2, -14, 0.9]]) plant(it, x, z, s);
+    // study: bookcase and a reading chair
+    it.box(0.5, 3, 4, wood, -9.6, 1.5, 3.6, true); for (let i = 0; i < 18; i++) it.box(0.3, 0.5, 0.18, mat([0xc8102e, 0x1d4fa8, 0x2e7d32, 0xd9a02e, 0x7a3b8e, 0x222222][i % 6]), -9.25, 0.6 + Math.floor(i / 6) * 0.9, 2 + (i % 6) * 0.6);
+    sofa(it, -6.4, 12.6, Math.PI, 0x6a4a3a); homeSeat(it, -6.4, 12.55, 0, -0.27, 'sit in the reading corner');
+    // ---- bathroom ----
+    it.box(0.06, 2.3, 3, RAIL_GLASS, -19, 1.15, 13.5); it.box(3, 2.3, 0.06, RAIL_GLASS, -20.5, 1.15, 12); put(it.g, new THREE.CylinderGeometry(0.25, 0.25, 0.05, 12), SILVER, -20.5, 2.5, 13.6, 0, false);
+    it.spot(-18.2, 11.2, 1.4, 'take a shower', () => { fadeThen(() => { hp = Math.min(MAX_HP, hp + 10); toast('Fresh after a shower. Health +10.', 'win'); }, 500); beep([700, 760, 700], 0.5, 'sine', 0.03); });
+    it.box(1.7, 0.7, 3.4, white, -20.9, 0.35, 6.2, true); it.plane(1.3, 3, POOL_MAT, -20.9, 0.72, 6.2);
+    it.box(3, 0.9, 0.8, wood, -15.5, 0.45, 14.4, true); it.box(0.9, 0.08, 0.6, white, -15.5, 0.95, 14.35); it.box(2.8, 1.5, 0.05, SILVER, -15.5, 2.3, 14.86);
+    it.spot(-15.5, 13.2, 1.3, 'wash your face', () => toast('You wash your face. Refreshing!'));
+    it.box(0.6, 0.45, 0.8, white, -21.4, 0.22, 1.4, true); it.box(0.25, 0.7, 0.8, white, -21.75, 0.6, 1.4);
+    // ---- bedroom ----
+    it.box(4.6, 0.5, 4.2, wood, -19.4, 0.25, -7.5, true);
+    it.box(4.4, 0.4, 4, white, -19.3, 0.7, -7.5); it.box(3, 0.12, 4.05, mat(0x2f4d6e), -18.4, 0.96, -7.5);
+    for (const z of [-8.6, -6.4]) it.box(0.8, 0.25, 1.5, white, -21.1, 1.0, z);
+    it.box(0.3, 2.2, 4.6, wood, -21.85, 1.1, -7.5);
+    for (const z of [-10.3, -4.7]) { it.box(0.9, 0.7, 0.8, wood, -21.3, 0.35, z, true); bulb(-21.3, 1.05, z, 0.22); }
+    it.box(6, 3.2, 1, wood, -13, 1.6, -14.4, true); for (const x of [-15, -13, -11]) it.box(0.06, 2.8, 0.05, darkM, x, 1.6, -13.88); for (const x of [-15.3, -13.3, -11.3]) it.box(0.06, 0.5, 0.06, GOLD, x + 0.2, 1.6, -13.85);
+    homeSeat(it, -17.4, -9, -Math.PI / 2, -0.05, 'sit on the bed');
+    it.spot(-16.5, -6.2, 1.3, 'sleep in your bed', () => { homeStand(); openHomeSleep(); });
+    makeFan(it, -13, -7.5, H);
+    sw(-4.17, 1.35, -10, -Math.PI / 2);
+    it.spot(-5.1, -10, 1.2, () => (home.fans[1].on ? 'switch the bedroom fan off' : 'switch the bedroom fan on'), () => toggleFan(1));
+    it.box(1.3, 0.8, 0.6, wood, -6.5, 0.4, -14.5, true); it.box(1.2, 0.9, 0.05, SILVER, -6.5, 1.5, -14.85);
+    // ceiling lights in every room
+    for (const [x, z] of [[13, 4], [18, 11], [8, 11], [13, -11], [8, -11], [17, -3], [-13, -3], [-13, -12], [-16, 7], [-7, 7], [0, -8], [0, 10]]) bulb(x, H - 0.12, z, 0.32);
+    it.spawn = { x: 18.8, z: 8, h: Math.PI / 2 };
+    it.upd.push((dt, t) => {
+      if (!home.lights) { hemi.intensity = 0.2; iLight.intensity = 0.06; }
+      for (const f of home.fans) { f.w += ((f.on ? 9 : 0) - f.w) * Math.min(1, dt * 1.5); f.blades.rotation.y += f.w * dt; }
+      if (home.tvOn) { home.tvT += dt; if ((home.tvT * 8 | 0) !== (((home.tvT - dt) * 8) | 0)) drawTV(home.tvT); }
+      if (home.fridgeT > 0) { home.fridgeT = panelOpen ? home.fridgeT : Math.min(home.fridgeT, 1); home.fridgeT -= panelOpen ? 0 : dt; }
+      const fo = home.fridgeT > 0 ? 1.8 : 0; home.fridge.rotation.y += (fo - home.fridge.rotation.y) * Math.min(1, dt * 5);
+    });
+    it.onLeave = () => { if (home.seat) { home.seat = null; INT.frozen = false; resetPose(); } };
+    return registerInterior(it);
+  }
+  function enterMansion(via) {
+    const it = INTERIORS.get('home:villa') || buildMansionInterior();
+    it.spawn = via === 'pool' ? { x: 20, z: 12, h: Math.PI } : via === 'garage' ? { x: -2, z: -12.4, h: Math.PI } : { x: 18.8, z: 8, h: Math.PI / 2 };
+    enterInterior(it, () => { toast(via === 'garage' ? 'You come in from the garage.' : 'Welcome home! Press E near the sofa, the bed, the fridge or the switches.', 'win', 4000); beep([523, 659, 784], 0.5, 'sine', 0.05); });
+  }
+  if (location.hash === '#debug') window.__home = { estate, home, setGate, enterMansion, homeDoorAt, toggleTV, toggleFan, toggleLights, openHomeFood, homeStand, HOME_COLS, get hp() { return hp; }, set hp(v) { hp = v; }, get food() { return food; } };
+  // </MANSION>
   // <LANDMARKS2>
 
   // ================= LANDMARKS2: Burj Khalifa and Burj Al Arab, outside and in =================
@@ -8687,8 +9074,8 @@
     createVehicle(byNum.get('1101'), -19, -15.5, -Math.PI / 2, { home: true });
     createVehicle(byNum.get('1306'), -17, -33, -Math.PI / 2, { home: true });
     createVehicle(byNum.get('2003'), -17, -21.5, -Math.PI / 2, { home: true });
-    const hv = createVehicle(byNum.get('6001'), -31, -15.5, Math.PI / 2, { home: true });
-    hv.y = 4.3; hv.floorY = 4.3; hv.mesh.position.y = 4.3;
+    const hv = createVehicle(byNum.get('6001'), -34, -35, Math.PI / 2, { home: true });
+    hv.y = 4.6; hv.floorY = 4.6; hv.mesh.position.y = 4.6;
   }
   initDubai();
   updateChunks(P.x, P.z);
