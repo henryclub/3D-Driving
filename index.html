@@ -7220,23 +7220,44 @@
       if (typeof addXP === 'function') addXP(Math.min(500, Math.round(price / 20000) + 40));
       const v = deliverBought(c.room, s);
       closePanel();
-      toast('Mubarak ho! The ' + s.name + ' is yours. It is waiting outside the showroom, and it is parked at your villa from now on.', 'win', 5200);
-      beep([523, 659, 784, 1047], 0.8, 'sine', 0.1);
+      partyPopper();
+      toast('Mubarak ho! The ' + s.name + ' is yours. Get in and drive it away. It is saved in your garage at the villa.', 'win', 5200);
+      // sit the player in it straight away so the new car can be driven out of the showroom
+      setTimeout(() => { if (v && !v.dead && mode === 'foot' && !INT.active && vehicles.includes(v)) { try { enter(v); } catch (e) {} } }, 1500);
     });
     render();
   }
   function deliverBought(room, s) {
-    const f = room.f;
-    for (const u of [0, -6, 6, -12, 12]) {
-      const [x, z] = srWorld(f, u, 21.5);
-      if (resolve(x, z, Math.max(s.len, s.wid) / 2).hit) continue;
-      if (vehicles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + s.len / 2)) continue;
-      const v = createVehicle(s, x, z, Math.PI / 2, {});
-      v.owned = true;
-      return v;
-    }
-    return null;
+    const f = room.f, rr = Math.max(s.len, s.wid) / 2;
+    const free = (x, z) => !resolve(x, z, rr).hit && !vehicles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + s.len / 2) && !traffic.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + s.len / 2);
+    let spot = null;
+    for (const w of [21.5, 26, 31, 36]) for (const u of [0, -6, 6, -12, 12, -18, 18, -24, 24]) { const [x, z] = srWorld(f, u, w); if (!spot && free(x, z)) spot = [x, z]; }
+    if (!spot) { const [cx, cz] = srWorld(f, 0, 26); for (let r = 8; r <= 60 && !spot; r += 6) for (let a = 0; a < 12 && !spot; a++) { const x = cx + Math.cos(a / 12 * 7) * r, z = cz + Math.sin(a / 12 * 7) * r; if (free(x, z)) spot = [x, z]; } }
+    if (!spot) spot = srWorld(f, 0, 26);
+    const v = createVehicle(s, spot[0], spot[1], Math.PI / 2, {});
+    v.owned = true;
+    return v;
   }
+  // a burst of party poppers from both lower corners of the screen
+  function partyPopper() {
+    const cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30';
+    const W = cv.width = Math.min(innerWidth, 1200), H = cv.height = Math.round(W * innerHeight / innerWidth);
+    document.body.appendChild(cv); const g = cv.getContext('2d');
+    const cols = ['#ff4d6d', '#ffd23f', '#3ddc97', '#4cc9f0', '#b388ff', '#ff9f1c', '#ffffff'], ps = [];
+    for (const side of [0, 1]) for (let i = 0; i < 90; i++) {
+      const ang = 0.35 + Math.random() * 0.95, a = side ? Math.PI - ang : ang, sp = (0.55 + Math.random() * 0.75) * H * 1.15;
+      ps.push({ x: side ? W + 6 : -6, y: H + 6, vx: Math.cos(a) * sp * (side ? 1 : 1), vy: -Math.sin(a) * sp, r: Math.random() * 6 - 3, vr: Math.random() * 12 - 6, c: cols[i % cols.length], w: 5 + Math.random() * 7, h: 3 + Math.random() * 5 });
+    }
+    sfxPop();
+    let last = performance.now(), t = 0;
+    (function step(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+      g.clearRect(0, 0, W, H);
+      for (const q of ps) { q.vy += H * 1.1 * dt; q.vx *= 1 - 0.7 * dt; q.vy *= 1 - 0.45 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += q.vr * dt; g.save(); g.translate(q.x, q.y); g.rotate(q.r); g.globalAlpha = Math.max(0, Math.min(1, 3.2 - t)); g.fillStyle = q.c; g.fillRect(-q.w / 2, -q.h / 2, q.w, q.h); g.restore(); }
+      if (t < 3.2) requestAnimationFrame(step); else cv.remove();
+    })(last);
+  }
+  function sfxPop() { beep([220, 120], 0.12, 'square', 0.12); setTimeout(() => beep([300, 160], 0.12, 'square', 0.1), 120); setTimeout(() => beep([523, 659, 784, 1047], 0.7, 'sine', 0.09), 260); }
 
   // ---- the cars at home: only the ones you own, on the drive, plus "My garage" to choose which ----
   // drive slots inside the villa walls (cars parked along z, away from the gate path, the fountain and the doors)
@@ -7260,6 +7281,15 @@
       hv.y = 4.6; hv.floorY = 4.6; hv.mesh.position.y = 4.6; hv.owned = true;
     }
   };
+  let homeCheckT = 0;
+  function homeRefill(dt) {
+    homeCheckT -= dt; if (homeCheckT > 0) return; homeCheckT = 2;
+    if (WORLD.id !== 'dubai' || INT.active) return;
+    const F = focus();
+    if (Math.hypot(F.x + 40, F.z + 25) > 80) return;
+    const missing = homeOrder().filter((n) => !inMechanic(n) && !vehicles.some((v) => v.spec.num === n && !v.dead));
+    if (missing.length) spawnHomeVehicles();
+  }
   function openMyGarage() {
     const render = () => {
       const order = homeOrder(), parked = new Set(order.slice(0, HOME_SLOTS.length));
@@ -7326,7 +7356,7 @@
     }
     return L;
   };
-  if (location.hash === '#debug') window.__show = { SHOWROOMS, SHOW_CARS, PRICE, openBuy, openMyGarage, nearShowCar, owns, deliverBought, HOME_SLOTS, GARAGE_BOARD };
+  if (location.hash === '#debug') window.__show = { SHOWROOMS, SHOW_CARS, PRICE, openBuy, partyPopper, homeRefill, openMyGarage, nearShowCar, owns, deliverBought, HOME_SLOTS, GARAGE_BOARD };
   // </SHOWROOM>
   applyPhone();
 
@@ -11140,6 +11170,7 @@
   }
   // Called from updateDubai: the gate opens by itself when you walk or drive up to it, from either side
   function updateEstate(dt, t) {
+    homeRefill(dt);
     if (WORLD.id !== 'dubai' || INT.active) return;
     const F = focus(), d = Math.hypot(F.x - ESTATE.gate.x, F.z - ESTATE.gate.z);
     const want = d < 14 ? 1 : 0;
