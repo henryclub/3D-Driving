@@ -3381,7 +3381,8 @@
 
   function repairVehicle(v) {
     if (!v || v.dead) return;
-    v.hp = v.maxHp; v.wrecked = false;
+    v.hp = v.maxHp; v.wrecked = false; v.smokeT = 0;
+    if (v === current || v === VX.last || v === VX.jobCar) { VX.toastHurt = false; VX.toastWreck = false; }
     if (v._orig) { v._body.forEach((m, i) => { m.geometry.attributes.position.array.set(v._orig[i]); m.geometry.attributes.position.needsUpdate = true; }); }
     const d = v.dmg;
     if (d) {
@@ -3578,7 +3579,7 @@
   lifeHint = function () {
     if (started && !phoneOpen && !panelOpen && !uiBusy && !mapOpen && !INT.active && WORLD.id === 'dubai') {
       if (mode === 'foot' && nearMech()) return '<kbd>E</kbd> talk to ' + MECH.man + ', the mechanic';
-      if (mode === 'drive' && current && Math.hypot(current.x - MECH.npc.x, current.z - MECH.npc.z) < 9) return 'Get out (E) and talk to the mechanic';
+      if (mode === 'drive' && current && Math.hypot(current.x - MECH.npc.x, current.z - MECH.npc.z) < 9) return 'Get out of the car and talk to ' + MECH.man + ', the mechanic';
     }
     return lifeHint0();
   };
@@ -3622,34 +3623,7 @@
     }
     const v = mechCandidate();
     if (!v) { openPanel(MECH.name, '<p class="note"><b>' + MECH.man + ':</b> "Salaam boss! Pehle apni gaadi garage ke saamne le aao, phir kaam shuru karte hain."</p><button class="b" data-act="close">Theek hai</button>', () => closePanel()); return; }
-    const c = VX.cart = { v, pend: {}, repair: damagePct(v) > 0 || partsBroken(v) > 0 };
-    const render = () => {
-      const cur = modsOf(v.spec.num), isCar = v.spec.kind === 'car';
-      let html = '<p class="note"><b>' + MECH.man + ':</b> "Salaam boss! ' + v.spec.name + ' ka kya karna hai aaj?"</p>';
-      html += '<div class="row"><div class="nm">' + v.spec.name + '<small>Health ' + (100 - damagePct(v)) + '% · ' + (partsBroken(v) ? partsBroken(v) + ' broken parts' : 'no broken parts') + (v.wrecked ? ' · wrecked' : '') + '</small></div><button class="b' + (c.repair ? '' : ' alt') + '" data-act="repair">' + (c.repair ? 'Repair: yes' : 'Repair: no') + '</button></div>';
-      for (const k in MODS) {
-        const M = MODS[k]; if (M.cars && !isCar) continue;
-        const sel = c.pend[k] !== undefined ? c.pend[k] : cur[k];
-        html += '<h4>' + M.label + '</h4><div class="mkg">';
-        M.opts.forEach((o, i) => {
-          const on = o[1] === sel, sw = (k === 'color' || k === 'neon' || k === 'rim') && typeof o[1] === 'number' ? '<i style="background:#' + o[1].toString(16).padStart(6, '0') + '"></i>' : '';
-          html += '<button class="' + (on ? 'on' : '') + '" data-act="opt" data-k="' + k + '" data-i="' + i + '">' + sw + o[0] + (o[2] && o[1] !== cur[k] ? '<small>' + fmtMoney(o[2]) + '</small>' : '') + '</button>';
-        });
-        html += '</div>';
-      }
-      const cc = cartCost(c);
-      html += '<div class="total"><span>Time ' + Math.floor(cc.time / 60) + ':' + String(cc.time % 60).padStart(2, '0') + '</span><span>' + fmtMoney(cc.price) + '</span></div>';
-      html += '<button class="b" data-act="start"' + (cc.time ? '' : ' disabled') + '>Kaam shuru karo</button>';
-      setPanel(html);
-    };
-    openPanel(MECH.name, '', (act, d) => {
-      if (act === 'close') { closePanel(); return; }
-      if (act === 'repair') c.repair = !c.repair;
-      else if (act === 'opt') { const o = MODS[d.k].opts[+d.i]; c.pend[d.k] = o[1]; if (d.k === 'horn') hornSound(o[1]); }
-      else if (act === 'start') { startJob(c); return; }
-      render();
-    });
-    render();
+    openMechChat(v);   // talk to him: type or speak what you want (see <HOMEMECH>)
   }
   function startJob(c) {
     const cc = cartCost(c);
@@ -9049,7 +9023,8 @@
     // ---- hall: stairs, a chandelier, art, the garage door ----
     for (let i = 0; i < 10; i++) { const h = 0.4 * (i + 1); it.box(2.6, h, 0.85, wood, 2.3, h / 2, -5.8 - i * 0.85, true); }
     it.box(0.06, 1, 8.6, RAIL_GLASS, 1.0, 3.2, -10.1);
-    it.sign(3.2, 0.5, 'UPSTAIRS: ROOF TERRACE', '#12161f', '#e8c76a', 2.3, 4.6, -5.3, 0, 22);
+    it.sign(3.6, 0.55, 'UPSTAIRS: BEDROOM · STUDY · BALCONY', '#12161f', '#e8c76a', 2.3, 4.6, -5.3, 0, 20);
+    it.spot(2.3, -4.6, 1.5, 'go upstairs', () => goUpstairs());
     for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; bulb(Math.cos(a) * 1.1, H - 1.1, 2 + Math.sin(a) * 1.1, 0.2); }
     bulb(0, H - 1.5, 2, 0.4); put(it.g, new THREE.CylinderGeometry(0.06, 0.06, 1.1, 5), GOLD, 0, H - 0.55, 2);
     sign(it.g, 3.4, 2.4, new THREE.MeshBasicMaterial({ map: homeArt(1) }), 0, 2.6, 14.83, Math.PI);
@@ -9058,29 +9033,40 @@
     it.box(2, 3, 0.15, mat(0x55585e), -2, 1.5, -14.85); it.sign(2, 0.45, 'GARAGE', '#ffffff', '#55585e', -2, 3.3, -14.8, 0, 24);
     it.spot(-2, -13.6, 1.5, 'go out through your garage', () => homeExit(ESTATE.garage.x + 2.2, ESTATE.garage.z, -Math.PI / 2));
     for (const [x, z, s] of [[3, 14, 1.1], [-3.2, 1.2, 0.9], [21, 1, 1.1], [5.2, -14, 0.9]]) plant(it, x, z, s);
-    // study: bookcase and a reading chair
-    it.box(0.5, 3, 4, wood, -9.6, 1.5, 3.6, true); for (let i = 0; i < 18; i++) it.box(0.3, 0.5, 0.18, mat([0xc8102e, 0x1d4fa8, 0x2e7d32, 0xd9a02e, 0x7a3b8e, 0x222222][i % 6]), -9.25, 0.6 + Math.floor(i / 6) * 0.9, 2 + (i % 6) * 0.6);
-    sofa(it, -6.4, 12.6, Math.PI, 0x6a4a3a); homeSeat(it, -6.4, 12.55, 0, -0.27, 'sit in the reading corner');
-    // ---- bathroom ----
-    it.box(0.06, 2.3, 3, RAIL_GLASS, -19, 1.15, 13.5); it.box(3, 2.3, 0.06, RAIL_GLASS, -20.5, 1.15, 12); put(it.g, new THREE.CylinderGeometry(0.25, 0.25, 0.05, 12), SILVER, -20.5, 2.5, 13.6, 0, false);
-    it.spot(-18.2, 11.2, 1.4, 'take a shower', () => { fadeThen(() => { hp = Math.min(MAX_HP, hp + 10); toast('Fresh after a shower. Health +10.', 'win'); }, 500); beep([700, 760, 700], 0.5, 'sine', 0.03); });
-    it.box(1.7, 0.7, 3.4, white, -20.9, 0.35, 6.2, true); it.plane(1.3, 3, POOL_MAT, -20.9, 0.72, 6.2);
+    // music corner: a grand piano and its bench (the study is upstairs now)
+    it.box(2.4, 0.18, 1.6, mat(0x111114), -7, 1.0, 4.2, true); it.box(2.4, 0.5, 0.25, mat(0x111114), -7, 1.3, 3.45);
+    const lid = it.box(2.3, 0.05, 1.4, mat(0x111114), -7, 1.55, 4.25); lid.rotation.x = -0.55;
+    it.box(2.2, 0.08, 0.32, mat(0xf4f2ec), -7, 1.12, 3.3); for (let i = 0; i < 9; i++) it.box(0.06, 0.04, 0.18, mat(0x111114), -7.9 + i * 0.22, 1.18, 3.26);
+    for (const [dx, dz] of [[-1, 0.5], [1, 0.5], [0, -0.5]]) it.box(0.12, 0.9, 0.12, mat(0x111114), -7 + dx, 0.45, 4.2 + dz);
+    it.box(1.4, 0.12, 0.5, mat(0x2a2018), -7, 0.55, 2.4); for (const dx of [-0.6, 0.6]) it.box(0.08, 0.5, 0.4, mat(0x2a2018), -7 + dx, 0.27, 2.4);
+    homeSeat(it, -7, 2.35, Math.PI, -0.35, 'sit at the piano');
+    it.spot(-5.2, 2.2, 1.2, 'play the piano', () => { beep([523, 659, 784, 1047, 784, 659, 523, 587, 698, 880], 2.4, 'triangle', 0.06); toast('You play a little tune on the piano.'); addXP(1); });
+    sofa(it, -6.4, 12.6, Math.PI, 0x6a4a3a); homeSeat(it, -6.4, 12.55, 0, -0.27, 'sit in the music corner');
+    // ---- guest washroom (the main bathroom is upstairs) ----
     it.box(3, 0.9, 0.8, wood, -15.5, 0.45, 14.4, true); it.box(0.9, 0.08, 0.6, white, -15.5, 0.95, 14.35); it.box(2.8, 1.5, 0.05, SILVER, -15.5, 2.3, 14.86);
     it.spot(-15.5, 13.2, 1.3, 'wash your face', () => toast('You wash your face. Refreshing!'));
     it.box(0.6, 0.45, 0.8, white, -21.4, 0.22, 1.4, true); it.box(0.25, 0.7, 0.8, white, -21.75, 0.6, 1.4);
-    // ---- bedroom ----
-    it.box(4.6, 0.5, 4.2, wood, -19.4, 0.25, -7.5, true);
-    it.box(4.4, 0.4, 4, white, -19.3, 0.7, -7.5); it.box(3, 0.12, 4.05, mat(0x2f4d6e), -18.4, 0.96, -7.5);
-    for (const z of [-8.6, -6.4]) it.box(0.8, 0.25, 1.5, white, -21.1, 1.0, z);
-    it.box(0.3, 2.2, 4.6, wood, -21.85, 1.1, -7.5);
-    for (const z of [-10.3, -4.7]) { it.box(0.9, 0.7, 0.8, wood, -21.3, 0.35, z, true); bulb(-21.3, 1.05, z, 0.22); }
-    it.box(6, 3.2, 1, wood, -13, 1.6, -14.4, true); for (const x of [-15, -13, -11]) it.box(0.06, 2.8, 0.05, darkM, x, 1.6, -13.88); for (const x of [-15.3, -13.3, -11.3]) it.box(0.06, 0.5, 0.06, GOLD, x + 0.2, 1.6, -13.85);
-    homeSeat(it, -17.4, -9, -Math.PI / 2, -0.05, 'sit on the bed');
-    it.spot(-16.5, -6.2, 1.3, 'sleep in your bed', () => { homeStand(); openHomeSleep(); });
+    it.box(1.4, 2.2, 0.05, mat(0x8a6446), -18, 1.1, 8, false); put(it.g, new THREE.CylinderGeometry(0.4, 0.4, 0.06, 12), mat(0xf7f5f0), -20.5, 0.03, 10, 0, false);
+    // ---- games room (north-west): pool table, arcade machine and a little bar ----
+    it.box(4.6, 0.85, 2.6, mat(0x5a3a22), -14, 0.42, -8, true); it.box(4.2, 0.06, 2.2, mat(0x1f7a3a), -14, 0.88, -8);
+    for (const [dx, dz] of [[-2.1, -1.1], [2.1, -1.1], [-2.1, 1.1], [2.1, 1.1], [0, -1.15], [0, 1.15]]) put(it.g, new THREE.CylinderGeometry(0.09, 0.09, 0.04, 8), darkM, -14 + dx, 0.9, -8 + dz, 0, false);
+    for (let i = 0; i < 7; i++) put(it.g, new THREE.SphereGeometry(0.07, 8, 6), mat([0xf2c230, 0x1d4fa8, 0xc8102e, 0x6a3aa8, 0xf07a1a, 0x1f8a4c, 0x111111][i]), -13.4 + (i % 3) * 0.16, 0.98, -8.2 + Math.floor(i / 3) * 0.15, 0, false);
+    put(it.g, new THREE.SphereGeometry(0.07, 8, 6), white, -15.6, 0.98, -8, 0, false);
+    for (let i = 0; i < 4; i++) { const cue = it.box(0.04, 1.5, 0.04, mat(0xc9a06a), -21.6, 0.85, -12 + i * 0.25); cue.rotation.x = 0.06; }
+    it.spot(-14, -6.2, 1.6, 'play a game of pool', () => { fadeThen(() => { advanceClock(20); addXP(3); toast(Math.random() < 0.5 ? 'You won the game of pool!' : 'Close game. You lost on the black ball.', 'win'); }, 500); });
+    it.box(1.1, 1.9, 0.9, mat(0x1d2a4a), -20.9, 0.95, -2.2, true);
+    const ac = document.createElement('canvas'); ac.width = 128; ac.height = 96; const ag = ac.getContext('2d');
+    ag.fillStyle = '#05070d'; ag.fillRect(0, 0, 128, 96); ag.fillStyle = '#ffd23f'; ag.beginPath(); ag.arc(40, 50, 14, 0.3, 5.9); ag.lineTo(40, 50); ag.fill();
+    for (let i = 0; i < 5; i++) { ag.fillStyle = '#ffffff'; ag.fillRect(62 + i * 12, 48, 4, 4); } ag.fillStyle = '#ff3b6b'; ag.font = 'bold 14px Arial'; ag.fillText('ARCADE', 36, 20);
+    const scrA = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(ac) })); scrA.position.set(-20.33, 1.35, -2.2); scrA.rotation.y = Math.PI / 2; it.g.add(scrA);
+    it.spot(-19.6, -2.2, 1.2, 'play the arcade machine', () => { beep([660, 880, 990, 1320], 0.6, 'square', 0.05); addXP(1); toast('High score! You beat the arcade machine.', 'win'); });
+    it.box(5, 1.1, 0.8, mat(0x3a2418), -12, 0.55, -1.2, true); it.box(5.2, 0.08, 1, mat(0xd8b24a), -12, 1.12, -1.2);
+    for (let i = 0; i < 6; i++) it.box(0.18, 0.4, 0.18, mat([0x2e7d32, 0x8a2a1a, 0xd9a02e][i % 3]), -14 + i * 0.8, 1.35, -1.25);
+    for (const x of [-13.6, -12, -10.4]) { put(it.g, new THREE.CylinderGeometry(0.3, 0.3, 0.07, 12), mat(0x2f3b52), x, 0.8, -2.4); put(it.g, new THREE.CylinderGeometry(0.05, 0.05, 0.8, 6), SILVER, x, 0.4, -2.4); homeSeat(it, x, -2.4, Math.PI, -0.2, 'sit at the bar'); }
+    it.spot(-12, -3.6, 1.0, 'get a cold drink at the bar', () => homeEat(['Cold mocktail', 6, 6], 'fridge'));
     makeFan(it, -13, -7.5, H);
     sw(-4.17, 1.35, -10, -Math.PI / 2);
-    it.spot(-5.1, -10, 1.2, () => (home.fans[1].on ? 'switch the bedroom fan off' : 'switch the bedroom fan on'), () => toggleFan(1));
-    it.box(1.3, 0.8, 0.6, wood, -6.5, 0.4, -14.5, true); it.box(1.2, 0.9, 0.05, SILVER, -6.5, 1.5, -14.85);
+    it.spot(-5.1, -10, 1.2, () => (home.fans[1].on ? 'switch the games room fan off' : 'switch the games room fan on'), () => toggleFan(1));
     // ceiling lights in every room
     for (const [x, z] of [[13, 4], [18, 11], [8, 11], [13, -11], [8, -11], [17, -3], [-13, -3], [-13, -12], [-16, 7], [-7, 7], [0, -8], [0, 10]]) bulb(x, H - 0.12, z, 0.32);
     it.spawn = { x: 18.8, z: 8, h: Math.PI / 2 };
@@ -9097,10 +9083,463 @@
   function enterMansion(via) {
     const it = INTERIORS.get('home:villa') || buildMansionInterior();
     it.spawn = via === 'pool' ? { x: 20, z: 12, h: Math.PI } : via === 'garage' ? { x: -2, z: -12.4, h: Math.PI } : { x: 18.8, z: 8, h: Math.PI / 2 };
-    enterInterior(it, () => { toast(via === 'garage' ? 'You come in from the garage.' : 'Welcome home! Press E near the sofa, the bed, the fridge or the switches.', 'win', 4000); beep([523, 659, 784], 0.5, 'sine', 0.05); });
+    enterInterior(it, () => { toast(via === 'garage' ? 'You come in from the garage.' : 'Welcome home! Living room, kitchen and games room are down here; the stairs go up to the bedroom, study and balcony.', 'win', 4500); beep([523, 659, 784], 0.5, 'sine', 0.05); });
   }
   if (location.hash === '#debug') window.__home = { estate, home, setGate, enterMansion, homeDoorAt, toggleTV, toggleFan, toggleLights, openHomeFood, homeStand, HOME_COLS, get hp() { return hp; }, set hp(v) { hp = v; }, get food() { return food; } };
   // </MANSION>
+  // <HOMEMECH>
+  // ================= The villa's upper floor, and talking to the mechanic in your own words =================
+
+  // ---- upstairs: master bedroom, bathroom, study, a lounge and the balcony over the pool ----
+  // Built by hand (not it.room) so the south wall can open onto the balcony. Rooms (x across, z down the page):
+  // bedroom x -17..-5 z -12..1, bathroom x -17..-5 z 1..12, the stair landing in the middle, study x 7..17 z -12..0,
+  // lounge x 7..17 z 0..12, the balcony z 12..18 outside the glass doors, the garden and pool 4.6 m below it.
+  function buildVillaUpstairs() {
+    const it = newInterior('home:villa:up', 'My villa · upstairs');
+    const W = 34, D = 24, H = 4.2, x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2;
+    it.W = W; it.D = D;
+    const wallM = mat(0xf3eee4), wood = mat(0x6b4a2f), darkM = mat(0x24262b), white = mat(0xf7f5f0), floorM = pho(texWood(W, D), 60);
+    const bulb = (x, y, z, r = 0.3) => put(it.g, new THREE.SphereGeometry(r, 8, 6), HOME_BULB, x, y, z, 0, false);
+    const wall = (xa, za, xb, zb) => { if (xa === xb) it.box(0.3, H, Math.abs(zb - za), wallM, xa, H / 2, (za + zb) / 2, true); else it.box(Math.abs(xb - xa), H, 0.3, wallM, (xa + xb) / 2, H / 2, za, true); };
+    // floor around the stair opening (x 0.9..3.7, z -12..-5.6), and the ceiling
+    it.plane(W, z1 - -5.6, floorM, 0, 0.02, (z1 + -5.6) / 2);
+    it.plane(0.9 - x0, -5.6 - z0, floorM, (x0 + 0.9) / 2, 0.02, (z0 + -5.6) / 2);
+    it.plane(x1 - 3.7, -5.6 - z0, floorM, (3.7 + x1) / 2, 0.02, (z0 + -5.6) / 2);
+    put(it.g, new THREE.PlaneGeometry(W, D).rotateX(Math.PI / 2), mat(0xfbf8f1), 0, H, 0, 0, false);
+    // outer walls; the south wall has a wide opening for the balcony doors (x -4..6)
+    it.box(W + 0.6, H, 0.3, wallM, 0, H / 2, z0 - 0.15, true);
+    it.box(0.3, H, D, wallM, x0 - 0.15, H / 2, 0, true); it.box(0.3, H, D, wallM, x1 + 0.15, H / 2, 0, true);
+    it.box(-4 - x0, H, 0.3, wallM, (x0 + -4) / 2, H / 2, z1 + 0.15, true); it.box(x1 - 6, H, 0.3, wallM, (6 + x1) / 2, H / 2, z1 + 0.15, true);
+    it.box(10, H - 3, 0.3, wallM, 1, (H + 3) / 2, z1 + 0.15);
+    for (const [cx, cz, w, d] of [[0, z0 - 3, W + 12, 5], [x0 - 3, 0, 5, D + 10], [x1 + 3, 0, 5, D + 10]]) it.col(cx, cz, w, d, H);   // thick outside walls
+    // the room walls, with doorways
+    wall(-5, -12, -5, -4); wall(-5, -1.6, -5, 5.6); wall(-5, 8.4, -5, 12); wall(-17, 1, -5, 1);
+    wall(7, -12, 7, -4); wall(7, -1.6, 7, 12); wall(7, 0, 17, 0);
+    // the stair opening: a dark well with the top steps and a glass rail around it
+    it.box(2.8, 0.05, 6.4, mat(0x111216), 2.3, -2.4, -8.8);
+    for (let i = 0; i < 6; i++) it.box(2.6, 0.22, 0.85, wood, 2.3, -0.12 - i * 0.4, -11.5 + i * 0.85);
+    it.box(0.06, 1, 6.4, RAIL_GLASS, 0.85, 0.5, -8.8); it.box(0.06, 1, 6.4, RAIL_GLASS, 3.75, 0.5, -8.8);
+    it.col(0.85, -8.8, 0.3, 6.4, 1); it.col(3.75, -8.8, 0.3, 6.4, 1); it.col(2.3, -9.4, 2.6, 5.2, 1);
+    it.sign(2.4, 0.45, 'DOWNSTAIRS', '#12161f', '#e8c76a', 2.3, 2.9, -12 + 0.17, 0, 24);
+    it.spot(2.3, -4.9, 1.3, 'go downstairs', () => goDownstairs());
+    // ---- master bedroom ----
+    it.plane(11.6, 12.6, lam(texCarpet(11.6, 12.6, '#3a4a6a', '#c9b27a')), -11, 0.03, -5.5);
+    it.box(4.6, 0.5, 4.4, wood, -11, 0.25, -9.3, true);
+    it.box(4.4, 0.4, 4.2, white, -11, 0.7, -9.3); it.box(4.45, 0.12, 2.6, mat(0x7a1f2e), -11, 0.96, -8.6);
+    for (const x of [-12.2, -9.8]) it.box(1.5, 0.25, 0.8, white, x, 1.0, -11);
+    it.box(4.8, 2.2, 0.3, wood, -11, 1.1, -11.75);
+    for (const x of [-14.1, -7.9]) { it.box(0.9, 0.7, 0.8, wood, x, 0.35, -11.2, true); bulb(x, 1.05, -11.2, 0.22); }
+    it.box(1, 3.2, 5, wood, -16.4, 1.6, -4, true); for (const z of [-5.6, -4, -2.4]) it.box(0.05, 2.8, 0.06, darkM, -15.88, 1.6, z);
+    it.box(2.4, 1.4, 0.12, darkM, -11, 2.2, 0.8); it.box(2.2, 1.25, 0.05, mat(0x1b2a44), -11, 2.2, 0.73);
+    homeSeat(it, -11, -6.6, Math.PI, -0.05, 'sit on the bed');
+    it.spot(-8.3, -9.3, 1.3, 'sleep in your bed', () => { homeStand(); openHomeSleep(); });
+    makeFan(it, -11, -5.5, H);
+    it.box(0.25, 0.35, 0.05, white, -5.33, 1.35, -0.9);
+    it.spot(-6.1, -0.9, 1.1, () => (home.fans[2].on ? 'switch the bedroom fan off' : 'switch the bedroom fan on'), () => toggleFan(2));
+    it.box(1.4, 0.8, 0.6, wood, -14.5, 0.4, 0.4, true); it.box(1.2, 1.0, 0.05, SILVER, -14.5, 1.6, 0.72);
+    sign(it.g, 2.4, 1.6, new THREE.MeshBasicMaterial({ map: homeArt(4) }), -16.84, 2.4, -9, Math.PI / 2);
+    // ---- bathroom ----
+    it.plane(11.6, 10.6, lam(texTiles(11.6, 10.6, '#eef2f4', '#b9c6cf')), -11, 0.03, 6.5);
+    it.box(0.06, 2.3, 3, RAIL_GLASS, -14, 1.15, 10.4); it.box(3, 2.3, 0.06, RAIL_GLASS, -15.5, 1.15, 8.9);
+    put(it.g, new THREE.CylinderGeometry(0.25, 0.25, 0.05, 12), SILVER, -15.5, 2.5, 10.5, 0, false);
+    it.spot(-13.2, 10.2, 1.3, 'take a shower', () => { fadeThen(() => { hp = Math.min(MAX_HP, hp + 10); toast('Fresh after a shower. Health +10.', 'win'); }, 500); beep([700, 760, 700], 0.5, 'sine', 0.03); });
+    it.box(1.7, 0.7, 3.4, white, -16, 0.35, 4, true); it.plane(1.3, 3, POOL_MAT, -16, 0.72, 4);
+    it.spot(-14.6, 4, 1.3, 'relax in the bathtub', () => { fadeThen(() => { advanceClock(20); hp = Math.min(MAX_HP, hp + 15); toast('A warm bath. Health +15.', 'win'); }, 500); });
+    it.box(3.2, 0.9, 0.8, wood, -10.5, 0.45, 1.55, true); for (const x of [-11.3, -9.7]) it.box(0.7, 0.08, 0.5, white, x, 0.95, 1.5);
+    it.box(3, 1.4, 0.05, SILVER, -10.5, 2.2, 1.18);
+    it.spot(-10.5, 2.8, 1.2, 'wash your face', () => toast('You wash your face. Refreshing!'));
+    it.box(0.6, 0.45, 0.8, white, -6.3, 0.22, 11.2, true); it.box(0.8, 0.7, 0.25, white, -6.3, 0.6, 11.7);
+    // ---- the study ----
+    it.plane(9.6, 11.6, lam(texCarpet(9.6, 11.6, '#2b3a2a', '#c9b27a')), 12, 0.03, -6);
+    it.box(3.6, 0.08, 1.6, mat(0x3a2418), 12, 0.85, -10.2); for (const [dx, dz] of [[-1.6, -0.6], [1.6, -0.6], [-1.6, 0.6], [1.6, 0.6]]) it.box(0.1, 0.85, 0.1, mat(0x3a2418), 12 + dx, 0.42, -10.2 + dz);
+    it.col(12, -10.2, 3.6, 1.6, 0.9);
+    const cc = document.createElement('canvas'); cc.width = 256; cc.height = 160; const ct = new THREE.CanvasTexture(cc);
+    const mon = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.94), new THREE.MeshBasicMaterial({ map: ct })); mon.position.set(12, 1.55, -10.62); mon.userData.keep = true; it.g.add(mon);
+    it.box(1.6, 1.02, 0.06, darkM, 12, 1.55, -10.68); it.box(0.1, 0.4, 0.1, darkM, 12, 1.05, -10.68); it.box(0.9, 0.04, 0.3, darkM, 12, 0.9, -9.9);
+    home.pc = { c: cc, t: ct, on: false }; drawPC(0);
+    it.box(0.6, 0.1, 0.6, mat(0x1b1f2a), 12, 0.55, -8.8); it.box(0.6, 0.75, 0.1, mat(0x1b1f2a), 12, 0.95, -8.48); it.box(0.08, 0.5, 0.08, darkM, 12, 0.27, -8.8);
+    homeSeat(it, 12, -8.75, 0, -0.35, 'sit at the desk');
+    it.spot(13.6, -8.9, 1.1, 'use the computer', () => openHomePC());
+    for (const x of [8.6, 15.4]) { it.box(2.2, 3.2, 0.5, wood, x, 1.6, -11.6, true); for (let i = 0; i < 15; i++) it.box(0.16 + (i % 3) * 0.04, 0.42, 0.3, mat([0xc8102e, 0x1d4fa8, 0x2e7d32, 0xd9a02e, 0x7a3b8e, 0x222222][i % 6]), x - 0.8 + (i % 5) * 0.4, 0.5 + Math.floor(i / 5) * 1.0, -11.3); }
+    put(it.g, new THREE.SphereGeometry(0.35, 14, 10), mat(0x2f6aa8), 16, 1.15, -6); put(it.g, new THREE.CylinderGeometry(0.05, 0.15, 0.8, 8), GOLD, 16, 0.4, -6);
+    sofa(it, 15.6, -2.6, -Math.PI / 2, 0x6a4a3a); homeSeat(it, 15.55, -2.6, Math.PI / 2, -0.27, 'sit in the reading chair');
+    it.box(0.25, 0.35, 0.05, white, 7.33, 1.35, -0.9);
+    it.spot(8.1, -0.9, 1.1, () => (home.lights ? 'switch the lights off' : 'switch the lights on'), toggleLights);
+    // ---- the upstairs lounge ----
+    it.plane(9.6, 11.6, lam(texCarpet(9.6, 11.6, '#7a1f2e', '#d9c27a')), 12, 0.03, 6);
+    sofa(it, 12, 9.8, Math.PI, 0x2f3b52); for (const x of [11.2, 12.8]) homeSeat(it, x, 9.75, 0, -0.27, 'sit on the sofa');
+    it.box(2.4, 0.4, 1.2, mat(0x2a2018), 12, 0.2, 7.2, true);
+    plant(it, 16, 1.2, 1); plant(it, 8, 11, 1);
+    makeFan(it, 12, 6, H);
+    it.spot(8.1, 3, 1.1, () => (home.fans[3].on ? 'switch the lounge fan off' : 'switch the lounge fan on'), () => toggleFan(3));
+    // the landing: a chandelier, art and plants
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; bulb(1 + Math.cos(a) * 0.9, H - 1, 3 + Math.sin(a) * 0.9, 0.18); }
+    sign(it.g, 3, 2, new THREE.MeshBasicMaterial({ map: homeArt(5) }), -4.83, 2.3, 3.5, Math.PI / 2);
+    plant(it, -3.5, -10.8, 1); plant(it, 5.5, -10.8, 1);
+    for (const [x, z] of [[-11, -5], [-11, 6.5], [12, -6], [12, 6], [1, -2], [1, 8]]) bulb(x, H - 0.12, z, 0.3);
+    // ---- balcony: glass doors, a deck, a glass rail, loungers ----
+    for (const x of [-3, 5]) { it.box(2, 3, 0.06, RAIL_GLASS, x, 1.5, z1 - 0.1); it.box(2, 0.08, 0.1, darkM, x, 3, z1 - 0.1); }   // the sliding doors, pushed open
+    it.sign(2.4, 0.45, 'BALCONY', '#ffffff', '#2f86b8', 1, 3.45, z1 - 0.17, Math.PI, 24);
+    const deck = mat(0x9a7350);
+    it.box(22, 0.3, 6, deck, 1, -0.15, z1 + 3.15);
+    it.box(22, 1.1, 0.08, RAIL_GLASS, 1, 0.55, z1 + 6.1); it.box(0.08, 1.1, 6, RAIL_GLASS, -10, 0.55, z1 + 3.1); it.box(0.08, 1.1, 6, RAIL_GLASS, 12, 0.55, z1 + 3.1);
+    it.box(22, 0.08, 0.14, SILVER, 1, 1.12, z1 + 6.1);
+    it.col(1, z1 + 6.4, 23, 0.6, 1.2); it.col(-10.3, z1 + 3, 0.6, 7, 1.2); it.col(12.3, z1 + 3, 0.6, 7, 1.2);
+    for (const x of [-6.5, -3]) {
+      it.box(0.9, 0.3, 2, white, x, 0.35, z1 + 3.4); const back = it.box(0.9, 0.08, 0.9, white, x, 0.75, z1 + 2.4); back.rotation.x = -0.8;
+      it.box(0.95, 0.12, 2.05, mat(0x2f86b8), x, 0.55, z1 + 3.35);
+      homeSeat(it, x, z1 + 3.4, Math.PI, -0.15, 'lie back on the lounger');
+    }
+    it.box(1.2, 0.08, 1.2, white, 6, 0.75, z1 + 3); it.box(0.12, 0.75, 0.12, darkM, 6, 0.37, z1 + 3);
+    for (const x of [4.6, 7.4]) { it.box(0.6, 0.08, 0.6, mat(0x8a6446), x, 0.5, z1 + 3); homeSeat(it, x, z1 + 3, x < 6 ? -Math.PI / 2 : Math.PI / 2, -0.45, 'sit on the balcony chair'); }
+    plant(it, -8.8, z1 + 1, 0.9); plant(it, 10.8, z1 + 1, 0.9);
+    for (let i = 0; i < 12; i++) put(it.g, new THREE.SphereGeometry(0.09, 6, 4), LIGHTBULB, -9.5 + i * 1.9, 2.5 - Math.abs(Math.sin(i * 0.7)) * 0.3, z1 + 5.9, 0, false);
+    it.spot(1, z1 + 5, 2.2, 'look at the view', () => toast('The pool below, the city beyond, and the Burj Khalifa on the skyline.', 'win', 4000));
+    // the garden and the pool below the balcony, and the city on the horizon
+    const below = new THREE.Group(); below.position.y = -4.6; it.g.add(below);
+    plane(below, 90, 70, mat(0x4f8f3a), 1, 0, z1 + 36);
+    plane(below, 22, 9, mat(0xcbc2ad), 1, 0.02, z1 + 12);
+    plane(below, 12, 6, POOL_MAT, 1, 0.05, z1 + 12);
+    for (const [w, d, x, z] of [[12.8, 0.4, 1, z1 + 8.8], [12.8, 0.4, 1, z1 + 15.2], [0.4, 6.8, -5.2, z1 + 12], [0.4, 6.8, 7.2, z1 + 12]]) box(w, 0.32, d, mat(0xe8e2d2), x, 0.16, z, below);
+    for (const x of [-8, -4, 6, 10]) { box(0.9, 0.3, 2, white, x, 0.35, z1 + 18.5, below); }
+    put(below, new THREE.ConeGeometry(1.7, 0.7, 10), MAT.umbR, -6, 2.75, z1 + 17); put(below, new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), MAT.rail, -6, 1.3, z1 + 17);
+    box(70, 2.4, 0.4, mat(0xf1ece2), 1, 1.2, z1 + 30, below);
+    const dummy = [];
+    for (const [x, z] of [[-14, z1 + 9], [16, z1 + 9], [-18, z1 + 22], [20, z1 + 22], [-6, z1 + 27], [10, z1 + 27]]) addTree(below, dummy, 0, 0, x, z);
+    // the skyline: one painted ring, warm windows at night
+    const skyC = canvasTex(1024, 256, (g) => {
+      g.clearRect(0, 0, 1024, 256);
+      const rnd = mulberry(77);
+      let x = 0;
+      while (x < 1024) {
+        const w = 18 + rnd() * 46, h = 30 + rnd() * 120;
+        g.fillStyle = ['#7d8ea3', '#8fa0b4', '#6c7d93', '#a3b2c4'][(rnd() * 4) | 0]; g.fillRect(x, 256 - h, w, h);
+        g.fillStyle = 'rgba(255,236,190,0.55)'; for (let k = 0; k < h / 9; k++) for (let j = 0; j < w / 8; j++) if (rnd() < 0.35) g.fillRect(x + 3 + j * 8, 256 - h + 5 + k * 9, 3, 4);
+        x += w + rnd() * 6;
+      }
+      // the Burj Khalifa, tall and thin, right in the middle of the view
+      g.fillStyle = '#9fb0c4'; g.beginPath(); g.moveTo(492, 256); g.lineTo(500, 70); g.lineTo(506, 20); g.lineTo(512, 0); g.lineTo(518, 20); g.lineTo(524, 70); g.lineTo(532, 256); g.closePath(); g.fill();
+    });
+    const skyM = new THREE.MeshBasicMaterial({ map: skyC, transparent: true, fog: false, side: THREE.BackSide, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(160, 160, 60, 48, 1, true, -Math.PI * 0.45, Math.PI * 0.9), skyM);
+    ring.position.set(1, 25, z1 - 40); ring.userData.keep = true; it.g.add(ring);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(400, 160).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x8fb6c8, fog: false }));
+    sea.position.set(1, -4.7, z1 + 110); sea.userData.keep = true; it.g.add(sea);
+    it.outdoorView = { skyM, sea };
+    it.spawn = { x: 2.3, z: -2.8, h: Math.PI };
+    it.upd.push((dt, t) => {
+      homeRoomTick(dt); hideOutside();
+      const f = dayFactor(GC.min);
+      skyM.color.setRGB(0.35 + 0.65 * f, 0.38 + 0.62 * f, 0.5 + 0.5 * f);
+      sea.material.color.setRGB(0.12 + 0.44 * f, 0.18 + 0.53 * f, 0.28 + 0.5 * f);
+      if (home.pc.on) { home.pcT += dt; if ((home.pcT * 4 | 0) !== (((home.pcT - dt) * 4) | 0)) drawPC(home.pcT); }
+    });
+    it.onEnter = () => hideOutside();
+    it.onLeave = () => { restoreOutside(); if (home.seat) { home.seat = null; INT.frozen = false; resetPose(); } };
+    return registerInterior(it);
+  }
+  // Interiors sit far out over the Gulf, so the real sea and streets around them would show past the balcony rail.
+  // While you are upstairs they are hidden; the balcony's own garden, pool and skyline take their place.
+  const hiddenOut = new Set();
+  function hideOutside() {
+    for (const c of chunks.values()) if (!c.keep && c.g.visible) { c.g.visible = false; hiddenOut.add(c.g); }
+    for (const o of dubai.roots) if (o.visible) { o.visible = false; hiddenOut.add(o); }
+  }
+  function restoreOutside() { for (const o of hiddenOut) o.visible = true; hiddenOut.clear(); }
+  // fans and the light switch work the same on both floors
+  function homeRoomTick(dt) {
+    if (!home.lights) { hemi.intensity = 0.2; iLight.intensity = 0.06; }
+    for (const f of home.fans) { f.w += ((f.on ? 9 : 0) - f.w) * Math.min(1, dt * 1.5); f.blades.rotation.y += f.w * dt; }
+  }
+  home.pcT = 0;
+  function drawPC(t) {
+    const c = home.pc.c, g = c.getContext('2d');
+    if (!home.pc.on) { g.fillStyle = '#0b0d12'; g.fillRect(0, 0, 256, 160); g.fillStyle = '#2a3a55'; g.font = 'bold 14px Arial'; g.fillText('AZARR OS', 92, 84); home.pc.t.needsUpdate = true; return; }
+    g.fillStyle = '#10203a'; g.fillRect(0, 0, 256, 160);
+    g.fillStyle = '#e8c76a'; g.fillRect(0, 0, 256, 22); g.fillStyle = '#10203a'; g.font = 'bold 13px Arial'; g.fillText('My dashboard', 8, 15);
+    g.fillStyle = '#ffffff'; g.font = 'bold 12px Arial';
+    g.fillText('Cash: ' + fmtMoney(save.cash).slice(0, 22), 8, 44);
+    g.fillText('Level ' + lvlOf(save.xp) + '  ·  ' + save.gems + ' gems', 8, 64);
+    g.fillText('Time ' + fmtClock(GC.min), 8, 84);
+    g.strokeStyle = '#3ccf7a'; g.lineWidth = 2; g.beginPath();
+    for (let i = 0; i < 24; i++) { const y = 130 - 20 * Math.sin(i * 0.5 + t) - i * 0.8; if (i) g.lineTo(8 + i * 10, y); else g.moveTo(8, y); }
+    g.stroke(); g.fillStyle = '#3ccf7a'; g.fillText('Gold ▲', 200, 112);
+    home.pc.t.needsUpdate = true;
+  }
+  function openHomePC() {
+    home.pc.on = true; drawPC(home.pcT);
+    let html = '<p class="note">Your computer is on. Here is how you are doing.</p>';
+    html += '<div class="row"><div class="nm">Cash<small>' + fmtMoney(save.cash) + '</small></div></div>';
+    html += '<div class="row"><div class="nm">Level ' + lvlOf(save.xp) + '<small>' + save.xp + ' XP · ' + save.gems + ' gems · ' + save.done + ' missions passed</small></div></div>';
+    html += '<div class="row"><div class="nm">Your cars<small>' + Object.keys(save.mods || {}).length + ' modified at the garage</small></div></div>';
+    html += '<div class="row"><div class="nm">Turn the computer off</div><button class="b alt" data-act="off">Turn off</button></div>';
+    openPanel('Study computer', html, (act) => { if (act === 'off') { home.pc.on = false; drawPC(0); closePanel(); toast('Computer off.'); } });
+  }
+  function goUpstairs() {
+    if (home.seat) homeStand();
+    const up = INTERIORS.get('home:villa:up') || buildVillaUpstairs();
+    beep([392, 440, 494], 0.3, 'sine', 0.04);
+    switchInterior(up, { x: 2.3, z: -2.8, h: Math.PI }, () => toast('Upstairs: bedroom, bathroom, study, lounge and the balcony.', 'win', 3500));
+  }
+  function goDownstairs() {
+    if (home.seat) homeStand();
+    const down = INTERIORS.get('home:villa') || buildMansionInterior();
+    beep([494, 440, 392], 0.3, 'sine', 0.04);
+    switchInterior(down, { x: 2.3, z: -2.6, h: Math.PI });
+  }
+
+  // ---- the mechanic understands Hinglish, Hindi in Latin letters and English ----
+  // more colours for paint, wheels and neon, so whatever you ask for has a price and a look
+  const MC_COLORS = [
+    ['skyblue', 'Sky blue', 0x3a8fd9, ['sky blue', 'light blue', 'halka neela', 'halka nila', 'baby blue', 'aasmani', 'asmani', 'aasmaani']],
+    ['navy', 'Navy blue', 0x1b2a4a, ['navy blue', 'dark blue', 'gehra neela', 'gahra neela', 'navy']],
+    ['rosegold', 'Rose gold', 0xd4a59a, ['rose gold', 'rosegold']],
+    ['army', 'Army green', 0x4b5320, ['army green', 'army', 'olive', 'fauji']],
+    ['lime', 'Lime green', 0x7ac943, ['lime green', 'lime', 'light green', 'halka hara']],
+    ['red', 'Red', 0xc8102e, ['laal', 'lal', 'laali', 'lali', 'red', 'surkh', 'rosso']],
+    ['maroon', 'Maroon', 0x7a1f2e, ['maroon', 'mehroon', 'mahroon', 'marun', 'maron']],
+    ['black', 'Black', 0x121316, ['kaala', 'kala', 'kaali', 'kali', 'kaale', 'kale', 'black', 'siyah']],
+    ['white', 'White', 0xf2f1ec, ['safed', 'safaid', 'sufed', 'safeed', 'sफ़ेद', 'white', 'shwet', 'dudhiya']],
+    ['blue', 'Blue', 0x1f4fbf, ['neela', 'nila', 'neeli', 'nili', 'neele', 'nile', 'blue']],
+    ['yellow', 'Yellow', 0xf2c230, ['peela', 'pila', 'peeli', 'pili', 'peele', 'yellow']],
+    ['green', 'Green', 0x1f8a4c, ['hara', 'hari', 'hare', 'green']],
+    ['pink', 'Pink', 0xe84a8a, ['gulabi', 'pink']],
+    ['orange', 'Orange', 0xf07a1a, ['narangi', 'naranji', 'orange', 'kesari', 'kesariya', 'bhagwa', 'santri']],
+    ['purple', 'Purple', 0x5a2a8a, ['baingani', 'bainguni', 'jamuni', 'purple', 'violet']],
+    ['gold', 'Gold', 0xd4af37, ['sunehra', 'sunehri', 'sunehre', 'sona', 'sone', 'gold', 'golden']],
+    ['silver', 'Silver', 0xc0c4ca, ['chandi', 'chaandi', 'silver', 'chandni']],
+    ['gunmetal', 'Gunmetal', 0x4a4f57, ['gunmetal', 'gun metal']],
+    ['grey', 'Grey', 0x6b7280, ['grey', 'gray', 'slate', 'saleti', 'dhoosar', 'dhusar', 'surmai']],
+    ['brown', 'Brown', 0x6b4226, ['bhura', 'bhoora', 'brown', 'coffee', 'chocolate']],
+    ['teal', 'Teal', 0x1fb6b0, ['firozi', 'feroza', 'firoza', 'teal', 'cyan', 'turquoise']],
+  ];
+  const MC_NEON = { red: 0xff2a2a, maroon: 0xff2a4a, black: 0x6a4aff, white: 0xffffff, blue: 0x2a8cff, skyblue: 0x4ac8ff, navy: 0x2a5aff, yellow: 0xffe14a, green: 0x2aff7a, lime: 0x9aff2a, army: 0x6aff4a, pink: 0xff2fb4, rosegold: 0xff9ac0, orange: 0xff8a2a, purple: 0x9a4aff, gold: 0xffcc4a, silver: 0xe8f0ff, gunmetal: 0x9ab0ff, grey: 0xd0d8ff, brown: 0xffa04a, teal: 0x2affe8 };
+  const MC_RIM = { black: 0x111111, gold: 0xd4af37, gunmetal: 0x4a4f57, grey: 0x4a4f57, red: 0xc8102e, white: 0xf2f2f2 };
+  (function addMoreOptions() {
+    const has = (k, v) => MODS[k].opts.some((o) => o[1] === v);
+    for (const [key, name, hex] of MC_COLORS) {
+      if (!has('color', hex)) MODS.color.opts.push([name, hex, key === 'gold' || key === 'silver' ? 2500 : 1500]);
+      const n = MC_NEON[key]; if (n != null && !has('neon', n)) MODS.neon.opts.push([name, n, 1200]);
+      const r = MC_RIM[key] ?? hex; if (!has('rim', r)) MODS.rim.opts.push([name, r, 3000]);
+    }
+  })();
+  const mcRx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const mcAny = (list) => new RegExp('(?:^|\\s)(' + list.map(mcRx).join('|') + ')(?=\\s|$)', 'g');
+  const mcFind = (text, list) => { const re = mcAny(list), out = []; let m; while ((m = re.exec(text))) out.push({ w: m[1], i: m.index + m[0].indexOf(m[1]) }); return out; };
+  const mcHas = (text, list) => mcAny(list).test(text);
+  const MW = {
+    neon: ['neon', 'underglow', 'under glow', 'glow', 'neeche light', 'niche light', 'neeche ki light', 'niche ki light', 'ground light', 'neeche lights', 'niche lights'],
+    rim: ['rim', 'rims', 'wheel', 'wheels', 'alloy', 'alloys', 'pahiya', 'pahiye', 'pahiyon', 'chakka', 'chakke', 'chakko', 'tyre', 'tyres', 'tayar', 'tire', 'tires', 'mag', 'mags'],
+    tint: ['tint', 'tinted', 'sheesha', 'sheeshe', 'sheese', 'shisha', 'shishe', 'shisa', 'sisha', 'glass', 'window', 'windows', 'khidki', 'khidkiyan', 'khidkiyon', 'kaanch', 'kaach', 'kanch', 'film'],
+    spoiler: ['spoiler', 'spoilers', 'spoilor', 'spoilar', 'wing', 'wings'],
+    kit: ['body kit', 'bodykit', 'kit', 'skirt', 'skirts', 'side skirt', 'splitter', 'widebody', 'wide body', 'diffuser'],
+    engine: ['engine', 'injan', 'speed', 'tez', 'tezz', 'fast', 'faster', 'turbo', 'power', 'stage', 'raftar', 'raftaar', 'bhagao', 'tuning', 'top speed'],
+    horn: ['horn', 'horns', 'bhopu', 'pom', 'pompom', 'pom pom'],
+    repair: ['repair', 'ripair', 'repar', 'theek', 'thik', 'fix', 'service', 'servicing', 'dent', 'dents', 'denting', 'marammat', 'maramat', 'sahi kar', 'sahi karo', 'naya jaisa', 'nayi jaisi', 'new jaisa', 'new jaisi', 'like new', 'mend'],
+    paint: ['paint', 'pent', 'rang', 'colour', 'color', 'body', 'car', 'gaadi', 'gadi'],
+    neg: ['hata', 'hatao', 'hata do', 'hatado', 'hataa', 'nikal', 'nikalo', 'nikaal', 'nikal do', 'remove', 'off', 'band', 'bandh', 'nahi chahiye', 'nahi', 'nahin', 'mat lagao', 'without', 'no', 'uda do', 'udao'],
+    matte: ['matte', 'matt', 'mat finish', 'matte finish', 'dull', 'bina chamak'],
+    gloss: ['gloss', 'glossy', 'shiny', 'chamakdar', 'chamkila', 'chamkeela', 'chamak'],
+    metallic: ['metallic', 'metalic', 'metal finish'],
+    pearl: ['pearl', 'pearly', 'moti'],
+    chrome: ['chrome', 'crome', 'krom', 'chrom', 'mirror'],
+    factory: ['factory', 'original', 'asli', 'company', 'stock', 'purana', 'purani', 'pehle jaisa', 'pehle jaisi'],
+    yes: ['haan', 'han', 'ha', 'haa', 'yes', 'ok', 'okay', 'theek hai', 'thik hai', 'kar do', 'karo', 'chalo', 'done', 'confirm', 'start', 'shuru', 'ji', 'haan ji', 'pakka', 'sure', 'go'],
+    no: ['cancel', 'rehne do', 'rahne do', 'chhodo', 'chodo', 'mat karo', 'nahi karna'],
+  };
+  // a colour word in the clause, with where it is (multi-word names first)
+  function mcColorsIn(text) {
+    const out = [], used = [];
+    for (const [key, name, hex, words] of MC_COLORS) for (const f of mcFind(text, words)) {
+      if (used.some(([a, b]) => f.i < b && f.i + f.w.length > a)) continue;
+      used.push([f.i, f.i + f.w.length]); out.push({ key, name, hex, i: f.i });
+    }
+    return out.sort((a, b) => a.i - b.i);
+  }
+  const mcFirst = (text, list) => { const f = mcFind(text, list); return f.length ? f[0].i : -1; };
+  const mcNearest = (cols, pos) => cols.reduce((b, c) => (!b || Math.abs(c.i - pos) < Math.abs(b.i - pos) ? c : b), null);
+  const mcOpt = (k, v) => { const o = MODS[k].opts.find((q) => q[1] === v); return o ? o[0] : String(v); };
+  // text -> { pend, repair, said: [what he understood], notes: [things he could not do], yes, no }
+  function mechParse(raw, cur, isCar) {
+    const text = ' ' + String(raw || '').toLowerCase().replace(/[’'`"!?،]/g, ' ').replace(/[^a-z0-9\u0900-\u097f\s,.;&+-]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+    const clauses = text.split(/,|;|\.|&|\+|\s(?:aur|and|phir|then|plus|also|bhi|saath|sath|with|or)\s/).map((c) => ' ' + c.trim() + ' ').filter((c) => c.trim());
+    const pend = {}, said = [], notes = [];
+    let repair = false;
+    for (const c of clauses) {
+      const neg = mcHas(c, MW.neg);
+      const cats = ['neon', 'rim', 'tint', 'spoiler', 'kit', 'engine', 'horn'].filter((k) => mcHas(c, MW[k]));
+      let cols = mcColorsIn(c);
+      if (mcHas(c, MW.repair)) repair = true;
+      // colour-taking parts get the colour closest to their own word; what is left paints the body
+      const take = (k) => { const p = mcFirst(c, MW[k]); if (p < 0 || !cols.length) return null; const n = mcNearest(cols, p); cols = cols.filter((x) => x !== n); return n; };
+      if (cats.includes('neon')) {
+        const col = take('neon');
+        if (neg && !col) pend.neon = null;
+        else pend.neon = col ? (MC_NEON[col.key] ?? col.hex) : (cur.neon ?? 0x2a8cff);
+      }
+      if (cats.includes('rim')) {
+        const col = take('rim');
+        if (mcHas(c, MW.chrome)) pend.rim = 'chrome';
+        else if (col) pend.rim = MC_RIM[col.key] ?? col.hex;
+        if (mcHas(c, ['dish', 'deep dish', 'deep'])) pend.rimStyle = 'dish';
+        else if (mcHas(c, ['aero', 'disc', 'plate'])) pend.rimStyle = 'aero';
+        else if (mcHas(c, ['sport', 'sports', 'spoke', '10 spoke', 'ten spoke', 'racing'])) pend.rimStyle = 'sport';
+        if (neg || (mcHas(c, MW.factory) && !col)) { pend.rim = null; pend.rimStyle = 'stock'; }
+        if (pend.rim === undefined && pend.rimStyle === undefined) pend.rimStyle = cur.rimStyle === 'sport' ? 'dish' : 'sport';
+      }
+      if (cats.includes('tint')) {
+        const col = take('tint');
+        if (neg || mcHas(c, MW.factory) || (col && col.key === 'white')) pend.tint = 0;
+        else if (mcHas(c, ['full', 'pura', 'poora', 'limo', 'ekdum', 'bilkul', 'sabse', '100', 'pitch'])) pend.tint = 3;
+        else if (mcHas(c, ['halka', 'light', 'thoda', 'kam', 'little'])) pend.tint = 1;
+        else pend.tint = 2;
+      }
+      if (cats.includes('spoiler')) {
+        if (neg) pend.spoiler = 'none';
+        else pend.spoiler = mcHas(c, ['ducktail', 'duck', 'lip', 'chhota', 'chota', 'chhoti', 'choti', 'small', 'halka', 'mini']) ? 'duck' : 'gt';
+      }
+      if (cats.includes('kit')) {
+        if (neg || mcHas(c, MW.factory)) pend.kit = 'stock';
+        else pend.kit = mcHas(c, ['race', 'racing', 'wide', 'widebody', 'full', 'pura', 'poora', 'aggressive', 'bada', 'badi']) ? 'race' : 'street';
+      }
+      if (cats.includes('engine')) {
+        const m = c.match(/stage\s*(1|2|3|one|two|three|ek|do|teen)\b/);
+        const map = { 1: 1, 2: 2, 3: 3, one: 1, two: 2, three: 3, ek: 1, do: 2, teen: 3 };
+        if (m) pend.engine = map[m[1]];
+        else if (mcHas(c, MW.factory) || neg) pend.engine = 0;
+        else if (mcHas(c, ['bahut', 'bohot', 'bahot', 'zyada', 'jyada', 'super', 'max', 'maximum', 'full', 'sabse', 'ekdum', 'extreme', 'rocket', 'toofan', 'toofani'])) pend.engine = 3;
+        else pend.engine = Math.min(3, Math.max(1, (cur.engine || 0) + 1));
+      }
+      if (cats.includes('horn')) {
+        const pick = mcHas(c, ['air', 'pressure']) ? 'air' : mcHas(c, ['truck', 'trak', 'lorry']) ? 'truck' : mcHas(c, ['music', 'musical', 'gaana', 'gana', 'song', 'dhun', 'tune']) ? 'music' : mcHas(c, ['sport', 'sports', 'double', 'do baar']) ? 'sport' : mcHas(c, ['normal', 'classic', 'purana', 'original', 'simple']) ? 'classic' : null;
+        if (pick) pend.horn = pick;
+        else { const order = MODS.horn.opts.map((o) => o[1]); pend.horn = order[(order.indexOf(cur.horn) + 1) % order.length]; }
+      }
+      // the body
+      if (mcHas(c, MW.matte)) pend.finish = 'matte';
+      else if (mcHas(c, MW.chrome) && !cats.includes('rim')) pend.finish = 'chrome';
+      else if (mcHas(c, MW.pearl)) pend.finish = 'pearl';
+      else if (mcHas(c, MW.metallic)) pend.finish = 'metallic';
+      else if (mcHas(c, MW.gloss) && !cats.length) pend.finish = 'gloss';
+      if (cols.length) pend.color = cols[0].hex;
+      else if (mcHas(c, MW.factory) && mcHas(c, MW.paint) && !cats.length) { pend.color = null; pend.finish = 'gloss'; }
+    }
+    if (!isCar) for (const k of ['spoiler', 'kit', 'tint']) if (pend[k] !== undefined) { delete pend[k]; notes.push(k === 'spoiler' ? 'spoiler' : k === 'kit' ? 'body kit' : 'window tint'); }
+    // what he understood, in words
+    const C = (hex) => { const e = MC_COLORS.find((q) => q[2] === hex); return e ? e[1] : mcOpt('color', hex); };
+    if (repair) said.push('full repair');
+    if (pend.color !== undefined) said.push(pend.color == null ? 'factory paint' : C(pend.color) + ' paint');
+    if (pend.finish !== undefined) said.push(mcOpt('finish', pend.finish) + ' finish');
+    if (pend.rim !== undefined) said.push(pend.rim == null ? 'factory wheels' : (pend.rim === 'chrome' ? 'Chrome' : mcOpt('rim', pend.rim)) + ' rims');
+    if (pend.rimStyle !== undefined && pend.rimStyle !== 'stock') said.push(mcOpt('rimStyle', pend.rimStyle) + ' wheels');
+    if (pend.spoiler !== undefined) said.push(pend.spoiler === 'none' ? 'no spoiler' : mcOpt('spoiler', pend.spoiler) + ' spoiler');
+    if (pend.neon !== undefined) said.push(pend.neon == null ? 'neon off' : mcOpt('neon', pend.neon) + ' neon');
+    if (pend.kit !== undefined) said.push(pend.kit === 'stock' ? 'factory body' : mcOpt('kit', pend.kit).split(':')[0] + ' body kit');
+    if (pend.engine !== undefined) said.push(pend.engine ? 'engine stage ' + pend.engine : 'stock engine');
+    if (pend.horn !== undefined) { const hn = mcOpt('horn', pend.horn); said.push(/horn/i.test(hn) ? hn : hn + ' horn'); }
+    if (pend.tint !== undefined) said.push(pend.tint ? mcOpt('tint', pend.tint) + ' window tint' : 'no tint');
+    const yes = !said.length && mcHas(text, MW.yes), no = !said.length && mcHas(text, MW.no);
+    return { pend, repair, said, notes, yes, no };
+  }
+
+  // ---- the chat panel ----
+  const mcStyle = document.createElement('style');
+  mcStyle.textContent = '.mchat { display: flex; flex-direction: column; gap: 8px; min-height: 160px; }'
+    + '.mchat .mb { max-width: 86%; padding: 10px 12px; border-radius: 14px; font-size: 15px; line-height: 1.4; }'
+    + '.mchat .mb.r { align-self: flex-start; background: rgba(243,241,234,0.09); border-bottom-left-radius: 4px; }'
+    + '.mchat .mb.r b { color: var(--accent); }'
+    + '.mchat .mb.u { align-self: flex-end; background: var(--accent); color: #1b1606; font-weight: 700; border-bottom-right-radius: 4px; }'
+    + '.mchat .mb .acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }'
+    + '.mchat .mb .acts button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; font-weight: 800; font-size: 15px; cursor: pointer; background: var(--accent); color: #1b1606; }'
+    + '.mchat .mb .acts button.alt { background: rgba(243,241,234,0.14); color: var(--ink); }'
+    + '.mcrow { position: sticky; bottom: -16px; display: flex; gap: 8px; padding: 10px 0 2px; background: #151a24; }'
+    + '.mcrow input { flex: 1; min-width: 0; min-height: 52px; border-radius: 14px; border: 1px solid var(--line); background: rgba(243,241,234,0.08); color: var(--ink); padding: 0 14px; font-size: 16px; }'
+    + '.mcrow button { min-width: 56px; min-height: 52px; border: 0; border-radius: 14px; font-weight: 800; font-size: 15px; cursor: pointer; background: var(--accent); color: #1b1606; display: grid; place-items: center; }'
+    + '.mcrow button.mic { background: rgba(243,241,234,0.14); color: var(--ink); }'
+    + '.mcrow button.mic.on { background: #c8102e; color: #fff; }'
+    + '.mcrow button svg { width: 24px; height: 24px; fill: currentColor; }';
+  document.head.appendChild(mcStyle);
+  const MIC_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>';
+  const mcHtml = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  let mcRec = null;
+  function openMechChat(v) {
+    const c = VX.cart = { v, pend: {}, repair: false };
+    const damaged = damagePct(v) > 0 || partsBroken(v) > 0;
+    const isCar = v.spec.kind === 'car';
+    setTimeout(() => { const i = $('mcIn'); if (i && !isTouch) i.focus(); }, 60);
+    openPanel(MECH.name, '<div class="mchat" id="mcLog"></div><div class="mcrow"><input id="mcIn" type="text" enterkeyhint="send" autocomplete="off" placeholder="Likho: laal kar do, spoiler laga do..."><button class="mic" data-act="mic" id="mcMic" aria-label="Speak">' + MIC_SVG + '</button><button data-act="send" aria-label="Send">Send</button></div>', (act) => {
+      if (act === 'send') send();
+      else if (act === 'mic') mic();
+      else if (act === 'go') go();
+      else if (act === 'more') { say('r', '<b>' + MECH.man + ':</b> Bolo boss, aur kya karna hai?'); $('mcIn').focus(); }
+      else if (act === 'clear') { c.pend = {}; c.repair = false; say('r', '<b>' + MECH.man + ':</b> Theek hai, sab cancel. Naya bolo.'); }
+    });
+    const log = $('mcLog'), input = $('mcIn');
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+    function say(who, html, acts) {
+      const d = document.createElement('div'); d.className = 'mb ' + who; d.innerHTML = html;
+      if (acts) { const a = document.createElement('div'); a.className = 'acts'; a.innerHTML = acts; d.appendChild(a); }
+      log.appendChild(d); d.scrollIntoView({ block: 'end' });
+      return d;
+    }
+    const hp = 100 - damagePct(v);
+    say('r', '<b>' + MECH.man + ':</b> Salaam boss! ' + mcHtml(v.spec.name) + ' ka kya karna hai aaj? Likh do ya mic daba ke bol do.' + (damaged ? ' Gaadi ki health ' + hp + '% hai' + (partsBroken(v) ? ', ' + partsBroken(v) + ' parts toote hain' : '') + ', repair bhi kar dunga.' : ''));
+    function summary() {
+      const cur = modsOf(v.spec.num);
+      const pend = {}; for (const k in c.pend) if (c.pend[k] !== cur[k]) pend[k] = c.pend[k];
+      const cc = cartCost({ v, pend, repair: c.repair });
+      return { cc, n: Object.keys(pend).length + (c.repair ? 1 : 0) };
+    }
+    function send() {
+      const t = input.value.trim(); if (!t) return;
+      input.value = '';
+      say('u', mcHtml(t));
+      const r = mechParse(t, modsOf(v.spec.num), isCar);
+      if (r.yes) { go(); return; }
+      if (r.no) { c.pend = {}; c.repair = false; say('r', '<b>' + MECH.man + ':</b> Theek hai boss, kuch nahi karta. Jab mann ho bol dena.'); return; }
+      if (!r.said.length) {
+        say('r', '<b>' + MECH.man + ':</b> ' + (r.notes.length ? 'Boss, bike pe ' + r.notes.join(', ') + ' nahi lagta. Kuch aur bolo.' : 'Boss samajh nahi aaya. Aise bolo: "laal kar do", "spoiler laga do", "neon blue", "rims gold", "engine tez kar do", "sheesha kala kar do", "repair kar do".'));
+        return;
+      }
+      Object.assign(c.pend, r.pend);
+      if (r.repair) c.repair = true;
+      if (damaged && !c.repair) { c.repair = true; r.said.unshift('repair (gaadi toot-phooti hai)'); }
+      if (c.pend.horn !== undefined) hornSound(c.pend.horn);
+      const s = summary();
+      if (!s.n) { say('r', '<b>' + MECH.man + ':</b> Boss, gaadi pehle se waisi hi hai. Kuch aur bolo.'); return; }
+      const mins = Math.max(1, Math.ceil(s.cc.time / 60));
+      say('r', '<b>' + MECH.man + ':</b> Samajh gaya boss: ' + r.said.map(mcHtml).join(', ') + '.' + (r.notes.length ? ' (Bike pe ' + r.notes.join(', ') + ' nahi lagta.)' : '') + '<br>Kharcha <b>' + fmtMoney(s.cc.price) + '</b>, time lagega lagbhag <b>' + mins + ' minute</b>. Kar doon?',
+        '<button data-act="go">Haan, kar do</button><button class="alt" data-act="more">Aur kuch bhi</button><button class="alt" data-act="clear">Cancel</button>');
+    }
+    function go() {
+      const s = summary();
+      if (!s.n) { say('r', '<b>' + MECH.man + ':</b> Pehle batao boss, kya karna hai?'); return; }
+      if (save.cash < s.cc.price) { say('r', '<b>' + MECH.man + ':</b> Boss, ' + fmtMoney(s.cc.price) + ' lagenge, utne paise nahi hain.'); return; }
+      stopMic();
+      startJob({ v, pend: c.pend, repair: c.repair });
+    }
+    function stopMic() { if (mcRec) { try { mcRec.abort(); } catch (e) {} mcRec = null; } const b = $('mcMic'); if (b) b.classList.remove('on'); }
+    function mic() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { say('r', '<b>' + MECH.man + ':</b> Boss, is phone pe yahan ka mic nahi chalta. Keyboard ke mic button se bol do, main sun lunga.'); input.focus(); return; }
+      if (mcRec) { stopMic(); return; }
+      const start = (lang) => {
+        const rec = new SR(); mcRec = rec;
+        rec.lang = lang; rec.interimResults = false; rec.maxAlternatives = 1;
+        rec.onresult = (e) => { const t = e.results[0][0].transcript; input.value = t; stopMic(); send(); };
+        rec.onerror = (e) => {
+          if (e.error === 'language-not-supported' && lang === 'hi-IN') { mcRec = null; start('en-IN'); return; }
+          stopMic();
+          say('r', '<b>' + MECH.man + ':</b> ' + (e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Mic ki permission nahi mili boss. Keyboard ke mic button se bol do ya likh do.' : e.error === 'no-speech' ? 'Kuch suna nahi boss, phir se bolo.' : 'Mic nahi chala boss. Likh ke bhej do.'));
+        };
+        rec.onend = () => { if (mcRec === rec) stopMic(); };
+        try { rec.start(); $('mcMic').classList.add('on'); say('r', '<b>' + MECH.man + ':</b> Bolo boss, sun raha hoon...'); } catch (err) { stopMic(); say('r', '<b>' + MECH.man + ':</b> Mic nahi chala boss. Likh ke bhej do.'); }
+      };
+      start('hi-IN');
+    }
+  }
+  if (location.hash === '#debug') window.__hm = { mechParse, openMechChat, goUpstairs, goDownstairs, buildVillaUpstairs, home, MC_COLORS, MODS };
+  // </HOMEMECH>
   // <LANDMARKS2>
 
   // ================= LANDMARKS2: Burj Khalifa and Burj Al Arab, outside and in =================
