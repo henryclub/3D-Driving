@@ -1006,17 +1006,18 @@
 
   function zoneOf(cx, cz) {
     if (WORLD.id !== 'dubai') return cityZone(cx, cz);
-    const ax = Math.abs(cx);
+    // Dubai is city everywhere: no desert. West to east along the coast: JBR and the Marina, Jumeirah, Downtown and
+    // Business Bay, Old Dubai and the Creek, then Deira; inland: Al Barsha, Al Quoz and Dubai Hills
     if (cz <= -7) return 'sea';
     if (cz === -6) return 'beach';
-    if (cz >= 8 || ax >= 21) return 'desert';
-    if (ax >= 15) return 'suburb';
-    if (cx >= 6 && cz >= -3 && cz <= 1) return 'old';
-    if (cz <= -2) return 'jumeirah';
+    if (cx >= 6 && cx <= 13 && cz >= -3 && cz <= 1) return 'old';
+    if (cx >= 14) return 'deira';
+    if (cx <= -14) return 'jvc';
+    if (cz <= -2) return cx <= -8 ? 'jbr' : 'jumeirah';
     if (cz <= 1) return 'szr';
-    if (cx <= -3 && cz <= 5) return 'marina';
-    if (cz <= 5) return 'downtown';
-    return 'suburb';
+    if (cz <= 5) return cx <= -3 ? 'marina' : cx >= 4 ? 'bbay' : 'downtown';
+    if (cz <= 9) return cx < 0 ? 'barsha' : 'alquoz';
+    return 'hills';
   }
   const districtAt = (x, z) => {
     if (WORLD.id !== 'dubai') return worldDistrict(x, z);
@@ -1025,14 +1026,20 @@
     if (Math.hypot(x - BK.x, z - BK.z) < 110) return 'Downtown Dubai';
     if (Math.abs(z) < 9 && Math.abs(cx) <= 14) return 'Sheikh Zayed Road';
     switch (zoneOf(cx, cz)) {
-      case 'beach': return 'Jumeirah Beach';
+      case 'beach': return cx <= -8 ? 'JBR Beach' : 'Jumeirah Beach';
       case 'jumeirah': return 'Jumeirah';
+      case 'jbr': return 'JBR';
       case 'szr': return 'Trade Centre';
-      case 'downtown': return 'Business Bay';
+      case 'downtown': return 'Downtown Dubai';
+      case 'bbay': return 'Business Bay';
       case 'marina': return 'Dubai Marina';
-      case 'old': return cx === 8 ? 'Dubai Creek' : 'Al Fahidi';
-      case 'suburb': return 'Al Barsha';
-      default: return 'Dubai Desert';
+      case 'old': return cx === 8 ? 'Dubai Creek' : cx >= 9 ? 'Deira Souks' : 'Al Fahidi';
+      case 'deira': return 'Deira';
+      case 'jvc': return 'Jumeirah Village';
+      case 'barsha': return 'Al Barsha';
+      case 'alquoz': return 'Al Quoz';
+      case 'hills': return 'Dubai Hills';
+      default: return 'Dubai';
     }
   };
 
@@ -1277,6 +1284,11 @@
         else aptLot(lot, rnd, sx, sz, 12, 16);
         continue;
       }
+      const pk = MC_PARKING[cx + ',' + cz + ',' + sx + ',' + sz];
+      if (pk) { mcParkingLot(lot, sx, sz, pk); continue; }
+      const parkLot = () => mcParkingLot(lot, sx, sz, 'Parking');
+      const greenLot = (n) => { lot.park = true; lot.ground = 'grass'; for (let i = 0; i < n; i++) lot.trees.push([sx * (14 + rnd() * 23), sz * (14 + rnd() * 23)]); lot.deco.push(['mc', 'park', sx * 25.5, sz * 25.5]); };
+      const mosqueLot = () => { bld(lot, 'mosque', sx * 25.5, sz * 25.5, 16, 16, 12, 0, { enter: { kind: 'mosque', name: pickName(MOSQUE_NAMES, rnd) } }); lot.trees.push([sx * 14, sz * 37], [sx * 37, sz * 14]); };
       switch (zone) {
         case 'beach':
           if (sz < 0) {
@@ -1285,48 +1297,82 @@
             lot.deco.push(['lifeguard', sx * 33, sz * 30]);
             for (let i = 0; i < 3; i++) lot.trees.push([sx * (15 + rnd() * 22), sz * (30 + rnd() * 7)]);
             if (r < 0.4) bld(lot, 'house', sx * 20, sz * 22, 14, 8, 5, 3, { sand: false, club: true });
-          } else if (r < 0.7) { bld(lot, 'stepped', sx * 25.5, sz * 25.5, 22, 22, q4(28 + rnd() * 28), 0, { resort: true, enter: { kind: 'hotel', name: pickName(HOTEL_NAMES, rnd) } }); lot.deco.push(['pool', sx * 15, sz * 16]); lot.trees.push([sx * 36, sz * 14], [sx * 14, sz * 36]); }
+          } else if (cx <= -8) { if (r < 0.45) mcShopLot(lot, rnd, sx, sz, 'walk'); else if (r < 0.8) diningLot(lot, rnd, sx, sz); else parkLot(); }   // JBR: The Walk
+          else if (r < 0.7) { bld(lot, 'stepped', sx * 25.5, sz * 25.5, 22, 22, q4(28 + rnd() * 28), 0, { resort: true, enter: { kind: 'hotel', name: pickName(HOTEL_NAMES, rnd) } }); lot.deco.push(['pool', sx * 15, sz * 16]); lot.trees.push([sx * 36, sz * 14], [sx * 14, sz * 36]); }
           else if (r < 0.85) diningLot(lot, rnd, sx, sz);
           else villaLot(lot, rnd, sx, sz, 0.8);
           break;
         case 'jumeirah':
-          if (r < 0.1) { lot.park = true; lot.ground = 'grass'; for (let i = 0; i < 6; i++) lot.trees.push([sx * (14 + rnd() * 23), sz * (14 + rnd() * 23)]); }
-          else if (r < 0.17) { lot.ground = 'sand'; bld(lot, 'mosque', sx * 25.5, sz * 25.5, 16, 16, 12, 0, { enter: { kind: 'mosque', name: pickName(MOSQUE_NAMES, rnd) } }); lot.trees.push([sx * 14, sz * 37], [sx * 37, sz * 14]); }
+          if (r < 0.1) greenLot(6);
+          else if (r < 0.17) mosqueLot();
           else if (r < 0.27) diningLot(lot, rnd, sx, sz);
-          else if (r < 0.4) aptLot(lot, rnd, sx, sz, 14, 24);
+          else if (r < 0.35) mcShopLot(lot, rnd, sx, sz);
+          else if (r < 0.45) aptLot(lot, rnd, sx, sz, 14, 24);
           else villaLot(lot, rnd, sx, sz, 0.88);
           break;
+        case 'jbr':   // JBR: beige towers by the beach, shops below
+          if (r < 0.08) greenLot(5);
+          else if (r < 0.16) diningLot(lot, rnd, sx, sz);
+          else if (r < 0.24) parkLot();
+          else if (r < 0.34) mcShopLot(lot, rnd, sx, sz);
+          else if (r < 0.62) aptLot(lot, rnd, sx, sz, 56, 70, 'sand');
+          else towerLot(lot, rnd, sx, sz, 80, 120, ['stepped', 'tower', 'stepped', 'slant']);
+          break;
         case 'szr':
-          if (r < 0.06) { lot.park = true; lot.ground = 'grass'; for (let i = 0; i < 5; i++) lot.trees.push([sx * (14 + rnd() * 23), sz * (14 + rnd() * 23)]); }
-          else if (r < 0.11) { bld(lot, 'mosque', sx * 25.5, sz * 25.5, 16, 16, 12, 0, { enter: { kind: 'mosque', name: pickName(MOSQUE_NAMES, rnd) } }); lot.ground = 'sand'; }
+          if (r < 0.06) greenLot(5);
+          else if (r < 0.11) mosqueLot();
           else if (r < 0.19) diningLot(lot, rnd, sx, sz);
+          else if (r < 0.26) parkLot();
           else towerLot(lot, rnd, sx, sz, cz === 0 ? 100 : 56, cz === 0 ? 150 : 90, TOWER_SHAPES);
           break;
-        case 'downtown': case 'marina':
-          if (r < 0.07) { lot.park = true; lot.ground = 'grass'; for (let i = 0; i < 5; i++) lot.trees.push([sx * (14 + rnd() * 23), sz * (14 + rnd() * 23)]); }
+        case 'marina': case 'bbay':
+          // the marina and the Business Bay canal run as a line of water lots with towers on both banks
+          if ((zone === 'marina' && cz === 4 && sz === 1 && cx >= -13) || (zone === 'bbay' && cz === 4 && sz === -1 && cx <= 11)) { mcWaterLot(lot, sx, sz, zone); continue; }
+          if (r < 0.07) greenLot(5);
+          else if (r < 0.14) diningLot(lot, rnd, sx, sz);
+          else if (r < 0.21) parkLot();
+          else if (r < 0.27) mcShopLot(lot, rnd, sx, sz);
+          else towerLot(lot, rnd, sx, sz, zone === 'marina' ? 80 : 64, zone === 'marina' ? 140 : 120, zone === 'marina' ? ['tower', 'twist', 'cyl', 'stepped', 'tower', 'slant'] : TOWER_SHAPES);
+          break;
+        case 'downtown':
+          if (r < 0.07) greenLot(5);
           else if (r < 0.15) diningLot(lot, rnd, sx, sz);
-          else towerLot(lot, rnd, sx, sz, zone === 'marina' ? 80 : 48, zone === 'marina' ? 140 : 100, zone === 'marina' ? ['tower', 'twist', 'cyl', 'stepped', 'tower', 'slant'] : TOWER_SHAPES);
+          else if (r < 0.22) parkLot();
+          else if (r < 0.28) mcShopLot(lot, rnd, sx, sz);
+          else towerLot(lot, rnd, sx, sz, 48, 100, TOWER_SHAPES);
           break;
         case 'old':
-          if (r < 0.1) { lot.ground = 'sand'; bld(lot, 'mosque', sx * 25.5, sz * 25.5, 15, 15, 12, 0, { enter: { kind: 'mosque', name: pickName(MOSQUE_NAMES, rnd) } }); }
-          else if (r < 0.34) { lot.ground = 'sand'; diningLot(lot, rnd, sx, sz); }
-          else { lot.ground = 'sand'; oldLot(lot, rnd, sx, sz); if (rnd() < 0.5) lot.trees.push([sx * 25.5, sz * 25.5]); }
+          lot.ground = 'plaza';
+          if (r < 0.1) mosqueLot();
+          else if (r < 0.34) diningLot(lot, rnd, sx, sz);
+          else if (r < 0.44) mcShopLot(lot, rnd, sx, sz, 'souk');
+          else { oldLot(lot, rnd, sx, sz); if (rnd() < 0.5) lot.trees.push([sx * 25.5, sz * 25.5]); }
           break;
-        case 'suburb':
-          if (r < 0.2) { lot.ground = 'sand'; for (let i = 0; i < 2; i++) lot.deco.push(['dune', sx * (19 + rnd() * 14), sz * (19 + rnd() * 14), 5 + rnd() * 3, 1 + rnd() * 1.4]); }
-          else villaLot(lot, rnd, sx, sz, 0.55);
+        case 'deira':   // Deira: busy mid-rise streets, souks and shops
+          if (r < 0.07) greenLot(5);
+          else if (r < 0.14) mosqueLot();
+          else if (r < 0.24) diningLot(lot, rnd, sx, sz);
+          else if (r < 0.31) parkLot();
+          else if (r < 0.46) mcShopLot(lot, rnd, sx, sz, rnd() < 0.4 ? 'souk' : '');
+          else if (r < 0.58) oldLot(lot, rnd, sx, sz);
+          else aptLot(lot, rnd, sx, sz, 16, 22, rnd() < 0.5 ? 'sand' : undefined);
           break;
-        default: // desert
-          lot.ground = 'sand';
-          for (let i = 0, n = 2 + Math.floor(rnd() * 3); i < n; i++) lot.deco.push(['dune', sx * (19 + rnd() * 14), sz * (19 + rnd() * 14), 5 + rnd() * 3, 1 + rnd() * 1.6]);
-          if (r < 0.18) { lot.deco.push(['camel', sx * (17 + rnd() * 14), sz * (17 + rnd() * 14), rnd() * 6.28]); if (rnd() < 0.6) lot.deco.push(['camel', sx * (17 + rnd() * 14), sz * (17 + rnd() * 14), rnd() * 6.28]); }
-          else if (r < 0.26) { lot.deco.push(['tent', sx * 25.5, sz * 25.5]); lot.trees.push([sx * 18, sz * 32]); }
-          else if (r < 0.34) { lot.trees.push([sx * 20, sz * 24], [sx * 24, sz * 30], [sx * 30, sz * 22]); }
+        default:   // jvc, barsha, alquoz, hills: mixed neighbourhoods
+          if (r < 0.1) greenLot(6);
+          else if (r < 0.16) mosqueLot();
+          else if (r < 0.25) diningLot(lot, rnd, sx, sz);
+          else if (r < 0.32) parkLot();
+          else if (r < 0.44) mcShopLot(lot, rnd, sx, sz);
+          else if (zone === 'hills' ? r < 0.74 : zone === 'jvc' ? r < 0.56 : r < 0.6) villaLot(lot, rnd, sx, sz, 0.85);
+          else if (r < 0.86) aptLot(lot, rnd, sx, sz, 14, 26);
+          else towerLot(lot, rnd, sx, sz, 36, 50, ['tower', 'box', 'stepped', 'slant']);
       }
       if (lot.park && !lot.ground) lot.ground = 'grass';
     }
+    // junction extras: signals, zebra crossings, bus stops; the beach road gets bollards where it meets the sea
+    if (zone !== 'sea') lots.push({ mc: 'junction', zone, metro: cz === 0 && Math.abs(cx) <= 13, bus: rnd() < 0.3, buildings: [], trees: [], deco: [] });
     // street palms: a pair at every junction side in the city
-    if (zone !== 'sea' && zone !== 'desert') {
+    if (zone !== 'sea') {
       for (const [x, z] of [[11.6, 25], [11.6, -25], [-11.6, 25], [-11.6, -25], [25, 11.6], [-25, 11.6], [25, -11.6], [-25, -11.6]]) {
         if (rnd() < 0.55 && !estateBlocks(cx, cz, x, z)) lots.push({ street: true, trees: [[x, z]], buildings: [], deco: [] });
       }
@@ -1530,6 +1576,7 @@
   // ---- extras on lots ----
   function buildDeco(g, d) {
     if (d[0] === 'city') { cityDeco(g, d); return; }
+    if (d[0] === 'mc') { mcDeco(g, d); return; }
     const [type, x, z, a, c] = d;
     switch (type) {
       case 'garden': plane(g, a, a, MAT.grass, x, 0.03, z); break;
@@ -1642,7 +1689,7 @@
       scene.add(g);
       return { g, cols };
     }
-    const base = zone === 'desert' ? MAT.sand : zone === 'beach' ? MAT.beach : MAT.pave;
+    const base = zone === 'beach' ? MAT.beach : MAT.pave;
     const ground = new THREE.Mesh(G.ground, base); ground.receiveShadow = true; g.add(ground);
     for (const [x, z, geo] of [[0, -23.5, G.armZ], [0, 23.5, G.armZ], [-23.5, 0, G.armX], [23.5, 0, G.armX]]) {
       const a = new THREE.Mesh(geo, ASPHALT); a.position.set(x, 0.02, z); a.receiveShadow = true; g.add(a);
@@ -1660,6 +1707,7 @@
       if (lot.home) { buildHome(g, cols); continue; }
       if (lot.mechanic) { buildMechanicLot(g, cols, ox, oz); continue; }
       if (lot.street) { for (const [x, z] of lot.trees) addTree(g, cols, ox, oz, x, z); continue; }
+      if (lot.mc) { mcStreet(g, cols, ox, oz, lot); continue; }   // junction signals, crossings, bus stops (see <MAPCITY>)
       const { sx, sz } = lot;
       const lm = new THREE.Mesh(G.lot, lot.water ? LAKE_MAT : MAT[lot.ground] || MAT.plaza);
       lm.position.set(sx * 25.5, lot.water ? 0.04 : 0.01, sz * 25.5); lm.receiveShadow = true; g.add(lm);
@@ -1792,10 +1840,10 @@
   }
   function easeStop(f) { if (f < 0.375) return 0; const x = (f - 0.375) / 0.625; return x * x * (3 - 2 * x); }
   function initDubai() {
-    // Sea to the north, sand everywhere else
+    // Sea to the north, city ground everywhere else
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(12000, 6000).rotateX(-Math.PI / 2), SEA_MAT);
     sea.position.set(0, -0.32, SEA_EDGE - 3000); sea.receiveShadow = true; scene.add(sea);
-    const land = new THREE.Mesh(new THREE.PlaneGeometry(12000, 6480).rotateX(-Math.PI / 2), MAT.sand);
+    const land = new THREE.Mesh(new THREE.PlaneGeometry(12000, 6480).rotateX(-Math.PI / 2), MAT.pave);
     land.position.set(0, -0.32, SEA_EDGE + 3240); scene.add(land);
     const lm = new THREE.Group(); scene.add(lm);
     dubai.roots.push(sea, land, lm);
@@ -5437,7 +5485,7 @@
     if (WORLD.id !== 'dubai') return worldStreet(x, z);
     const row = Math.round(z / CH), col = Math.round(x / CH);
     const dz = Math.abs(z - row * CH), dx = Math.abs(x - col * CH);
-    if (dz <= dx) return EW_NAMES[String(row)] || (row > 7 ? 'Desert Highway ' + row : 'Street ' + row);
+    if (dz <= dx) return EW_NAMES[String(row)] || 'Street ' + row;
     return col === 3 ? NS_NAMES[0] : NS_NAMES[((col % 9) + 9) % 9];
   }
 
@@ -11160,6 +11208,354 @@
   };
   if (location.hash === '#debug') window.__cities = { CITY, cityLot, cityZone, cityTheme, buildSeaLink, arrivals: (w) => enterInterior(INTERIORS.get('arrivals:' + w) || buildArrivalsHall(w)), airport: () => enterAirport(), resolve };
   // </CITIES>
+  // <MAPCITY>
+  // ================= Dubai map: city everywhere, real districts, junction signals, shops, canals and parking =================
+  // Parked cars in car parks are real vehicles: most are locked, a few are not. Stealing an open one brings 5 stars.
+  // Cars driving on the road always have their doors locked.
+  Object.assign(EW_NAMES, { '8': 'Hessa St', '9': 'Al Barsha Rd', '10': 'Umm Suqeim Rd', '11': 'Al Asayel Rd', '12': 'Dubai Hills Blvd', '13': 'Al Qudra Rd', '14': 'Emirates Hills Rd', '15': 'Al Hebiah Rd', '16': 'Al Yalayis St', '17': 'Expo Rd', '18': 'Al Maktoum Rd', '19': 'Al Fay Rd', '20': 'Lehbab Rd' });
+  const MC_PARKING = { '2,1,-1,-1': 'Burj Khalifa Parking', '4,1,-1,-1': 'Dubai Mall Parking', '1,-1,-1,1': 'Emirates Towers Parking' };
+
+  // ---- materials, shared so every chunk merges them into few draw calls ----
+  MAT.parking = new THREE.MeshLambertMaterial({ map: canvasTex(256, 256, (g) => {
+    g.fillStyle = '#383a40'; g.fillRect(0, 0, 256, 256);
+    const px = 256 / 29, c = 128;
+    g.fillStyle = '#e8e8e2';
+    for (const r of [-1, 1]) for (let i = -4; i <= 4; i++) { const x = c + i * 3 * px, y0 = c + r * 5.3 * px, y1 = c + r * 10.8 * px; g.fillRect(x - 1.5, Math.min(y0, y1), 3, Math.abs(y1 - y0)); }
+    for (const r of [-1, 1]) g.fillRect(c - 12 * px, c + r * 10.8 * px - 1.5, 24 * px, 3);
+    g.fillStyle = '#e8c547'; for (let x = 16; x < 240; x += 22) g.fillRect(x, c - 1.5, 12, 3);
+    g.fillStyle = '#cfd2d6'; g.fillRect(0, 0, 256, 5); g.fillRect(0, 251, 256, 5); g.fillRect(0, 0, 5, 256); g.fillRect(251, 0, 5, 256);
+  }) });
+  MAT.parking.map.wrapS = MAT.parking.map.wrapT = THREE.ClampToEdgeWrapping;
+  const MC_SIG_TEX = canvasTex(64, 96, (g) => {
+    // 4 phases (columns) x 2 directions (rows: north-south on top, east-west below), each a 3-light head
+    const lit = { r: '#ff2a1a', a: '#ffb21a', g: '#2aff6a' }, dim = { r: '#3a0d0a', a: '#3a2a08', g: '#0a2e14' };
+    const phases = [['g', 'r'], ['a', 'r'], ['r', 'g'], ['r', 'a']];
+    phases.forEach(([ns, ew], c) => [ns, ew].forEach((on, row) => {
+      const x0 = c * 16, y0 = row * 48;
+      g.fillStyle = '#16181c'; g.fillRect(x0, y0, 16, 48);
+      ['r', 'a', 'g'].forEach((k, i) => { g.fillStyle = k === on ? lit[k] : dim[k]; g.beginPath(); g.arc(x0 + 8, y0 + 8 + i * 16, 6, 0, 7); g.fill(); });
+    }));
+  });
+  MC_SIG_TEX.magFilter = MC_SIG_TEX.minFilter = THREE.NearestFilter; MC_SIG_TEX.generateMipmaps = false; MC_SIG_TEX.anisotropy = 1;
+  const MC_SIG_MAT = new THREE.MeshBasicMaterial({ map: MC_SIG_TEX });
+  const mcHeadGeo = (row) => { const g = new THREE.PlaneGeometry(0.36, 1.05), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.25, uv.getY(i) * 0.5 + (row === 0 ? 0.5 : 0)); return g; };
+  const MC_ZEBRA = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, map: canvasTex(128, 32, (g) => { g.clearRect(0, 0, 128, 32); g.fillStyle = '#f2f2ee'; for (let x = 2; x < 128; x += 13) g.fillRect(x, 0, 7, 32); }) });
+  MC_ZEBRA.map.wrapS = MC_ZEBRA.map.wrapT = THREE.ClampToEdgeWrapping;
+  const MC_SHOPS = {
+    '': ['SUPERMARKET', 'PHARMACY', 'MOBILE SHOP', 'BAKERY', 'ELECTRONICS', 'FASHION', 'SHAWARMA', 'CAFE', 'BARBER', 'PERFUMES', 'SPORTS', 'FLOWERS', 'TOYS', 'BOOKS', 'LAUNDRY', 'OPTICS'],
+    walk: ['THE WALK CAFE', 'ICE CREAM', 'SURF SHOP', 'SUNGLASSES', 'BEACH WEAR', 'JUICE BAR', 'SOUVENIRS', 'BURGERS'],
+    souk: ['GOLD SOUK', 'SPICE SOUK', 'TEXTILES', 'PERFUME SOUK', 'CARPETS', 'DATES', 'OUD', 'LANTERNS'],
+  };
+  const MC_SHOP_LIST = [].concat(MC_SHOPS[''], MC_SHOPS.walk, MC_SHOPS.souk);
+  const MC_SHOP_TEX = canvasTex(512, 64 * MC_SHOP_LIST.length, (g) => {
+    const bgs = ['#0e4d6e', '#7a1f2e', '#1f5a33', '#4a2f7a', '#8a4a12', '#1d2a44'];
+    MC_SHOP_LIST.forEach((t, i) => {
+      g.fillStyle = bgs[i % bgs.length]; g.fillRect(0, i * 64, 512, 64);
+      g.fillStyle = '#ffffff'; g.font = 'bold 34px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 256, i * 64 + 33);
+    });
+  });
+  MC_SHOP_TEX.wrapS = MC_SHOP_TEX.wrapT = THREE.ClampToEdgeWrapping;
+  const MC_SHOP_MAT = new THREE.MeshBasicMaterial({ map: MC_SHOP_TEX });
+  const mcSignGeo = new Map();
+  function mcShopSign(name) {
+    if (mcSignGeo.has(name)) return mcSignGeo.get(name);
+    const i = Math.max(0, MC_SHOP_LIST.indexOf(name)), n = MC_SHOP_LIST.length, g = new THREE.PlaneGeometry(7.4, 0.95), uv = g.attributes.uv;
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k), 1 - (i + 1 - uv.getY(k)) / n);
+    mcSignGeo.set(name, g); return g;
+  }
+  const MC_AWN = [0xc8102e, 0x1d6fa5];
+  const MC_P_MAT = textMat('P', '#ffffff', '#1d4fa8', 128, 128, 96);
+
+  // ---- lot types ----
+  function mcParkingLot(lot, sx, sz, name) {
+    lot.ground = 'parking'; lot.parking = { name };
+    lot.deco.push(['mc', 'parkdeco', sx, sz, name]);
+    lot.cols = [{ x: sx * 13.2, z: sz * 25.5 - 5, w: 1.8, d: 1.8, h: 2.6 }];
+    for (const [x, z] of [[sx * 37, sz * 13], [sx * 37, sz * 38]]) lot.trees.push([x, z]);
+  }
+  function mcWaterLot(lot, sx, sz, zone) {
+    lot.ground = 'water'; lot.water = true;
+    lot.cols = [{ x: sx * 25.5, z: sz * 25.5, w: 28, d: 28, h: 0.5 }];
+    lot.deco.push(['mc', 'yacht', sx * 25.5 + (zone === 'marina' ? 4 : -3), sz * 25.5, zone === 'marina' ? 0.1 : 1.4]);
+    if (zone === 'marina') lot.deco.push(['mc', 'yacht', sx * 25.5 - 6, sz * 25.5 + 6, 0.2]);
+  }
+  function mcShopLot(lot, rnd, sx, sz, style = '') {
+    const names = MC_SHOPS[style] || MC_SHOPS[''], sand = style === 'souk';
+    lot.ground = 'plaza';
+    for (let k = 0; k < 3; k++) {
+      const x = sx * 16.5, z = sz * (15.8 + k * 9.2), h = style === 'walk' ? 6.5 : 8;
+      bld(lot, 'box', x, z, 9, 8.6, h, Math.floor(rnd() * (sand ? 4 : BUILD_MATS.length)), { top: false, sand });
+      lot.deco.push(['mc', 'shopfront', x - sx * 4.5, z, sx, names[Math.floor(rnd() * names.length)], MC_AWN[Math.floor(rnd() * MC_AWN.length)]]);
+    }
+    if (style === 'walk') { for (let k = 0; k < 3; k++) lot.trees.push([sx * 12.4, sz * (20 + k * 9.2)]); lot.deco.push(['garden', sx * 32, sz * 25.5, 12]); for (const z of [16, 35]) lot.trees.push([sx * 32, sz * z]); }
+    else bld(lot, 'box', sx * 32.5, sz * 25.5, 12, 27, q4((sand ? 10 : 18) + rnd() * (sand ? 6 : 24)), Math.floor(rnd() * (sand ? 4 : BUILD_MATS.length)), { top: rnd() < 0.6, sand });
+  }
+
+  // ---- lot decorations (chunk-local coordinates) ----
+  function mcDeco(g, d) {
+    const type = d[1];
+    if (type === 'parkdeco') {
+      const [, , sx, sz, name] = d, cx = sx * 25.5, cz = sz * 25.5, kerb = MAT.concreteL;
+      box(29, 0.3, 0.4, kerb, cx, 0.15, cz - 14.4, g); box(29, 0.3, 0.4, kerb, cx, 0.15, cz + 14.4, g);
+      box(0.4, 0.3, 29, kerb, sx * 39.9, 0.15, cz, g);
+      for (const s of [-1, 1]) box(0.4, 0.3, 10.5, kerb, sx * 11.1, 0.15, cz + s * 9.2, g);
+      // barrier, ticket booth, the blue P sign and lights
+      box(0.3, 1.1, 0.3, MAT.rail, sx * 11.8, 0.55, cz + 3.6, g);
+      const arm = box(0.12, 4.2, 0.12, mat(0xd33a2c), sx * 11.8, 3.0, cz + 3.6, g); arm.rotation.x = -0.25;
+      box(1.8, 2.4, 1.8, mat(0xe8e4da), sx * 13.2, 1.2, cz - 5, g); box(1.85, 0.8, 1.85, GLASS, sx * 13.2, 1.7, cz - 5, g); box(2.2, 0.15, 2.2, mat(0x1d4fa8), sx * 13.2, 2.5, cz - 5, g);
+      box(0.15, 4, 0.15, MAT.rail, sx * 11.6, 2, cz - 8.5, g);
+      sign(g, 1.4, 1.4, MC_P_MAT, sx * 11.6 - sx * 0.1, 4.2, cz - 8.5, sx > 0 ? -Math.PI / 2 : Math.PI / 2);
+      if (name !== 'Parking') sign(g, 9, 1.1, labelMat(name.toUpperCase(), '#ffffff', '#1d4fa8', 768, 96, 40), sx * 11.15, 1.25, cz + 9.5, sx > 0 ? -Math.PI / 2 : Math.PI / 2);
+      for (const z of [-1, 1]) { const p = new THREE.Mesh(G.pole, mat(0x4a4f57)); p.position.set(cx + sx * 8, 3.25, cz + z * 12.6); g.add(p); const l = new THREE.Mesh(G.lamp, LAMP); l.position.set(cx + sx * 8 - sx * 0.9, 6.4, cz + z * 12.6); g.add(l); }
+    } else if (type === 'shopfront') {
+      const [, , x, z, sx, name, col] = d, ry = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
+      box(0.12, 2.7, 7.6, GLASS, x - sx * 0.08, 1.35, z, g);
+      box(1.5, 0.12, 8.2, mat(col), x - sx * 0.75, 3.15, z, g);
+      const s = own(new THREE.Mesh(mcShopSign(name), MC_SHOP_MAT)); s.position.set(x - sx * 0.12, 3.95, z); s.rotation.y = ry; g.add(s);
+    } else if (type === 'park') {
+      const [, , x, z] = d;
+      plane(g, 26, 2.2, MAT.plaza, x, 0.04, z); plane(g, 2.2, 26, MAT.plaza, x, 0.045, z);
+      put(g, new THREE.CylinderGeometry(2.4, 2.6, 0.6, 16), MAT.concreteL, x, 0.3, z); put(g, new THREE.CylinderGeometry(2.1, 2.1, 0.62, 16), POOL_MAT, x, 0.32, z, 0, false);
+      for (const [bx, bz, r] of [[5, 3, 0], [-5, -3, 0], [3, -5, Math.PI / 2], [-3, 5, Math.PI / 2]]) { const b = box(2.2, 0.45, 0.6, MAT.wood, x + bx, 0.45, z + bz, g); b.rotation.y = r; }
+    } else if (type === 'yacht') {
+      const [, , x, z, a] = d, grp = new THREE.Group(); grp.position.set(x, 0.15, z); grp.rotation.y = a;
+      box(3.2, 1.2, 11, MAT.white, 0, 0.6, 0, grp); box(2.6, 1.2, 5, MAT.white, 0, 1.8, 0.8, grp); box(2.62, 0.5, 4.6, GLASS, 0, 2.0, 0.8, grp);
+      const bow = box(2.2, 1.1, 2.6, MAT.white, 0, 0.6, -6.2, grp); bow.rotation.x = 0.25;
+      g.add(grp);
+    }
+  }
+
+  // ---- junction extras: signals, zebra crossings, bus stops, bollards where a road meets the sea ----
+  const MC_HEAD = [mcHeadGeo(0), mcHeadGeo(1)];
+  const MC_POLE = new THREE.CylinderGeometry(0.09, 0.11, 4.6, 6);
+  function mcStreet(g, cols, ox, oz, lot) {
+    const zone = lot.zone, beach = zone === 'beach';
+    if (!beach) {
+      // corner (sx, sz): the head facing the traffic that approaches on that side
+      for (const [sx, sz, row, ry] of [[1, -1, 0, Math.PI], [-1, 1, 0, 0], [-1, -1, 1, -Math.PI / 2], [1, 1, 1, Math.PI / 2]]) {
+        const px = sx * 8.4, pz = sz * 10.8;
+        const p = new THREE.Mesh(MC_POLE, mat(0x4a4f57)); p.position.set(px, 2.3, pz); g.add(p);
+        const hx = px + Math.sin(ry) * 0.18, hz = pz + Math.cos(ry) * 0.18;
+        const hb = box(0.44, 1.2, 0.22, mat(0x4a4f57), px, 4.2, pz, g); hb.rotation.y = ry;
+        const h = own(new THREE.Mesh(MC_HEAD[row], MC_SIG_MAT)); h.position.set(hx, 4.2, hz); h.rotation.y = ry; g.add(h);
+        cols.push({ minX: ox + px - 0.2, maxX: ox + px + 0.2, minZ: oz + pz - 0.2, maxZ: oz + pz + 0.2, h: 4.6 });
+      }
+      for (const s of [-1, 1]) {
+        plane(g, 14, 2.4, MC_ZEBRA, 0, 0.035, s * 9.6);
+        if (!lot.metro) { const m = plane(g, 14, 2.4, MC_ZEBRA, s * 9.6, 0.035, 0); m.rotation.y = Math.PI / 2; }
+      }
+    } else {
+      // the beach road's arm towards the sea ends in bollards
+      for (let i = -3; i <= 3; i++) { box(0.45, 0.9, 0.45, MAT.white, i * 2, 0.45, -38.6, g); box(0.47, 0.18, 0.47, mat(0xd33a2c), i * 2, 0.7, -38.6, g); }
+      cols.push({ minX: ox - 7, maxX: ox + 7, minZ: oz - 39, maxZ: oz - 38.2, h: 1 });
+    }
+    if (lot.bus && !beach) {
+      const x = 9.7, z = 26;
+      box(0.1, 2.3, 3.6, GLASS, x + 1.1, 1.35, z, g); box(1.6, 0.12, 3.9, mat(0x1d4fa8), x + 0.4, 2.55, z, g);
+      for (const s of [-1, 1]) box(0.1, 2.5, 0.1, MAT.rail, x + 1.1, 1.25, z + s * 1.8, g);
+      box(0.5, 0.45, 2.8, MAT.wood, x + 0.7, 0.45, z, g);
+      sign(g, 1.6, 0.5, labelMat('BUS', '#ffffff', '#b3141d', 192, 64, 40), x + 0.25, 2.25, z, -Math.PI / 2);
+      cols.push({ minX: ox + x + 0.9, maxX: ox + x + 1.3, minZ: oz + z - 1.9, maxZ: oz + z + 1.9, h: 2.5 });
+    }
+  }
+
+  // ---- traffic lights: one cycle for the whole city; cars stop at red ----
+  let mcSigT = 0;
+  const MC_CYCLE = [9, 2, 9, 2];
+  function mcPhase() { let t = mcSigT % 22; for (let i = 0; i < 4; i++) { if (t < MC_CYCLE[i]) return i; t -= MC_CYCLE[i]; } return 0; }
+  function mcGo(axis, ph) { return axis === 'ns' ? ph === 0 : ph === 2; }
+  function mcObeyLights() {
+    const ph = mcPhase();
+    for (const t of traffic) {
+      if (t.dead || !t.f || t.panic > 0) continue;
+      const ns = t.f.z !== 0, d = ns ? t.f.z : t.f.x, p = ns ? t.z : t.x;
+      const j = (d > 0 ? Math.ceil(p / CH + 1e-6) : Math.floor(p / CH - 1e-6)) * CH, dist = (j - p) * d;
+      if (dist < 12 || dist > 28) continue;
+      const jcx = ns ? Math.round(t.x / CH) : Math.round(j / CH), jcz = ns ? Math.round(j / CH) : Math.round(t.z / CH), zn = zoneOf(jcx, jcz);
+      if (zn === 'sea' || zn === 'beach') continue;
+      if (!mcGo(ns ? 'ns' : 'ew', ph)) t.speed = Math.min(t.speed, Math.max(0, (dist - 12.5) * 0.9));
+    }
+  }
+
+  // ---- parked cars: spawned while you are near a car park, most locked, some open ----
+  const PARK = new Map();
+  const PARK_SPECS = () => TRAFFIC_SPECS.filter((s) => (s.kind === 'car' || s.kind === 'bike') && !['4001', '4002', '4003', '5001', '3001', '3002'].includes(s.num) && s.len < 5.6);
+  const MC_MAX_PARKED = isTouch ? 7 : 12;   // parked cars are real vehicles: keep them few for phones
+  let mcParkedCount = 0, mcScanT = 0, mcArriveT = 14;
+  const mcAnims = [];
+  const bayList = (L) => { const out = []; for (const r of [-1, 1]) for (let i = 0; i < 8; i++) out.push({ x: L.C.x - 10.5 + i * 3, z: L.C.z + r * 8, h: r > 0 ? Math.PI : 0, r }); return out; };
+  function mcAddDriver(v) {
+    if (!v.seat || v.driver) return;
+    const d = makeHuman(pick(SHIRTS), pick(PANTS), pick(SKINS), false); d.legL.rotation.x = d.legR.rotation.x = 1.45; d.armL.rotation.x = d.armR.rotation.x = 1.1;
+    d.g.position.set(0, v.seat.y - 0.85, v.seat.z); v.mesh.add(d.g); v.driver = d.g;
+  }
+  function mcPark(L, bay, spec, locked) {
+    const v = createVehicle(spec, bay.x, bay.z, bay.h);
+    v.parked = L.key; v.locked = locked; v.bay = bay; bay.v = v;
+    L.cars.push(v); mcParkedCount++;
+    return v;
+  }
+  function mcSpawnLot(L) {
+    const specs = PARK_SPECS(), bays = bayList(L);
+    L.bays = bays;
+    const n = Math.min(3 + Math.floor(Math.random() * 4), MC_MAX_PARKED - mcParkedCount);
+    let open = 0;
+    for (const b of bays.slice().sort(() => Math.random() - 0.5).slice(0, Math.max(0, n))) {
+      const lock = Math.random() < 0.8 || open >= 2;
+      if (!lock) open++;
+      mcPark(L, b, pick(specs), lock);
+    }
+  }
+  function mcRelease(L, v) {
+    const i = L.cars.indexOf(v); if (i >= 0) { L.cars.splice(i, 1); mcParkedCount--; }
+    if (v.bay) { v.bay.v = null; v.bay = null; }
+    v.parked = null;
+  }
+  function mcDespawnLot(L) {
+    for (const v of L.cars.slice()) {
+      if (v === current) { mcRelease(L, v); continue; }
+      mcRelease(L, v);
+      const a = mcAnims.findIndex((m) => m.v === v); if (a >= 0) mcAnims.splice(a, 1);
+      removeVehicle(v);
+    }
+    PARK.delete(L.key);
+  }
+  function mcScan() {
+    const F = focus(), pcx = Math.round(F.x / CH), pcz = Math.round(F.z / CH), want = [];
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+      const cx = pcx + dx, cz = pcz + dz;
+      if (zoneOf(cx, cz) === 'sea') continue;
+      for (const lot of chunkLayout(cx, cz)) {
+        if (!lot.parking) continue;
+        const C = { x: cx * CH + lot.sx * 25.5, z: cz * CH + lot.sz * 25.5 }, d = Math.hypot(C.x - F.x, C.z - F.z);
+        if (d < 115) want.push({ key: cx + ',' + cz + ',' + lot.sx + ',' + lot.sz, cx, cz, lot, C, d });
+      }
+    }
+    want.sort((a, b) => a.d - b.d);
+    // far car parks go first, so the nearest ones always have cars
+    for (const L of [...PARK.values()]) if (Math.hypot(L.C.x - F.x, L.C.z - F.z) > 190) mcDespawnLot(L);
+    for (const w of want) {
+      if (PARK.has(w.key)) continue;
+      if (mcParkedCount >= MC_MAX_PARKED - 3) {
+        // make room by emptying the farthest active car park, if it is farther than this one
+        let far = null, fd = w.d + 30;
+        for (const L of PARK.values()) { const d = Math.hypot(L.C.x - F.x, L.C.z - F.z); if (d > fd) { fd = d; far = L; } }
+        if (far) mcDespawnLot(far); else break;
+      }
+      const L = { key: w.key, cx: w.cx, cz: w.cz, sx: w.lot.sx, sz: w.lot.sz, C: w.C, ox: w.cx * CH, name: w.lot.parking.name, cars: [] };
+      PARK.set(w.key, L); mcSpawnLot(L);
+    }
+  }
+  // a car arrives from the road, turns into a free bay and parks; the driver gets out and walks off
+  function mcArrive(L) {
+    const free = L.bays.filter((b) => !b.v);
+    if (!free.length || mcParkedCount >= MC_MAX_PARKED) return false;
+    const bay = pick(free), sx = L.sx, lane = L.ox + sx * 3.5;
+    const v = createVehicle(pick(PARK_SPECS()), lane, L.C.z - sx * 36, Math.atan2(0, -sx));
+    v.parked = L.key; v.locked = true; v.bay = bay; bay.v = v; L.cars.push(v); mcParkedCount++;
+    mcAddDriver(v);
+    mcAnims.push({ v, L, path: [{ x: lane, z: L.C.z }, { x: L.ox + sx * 12.5, z: L.C.z }, { x: bay.x, z: L.C.z }, { x: bay.x, z: bay.z }], i: 0, done: 'parked' });
+    return true;
+  }
+  // a parked car backs out, drives to the road and joins the traffic
+  function mcLeave(L) {
+    const F = focus();
+    const cands = L.cars.filter((v) => v.locked && v !== current && !mcAnims.some((m) => m.v === v) && Math.hypot(v.x - F.x, v.z - F.z) > 12);
+    if (!cands.length) return false;
+    const v = pick(cands), sx = L.sx, lane = L.ox + sx * 3.5;
+    mcAddDriver(v);
+    mcAnims.push({ v, L, path: [{ x: v.x, z: L.C.z }, { x: L.ox + sx * 12.5, z: L.C.z }, { x: lane, z: L.C.z + sx * 4 }, { x: lane, z: L.C.z + sx * 14 }], i: 0, done: 'leave' });
+    return true;
+  }
+  function mcAnimTick(dt) {
+    for (let k = mcAnims.length - 1; k >= 0; k--) {
+      const a = mcAnims[k], v = a.v;
+      if (v === current || v.dead || !vehicles.includes(v)) { mcAnims.splice(k, 1); continue; }
+      const p = a.path[a.i], dx = p.x - v.x, dz = p.z - v.z, d = Math.hypot(dx, dz), step = 4.5 * dt;
+      if (d > 0.05) v.h += wrapAngle(Math.atan2(-dx, -dz) - v.h) * Math.min(1, dt * 5);
+      if (d <= step) { v.x = p.x; v.z = p.z; a.i++; }
+      else { v.x += dx / d * step; v.z += dz / d * step; }
+      v.speed = 4.5;
+      if (a.i < a.path.length) continue;
+      mcAnims.splice(k, 1); v.speed = 0;
+      if (a.done === 'parked') {
+        v.h = v.bay ? v.bay.h : v.h;
+        if (v.driver) { v.mesh.remove(v.driver); v.driver = null; }
+        if (peds.length < PED_N + 6) { const s = fwd(v.h); spawnPed(v.x + s.z * (v.spec.wid / 2 + 1.2), v.z - s.x * (v.spec.wid / 2 + 1.2)); }
+        v.locked = Math.random() < 0.85;
+      } else {
+        // join the traffic on the lane by the car park
+        mcRelease(a.L, v);
+        const i = vehicles.indexOf(v); if (i >= 0) vehicles.splice(i, 1);
+        Object.assign(v, { cruise: Math.min(v.spec.max * 0.45, 9 + Math.random() * 6), panic: 0, f: { x: 0, z: a.L.sx }, ai: null });
+        v.h = Math.atan2(0, -a.L.sx); v.speed = v.cruise;
+        traffic.push(v);
+        // keep the traffic count steady: the farthest car on the road goes
+        const F = focus(); let far = null, fd = 0;
+        for (const t of traffic) { if (t === v) continue; const dd = Math.hypot(t.x - F.x, t.z - F.z); if (dd > fd) { fd = dd; far = t; } }
+        if (far && fd > 120) removeTraffic(far);
+      }
+    }
+  }
+
+  // ---- doors: locked or open ----
+  function mcLocked(v) {
+    toast('Locked', 'fail', 1300);
+    beep([300, 240], 0.16, 'square', 0.05);
+    if (v && v.mesh) { const m = v.mesh; m.position.y = 0.04; setTimeout(() => { m.position.y = 0; }, 120); }
+  }
+  const mcEnter0 = enter;
+  enter = function (v) {
+    if (v && v.parked) {
+      const L = PARK.get(v.parked);
+      if (v.locked || mcAnims.some((m) => m.v === v)) { mcLocked(v); return; }
+      if (L) mcRelease(L, v); else v.parked = null;
+      v.stolen = true;
+      const r = mcEnter0(v);
+      stars = 5; wantedT = WANTED_TIME; lastCrime = performance.now() / 1000; policeSpawnCool = 1;
+      toast('You stole a ' + v.spec.name + '! 5 stars: the police are coming.', 'fail', 4200);
+      return r;
+    }
+    return mcEnter0(v);
+  };
+  // cars driving on the road keep their doors locked
+  carjack = function (t) { mcLocked(t); if (t) t.panic = Math.max(t.panic || 0, 1.5); };
+
+  // ---- the per-frame tick rides on the traffic update ----
+  const mcTraffic0 = updateTraffic;
+  updateTraffic = function (dt) {
+    mcTraffic0(dt);
+    if (WORLD.id !== 'dubai') return;
+    mcSigT += dt;
+    MC_SIG_TEX.offset.x = mcPhase() * 0.25;
+    mcObeyLights();
+    mcAnimTick(dt);
+    mcScanT -= dt;
+    if (mcScanT <= 0) { mcScanT = 0.7; mcScan(); }
+    mcArriveT -= dt;
+    if (mcArriveT <= 0) {
+      mcArriveT = 16 + Math.random() * 18;
+      const F = focus(), near = [...PARK.values()].filter((L) => Math.hypot(L.C.x - F.x, L.C.z - F.z) < 130);
+      if (near.length) { const L = pick(near); if (!(Math.random() < 0.6 && mcArrive(L))) mcLeave(L); }
+    }
+  };
+  // leaving Dubai or changing world clears the car parks
+  const mcSwitch0 = switchWorld;
+  switchWorld = function (id, spawn) { for (const L of [...PARK.values()]) mcDespawnLot(L); mcAnims.length = 0; return mcSwitch0(id, spawn); };
+
+  // car parks on the map
+  POI_COL.parking = '#3d7bff'; POI_ICON.parking = 'P';
+  const mcPois0 = staticPois;
+  staticPois = function () {
+    const L = mcPois0();
+    if (WORLD.id === 'dubai' && !L.mcAdded) {
+      for (const k in MC_PARKING) { const [cx, cz, sx, sz] = k.split(',').map(Number); L.push({ n: MC_PARKING[k], x: cx * CH + sx * 25.5, z: cz * CH + sz * 25.5, k: 'parking', major: false }); }
+      L.mcAdded = true;
+    }
+    return L;
+  };
+  if (location.hash === '#debug') window.__mapcity = { PARK, mcScan, mcArrive, mcLeave, mcAnims, mcPhase, get parked() { return mcParkedCount; }, get stars() { return stars; } };
+  // </MAPCITY>
 
     // <BAAMARKET>
   // ================= Burj Al Arab: a second lift to the market, one floor for each kind of thing =================
