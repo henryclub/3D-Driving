@@ -13656,8 +13656,8 @@
     eng.roG.gain.setTargetAtTime(save.sound ? Math.max(myHeli * 0.09, heliNear * 0.06) : 0, t, 0.15);
     eng.chop.frequency.setTargetAtTime(myHeli ? 9 + myHeli * 7 : 15, t, 0.2);
   }
-  // siren: a slow wail at one or two stars, a fast yelp from three stars
-  function sirenFreq(now) { return stars >= 3 ? 720 + 560 * Math.abs(Math.sin(now / 95)) : 650 + 520 * (0.5 + 0.5 * Math.sin(now / 620)); }
+  // siren: the original two-tone police siren (high, low, high, low)
+  function sirenFreq(now) { return Math.sin(now / 260) > 0 ? 960 : 700; }   // the original two-tone police siren
 
   // gunshots: a sharp crack, a body thump and a tail that echoes off the buildings
   function thump(f0, f1, dur, vol) {
