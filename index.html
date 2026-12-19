@@ -3213,7 +3213,7 @@
       dir = tg ? tg.p.clone().sub(origin).normalize() : new THREE.Vector3(f.x, 0, f.z);
     }
     if (mode === 'foot') armUp = 0.6;
-    shot(w.snd[0], w.snd[1], w.snd[2]);
+    gunSound(w);
     emit(origin.x, origin.y, origin.z, { color: 0xffd27a, life: 0.06, size: w.id === 'pistol' ? 0.5 : 0.8, add: true });
     panic(F.x, F.z, 40);
     if (w.grenade) {
@@ -3435,7 +3435,7 @@
       if (wantedT <= 0) { stars = 0; wantedT = 0; toast('You lost the police.', 'win'); }
       policeSpawnCool -= dt;
       const active = vehicles.filter((v) => v.ai && v.ai.state !== 'leave').length;
-      if (active < 5 && policeSpawnCool <= 0) { spawnPoliceCar(); policeSpawnCool = active < 2 ? 1.2 : 6; }
+      if (active < policeCap() && policeSpawnCool <= 0) { spawnPoliceCar(); policeSpawnCool = active < 2 ? 1.2 : 6; }
     }
   }
 
@@ -3607,12 +3607,12 @@
     const base = current && current.spec.kind === 'bike' ? 70 : 42;
     engine.osc.frequency.setTargetAtTime(base + r * 140 + (keys.up ? 12 : 0), t, 0.1);
     engine.osc2.frequency.setTargetAtTime((base + r * 140) * 0.5, t, 0.1);
-    engine.gain.gain.setTargetAtTime(on ? 0.035 + r * 0.03 : 0, t, 0.15);
+    engine.gain.gain.setTargetAtTime(0, t, 0.15); polishSound(on, t, now);   // the layered engine in the POLISH block
     const F = focus();
     let nearest = Infinity;
     for (const v of vehicles) if (v.ai && v.ai.state === 'chase') nearest = Math.min(nearest, Math.hypot(v.x - F.x, v.z - F.z));
     const sv = save.sound && nearest < 120 ? 0.025 * (1 - nearest / 120) : 0;
-    siren.osc.frequency.setTargetAtTime(Math.sin(now / 260) > 0 ? 960 : 700, t, 0.03);
+    siren.osc.frequency.setTargetAtTime(sirenFreq(now), t, 0.03);
     siren.gain.gain.setTargetAtTime(sv, t, 0.2);
   }
   function beep(freqs, dur = 0.45, type = 'square', vol = 0.16) {
@@ -8612,6 +8612,375 @@
   }
   function exitSpot0(it) { it.spot(it.W / 2 - 4, it.D / 2 - 6, 4, 'back to the lobby', () => rideMarket(0)); it.sign(8, 0.9, 'LOBBY', '#ffffff', '#1a6b3a', it.W / 2 - 4, 4.4, it.D / 2 - 0.5, Math.PI, 32); }
   // </BAAMARKET>
+  // <POLISH>
+  // ================= Look and sound: car shine, sky, night lights, graphics quality, engine and guns, police =================
+
+  // ---- Graphics quality: Low keeps phones smooth (pixel ratio 1, smaller shadow map), High is sharper and adds road sheen ----
+  if (save.gfx !== 'low' && save.gfx !== 'high') save.gfx = isTouch ? 'low' : 'high';
+  const gfxHigh = () => save.gfx === 'high';
+
+  // ---- A small generated sky-and-city environment map so car paint, glass and chrome reflect their surroundings ----
+  function envFace(kind, night) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const skyTop = night ? '#05080f' : '#5f9fdc', skyLow = night ? '#1a2234' : '#e4ecf2', ground = night ? '#08090c' : '#4a4f57';
+    if (kind === 'top') { g.fillStyle = skyTop; g.fillRect(0, 0, 64, 64); }
+    else if (kind === 'bottom') { g.fillStyle = ground; g.fillRect(0, 0, 64, 64); }
+    else {
+      const gr = g.createLinearGradient(0, 0, 0, 34); gr.addColorStop(0, skyTop); gr.addColorStop(1, skyLow);
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 34);
+      g.fillStyle = ground; g.fillRect(0, 34, 64, 30);
+      let x = 0;
+      while (x < 64) {                                   // a city skyline on the horizon
+        const w = 4 + Math.random() * 8, h = 4 + Math.random() * 14;
+        g.fillStyle = night ? '#10131b' : (Math.random() < 0.5 ? '#9aa4ae' : '#7d8794');
+        g.fillRect(x, 34 - h, w - 1, h);
+        if (night) for (let k = 0; k < 4; k++) { g.fillStyle = Math.random() < 0.7 ? '#ffd58a' : '#bfe3ff'; g.fillRect(x + Math.random() * (w - 2), 34 - Math.random() * h, 1, 1); }
+        x += w;
+      }
+      g.fillStyle = night ? 'rgba(255,200,120,0.25)' : 'rgba(255,255,255,0.15)'; g.fillRect(0, 33, 64, 2);
+    }
+    return c;
+  }
+  function makeEnv(night) {
+    const t = new THREE.CubeTexture(['side', 'side', 'top', 'bottom', 'side', 'side'].map((k) => envFace(k, night)));
+    t.needsUpdate = true;
+    return t;
+  }
+  const ENV_DAY = makeEnv(false), ENV_NIGHT = makeEnv(true);
+  const SHINY = [];                                       // [material, base reflectivity]
+  function shine(m, refl) {
+    if (!m || m.userData.shiny) return m;
+    m.userData.shiny = true;
+    m.envMap = ENV_DAY; m.combine = THREE.MixOperation; m.reflectivity = refl; m.needsUpdate = true;
+    SHINY.push([m, refl]);
+    return m;
+  }
+  for (const m of paintCache.values()) shine(m, 0.2);
+  const paintSet = paintCache.set.bind(paintCache);
+  paintCache.set = (k, m) => { shine(m, 0.2); return paintSet(k, m); };   // every new car paint gets the shine too
+  shine(GLASS, 0.32); shine(CHROME, 0.55); shine(SILVER, 0.35); shine(GOLD, 0.25);
+  // road sheen only on High: a faint reflection on the asphalt, wetter looking at night
+  let roadShine = false;
+  function setRoadShine(on) {
+    if (on === roadShine) return;
+    roadShine = on;
+    if (on) { ASPHALT.envMap = ENV_DAY; ASPHALT.combine = THREE.MixOperation; ASPHALT.reflectivity = 0.04; }
+    else ASPHALT.envMap = null;
+    ASPHALT.needsUpdate = true;
+  }
+
+  function applyQuality() {
+    const hi = gfxHigh();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, hi ? 1.5 : 1));
+    const sz = hi ? 2048 : 1024;
+    if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    setRoadShine(hi);
+    const b = document.getElementById('gfxToggle');
+    if (b) b.setAttribute('aria-pressed', String(hi));
+  }
+  {
+    const b = document.createElement('button');
+    b.className = 'toggle'; b.id = 'gfxToggle';
+    b.innerHTML = 'High quality graphics <span class="sw2"></span>';
+    $('soundToggle').insertAdjacentElement('afterend', b);
+    b.addEventListener('click', () => {
+      save.gfx = gfxHigh() ? 'low' : 'high'; persist(); applyQuality();
+      toast(gfxHigh() ? 'High quality graphics on. Sharper, with road reflections.' : 'Low graphics: smoother on phones.');
+    });
+  }
+  applyQuality();
+
+  // ---- The sky: a sun disc and glow, warm sunsets, a moon and stars at night ----
+  const skyX = { sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color(0xfff0d6) }, night: { value: 0 }, glow: { value: 0 } };
+  sky.material.dispose();
+  sky.material = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: Object.assign({}, skyU, skyX),
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: [
+      'uniform vec3 top; uniform vec3 bottom; uniform vec3 sunDir; uniform vec3 sunCol; uniform float night; uniform float glow; varying vec3 vP;',
+      'float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }',
+      'void main(){',
+      '  vec3 d = normalize(vP); float h = d.y;',
+      '  vec3 col = mix(bottom, top, smoothstep(0.0, 0.45, h));',
+      '  float sd = max(dot(d, sunDir), 0.0);',
+      '  float up = smoothstep(-0.08, 0.04, sunDir.y);',
+      '  col += sunCol * (pow(sd, 5.0) * 0.32 * glow + pow(sd, 48.0) * 0.45) * up;',
+      '  col = mix(col, sunCol * 1.15 + vec3(0.15), smoothstep(0.99925, 0.9997, sd) * up);',
+      '  float md = max(dot(d, -sunDir), 0.0);',
+      '  col += vec3(0.55, 0.6, 0.78) * pow(md, 36.0) * 0.18 * night;',
+      '  col = mix(col, vec3(0.93, 0.94, 0.98), smoothstep(0.99955, 0.99975, md) * night);',
+      '  if (night > 0.01 && h > 0.0) { vec3 q = floor(d * 360.0); float s = hash(q);',
+      '    col += vec3(step(0.9972, s) * (0.45 + 0.55 * hash(q + 1.7))) * night * smoothstep(0.02, 0.3, h); }',
+      '  gl_FragColor = vec4(col, 1.0);',
+      '}',
+    ].join('\n'),
+  });
+
+  // ---- Night building windows: a little colour variety per material, slightly brighter late at night ----
+  const WIN_TINTS = [0xffe2b0, 0xfff2d6, 0xd8ecff, 0xffd9a0, 0xe8f4ff, 0xffe8c4];
+  NIGHT_MATS.forEach((m, i) => { if (m.emissive) m.emissive.setHex(WIN_TINTS[i % WIN_TINTS.length]); });
+  const WIN_MUL = NIGHT_MATS.map((m, i) => 1 + ((i * 37) % 7) / 14);
+
+  let envNight = false, lastRefK = -1;
+  function polishLook() {
+    const f = dayFactor(GC.min);
+    // sun and moon direction follow the clock exactly as the sun light does
+    const th = (wrapDay(GC.min) - 360) / 720 * Math.PI;
+    skyX.sunDir.value.set(Math.cos(th), Math.sin(th), 0.35).normalize();
+    const w = f * (1 - f) * 4;
+    skyX.glow.value = 0.5 + w * 1.6;
+    skyX.night.value = clamp(1 - f * 1.6, 0, 1);
+    skyX.sunCol.value.setHex(0xfff0d6).lerp(C_WARM, Math.min(1, w * 0.9));
+    // windows
+    const em = 0.95 * (1 - f);
+    for (let i = 0; i < NIGHT_MATS.length; i++) NIGHT_MATS[i].emissiveIntensity = em * WIN_MUL[i];
+    // reflections: the night map after dusk, and softer reflections in the dark
+    const night = f < 0.42;
+    if (night !== envNight) {
+      envNight = night;
+      const e = night ? ENV_NIGHT : ENV_DAY;
+      for (const [m] of SHINY) m.envMap = e;
+      if (roadShine) ASPHALT.envMap = e;
+    }
+    const k = Math.round((0.45 + 0.55 * f) * 50) / 50;
+    if (k !== lastRefK) {
+      lastRefK = k;
+      for (const [m, r] of SHINY) m.reflectivity = r * k;
+      if (roadShine) ASPHALT.reflectivity = night ? 0.1 : 0.04;
+    }
+  }
+
+  // ================= Sound =================
+  // A layered engine: two detuned oscillators through a resonant low-pass, an uneven firing pulse, an electric whine,
+  // tyre screech, a helicopter rotor chop, siren styles and footsteps. All built once on the shared audio context.
+  let eng = null;
+  function loopNoise() { const s = audio.createBufferSource(); s.buffer = noise(); s.loop = true; s.start(); return s; }
+  function makeEngine() {
+    const out = audio.createGain(); out.gain.value = 0; out.connect(audio.destination);
+    const lp = audio.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600; lp.Q.value = 3; lp.connect(out);
+    const am = audio.createGain(); am.gain.value = 0.75; am.connect(lp);
+    const o1 = audio.createOscillator(), o2 = audio.createOscillator(), g1 = audio.createGain(), g2 = audio.createGain();
+    o1.type = 'sawtooth'; o2.type = 'square'; g1.gain.value = 0.55; g2.gain.value = 0.3;
+    o1.connect(g1); o2.connect(g2); g1.connect(am); g2.connect(am);
+    const lfo = audio.createOscillator(), lfoG = audio.createGain(); lfo.frequency.value = 10; lfoG.gain.value = 0.25; lfo.connect(lfoG); lfoG.connect(am.gain);
+    const rum = audio.createBiquadFilter(), rg = audio.createGain(); rum.type = 'bandpass'; rum.frequency.value = 140; rum.Q.value = 1.2; rg.gain.value = 0;
+    loopNoise().connect(rum); rum.connect(rg); rg.connect(out);
+    const whine = audio.createOscillator(), wg = audio.createGain(); whine.type = 'sine'; wg.gain.value = 0; whine.connect(wg); wg.connect(audio.destination);
+    const sq = audio.createBiquadFilter(), sqg = audio.createGain(); sq.type = 'bandpass'; sq.frequency.value = 2600; sq.Q.value = 5; sqg.gain.value = 0;
+    loopNoise().connect(sq); sq.connect(sqg); sqg.connect(audio.destination);
+    const ro = audio.createBiquadFilter(), roAm = audio.createGain(), roG = audio.createGain(); ro.type = 'lowpass'; ro.frequency.value = 320; roAm.gain.value = 0.5; roG.gain.value = 0;
+    loopNoise().connect(ro); ro.connect(roAm); roAm.connect(roG); roG.connect(audio.destination);
+    const chop = audio.createOscillator(), chopG = audio.createGain(); chop.type = 'square'; chop.frequency.value = 14; chopG.gain.value = 0.5; chop.connect(chopG); chopG.connect(roAm.gain);
+    for (const o of [o1, o2, lfo, whine, chop]) o.start();
+    return { out, lp, o1, o2, lfo, rg, whine, wg, sqg, roG, chop, gear: 0, shiftT: 0 };
+  }
+  function engineKind(s) {
+    if (s.heli) return 'heli';
+    if (s.num === '1307' || s.flyer) return 'electric';
+    if (s.kind === 'bike') return 'bike';
+    if (s.kind === 'auto') return 'auto';
+    if (/super|porsche|muscle|roadster/.test(s.tpl || '') || s.group === 'Supercars') return 'super';
+    if (/suv|boxy|mpv/.test(s.tpl || '') || /truck|bus|van|pickup/i.test(s.name)) return 'big';
+    return 'car';
+  }
+  const ENGINE = {                                             // base pitch (Hz), pitch range, volume, filter brightness
+    car: [38, 2.4, 1, 1], super: [52, 3.0, 1.15, 1.4], big: [30, 1.9, 1.1, 0.8], bike: [68, 2.8, 0.9, 1.3], auto: [62, 1.5, 0.8, 0.9],
+  };
+  let heliNear = 0;
+  function polishSound(on, t, now) {
+    if (!audio) return;
+    if (!eng) { try { eng = makeEngine(); } catch (e) { return; } }
+    const s = on && current ? current.spec : null, kind = s ? engineKind(s) : 'none';
+    const sp = s ? Math.abs(current.speed) : 0, r = s ? clamp(sp / s.max, 0, 1) : 0;
+    const thr = on && keys.up ? 1 : 0;
+    // petrol engines: six gears, revs climb within each gear and drop at each shift
+    if (ENGINE[kind] && !(current && (current.flight || current.climb))) {
+      const [base, range, vol, bright] = ENGINE[kind];
+      const gears = kind === 'auto' ? 3 : 6, x = r * gears * 0.98;
+      const gear = Math.floor(x), frac = x - gear;
+      if (gear !== eng.gear) { if (gear > eng.gear) eng.shiftT = 0.18; eng.gear = gear; }
+      eng.shiftT = Math.max(0, eng.shiftT - 1 / 60);
+      const rpm = gear === 0 ? 0.18 + frac * 0.82 : 0.32 + frac * 0.68;
+      const pitch = base * (1 + rpm * range) * (eng.shiftT > 0 ? 0.86 : 1);
+      eng.o1.frequency.setTargetAtTime(pitch, t, 0.05); eng.o2.frequency.setTargetAtTime(pitch * 0.502, t, 0.05);
+      eng.lfo.frequency.setTargetAtTime(Math.max(6, pitch / 3.5), t, 0.08);
+      eng.lp.frequency.setTargetAtTime((380 + rpm * 1500 * (0.55 + thr * 0.45)) * bright, t, 0.08);
+      eng.out.gain.setTargetAtTime((0.032 + rpm * 0.03 + thr * 0.018) * vol * (eng.shiftT > 0 ? 0.6 : 1), t, 0.08);
+      eng.rg.gain.setTargetAtTime(0.04 + thr * 0.05, t, 0.1);
+    } else { eng.out.gain.setTargetAtTime(0, t, 0.12); }
+    // electric whine (Tesla): rises with speed, no gears
+    eng.wg.gain.setTargetAtTime(kind === 'electric' ? 0.006 + r * 0.02 + thr * 0.006 : 0, t, 0.1);
+    eng.whine.frequency.setTargetAtTime(180 + Math.sqrt(r) * 2400, t, 0.08);
+    // tyre screech: handbrake, or hard steering at speed on the ground
+    const ground = s && !s.heli && !current.flight && !current.climb && !(current.y > 0.5);
+    const screech = ground && ((keys.space && sp > 7) || (Math.abs(current.steer || 0) > 0.75 && sp > 22));
+    eng.sqg.gain.setTargetAtTime(screech ? 0.045 : 0, t, 0.05);
+    // helicopter rotor: yours, or the police one overhead
+    const myHeli = kind === 'heli' ? clamp((current.rotorW || 30) / 38, 0.3, 1) : 0;
+    eng.roG.gain.setTargetAtTime(save.sound ? Math.max(myHeli * 0.09, heliNear * 0.06) : 0, t, 0.15);
+    eng.chop.frequency.setTargetAtTime(myHeli ? 9 + myHeli * 7 : 15, t, 0.2);
+  }
+  // siren: a slow wail at one or two stars, a fast yelp from three stars
+  function sirenFreq(now) { return stars >= 3 ? 720 + 560 * Math.abs(Math.sin(now / 95)) : 650 + 520 * (0.5 + 0.5 * Math.sin(now / 620)); }
+
+  // gunshots: a sharp crack, a body thump and a tail that echoes off the buildings
+  function thump(f0, f1, dur, vol) {
+    if (!audio || !save.sound) return;
+    try {
+      const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + dur + 0.02);
+    } catch (e) {}
+  }
+  function tail(cut, dur, vol, delay = 0) {
+    if (!audio || !save.sound) return;
+    try {
+      const t = audio.currentTime + delay, src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+      src.buffer = noise(); f.type = 'lowpass'; f.frequency.value = cut;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      src.connect(f); f.connect(g); g.connect(audio.destination); src.start(t, Math.random() * 0.4, dur + 0.05);
+    } catch (e) {}
+  }
+  const GUN_SND = {                                            // crack [freq, dur, vol], thump [from, to, dur, vol], tail [cutoff, dur, vol]
+    pistol: [[1800, 0.12, 0.55], [190, 60, 0.12, 0.35], [1400, 0.35, 0.08]],
+    mg: [[1400, 0.08, 0.42], [150, 55, 0.08, 0.28], [1200, 0.2, 0.05]],
+    rifle: [[1100, 0.11, 0.55], [140, 45, 0.14, 0.4], [1100, 0.45, 0.09]],
+    sniper: [[700, 0.35, 0.75], [110, 32, 0.35, 0.6], [800, 1.2, 0.14]],
+    gl: [[320, 0.18, 0.4], [95, 40, 0.22, 0.55], [500, 0.3, 0.05]],
+  };
+  const shotBase = shot;
+  function gunSound(w) {
+    const d = GUN_SND[w.id];
+    if (!d) { shotBase(w.snd[0], w.snd[1], w.snd[2]); return; }
+    shotBase(...d[0]); thump(...d[1]); tail(...d[2], 0.03);
+  }
+  shot = function (freq, dur, vol) { shotBase(freq, dur, vol); thump(170, 55, 0.1, vol * 0.5); tail(1300, 0.3, vol * 0.12, 0.03); };   // police pistols
+  const boomBase = boom;
+  boom = function (vol) {
+    boomBase(vol);
+    thump(75, 26, 0.9, 0.7 * vol);
+    for (let i = 0; i < 4; i++) tail(2200, 0.12, 0.08 * vol, 0.15 + Math.random() * 0.5);   // debris crackle
+  };
+  // footsteps: soft taps while walking, quicker and louder while running
+  let stepT = 0, lastPX = 0, lastPZ = 0;
+  function footsteps(dt) {
+    const moved = Math.hypot(P.x - lastPX, P.z - lastPZ); lastPX = P.x; lastPZ = P.z;
+    if (!audio || !save.sound || mode !== 'foot' || INT.frozen || moved < 0.005 || moved > 2) { stepT = 0; return; }
+    const run = keys.shift;
+    stepT -= dt;
+    if (stepT <= 0) { stepT = run ? 0.3 : 0.5; tail(run ? 700 : 520, 0.07, run ? 0.07 : 0.04); }
+  }
+
+  // ================= GTA touches: police units by stars, roadblocks, a police helicopter, wanted flash, money pop-ups =================
+  const policeCap = () => [0, 1, 2, 3, 4, 5][stars] || 0;
+  let roadblockCool = 12;
+  function spawnRoadblock() {
+    const v0 = current, f = fwd(v0.h);
+    const ax = v0.x + f.x * 80, az = v0.z + f.z * 80;
+    const col = Math.round(ax / CH) * CH, row = Math.round(az / CH) * CH;
+    const alongZ = Math.abs(f.z) > Math.abs(f.x);
+    let bx = alongZ ? col : ax, bz = alongZ ? az : row;
+    if (alongZ && Math.abs(bz - row) < 14) bz = row + 18 * Math.sign(f.z || 1);
+    if (!alongZ && Math.abs(bx - col) < 14) bx = col + 18 * Math.sign(f.x || 1);
+    if (inSea(bx, bz) || (alongZ ? Math.abs(v0.x - col) > 8 : Math.abs(v0.z - row) > 8)) return false;
+    const placed = [];
+    for (const s of [-1, 1]) {
+      const x = alongZ ? bx + s * 3.3 : bx, z = alongZ ? bz : bz + s * 3.3;
+      if (resolve(x, z, 2.2).hit) continue;
+      const v = createVehicle(byNum.get('3001'), x, z, alongZ ? Math.PI / 2 : 0);
+      v.police = true; v.hp = v.maxHp = 220;
+      v.ai = { state: 'block', officers: [], stuck: 0, rev: 0, life: 0, leaveT: 0, blockT: 0 };
+      placed.push(v);
+    }
+    if (placed.length) toast('Police roadblock ahead!', 'fail', 2200);
+    return placed.length > 0;
+  }
+  function updateRoadblocks(dt) {
+    const T = focus();
+    for (const v of vehicles) {
+      if (!v.ai || v.ai.state !== 'block') continue;
+      v.ai.blockT += dt;
+      const d = Math.hypot(v.x - T.x, v.z - T.z);
+      if (stars === 0) v.ai.state = 'leave';
+      else if (d < 22 && (mode === 'foot' || playerStill > 1.5)) v.ai.state = 'stop';
+      else if (v.ai.blockT > 28 || d > 120) v.ai.state = 'chase';
+    }
+    if (stars >= 3 && mode === 'drive' && current && !current.spec.heli && !current.flight && Math.abs(current.speed) > 8) {
+      roadblockCool -= dt;
+      if (roadblockCool <= 0) roadblockCool = spawnRoadblock() ? 30 : 6;
+    } else roadblockCool = Math.max(roadblockCool, 8);
+  }
+  // a police helicopter circles overhead from four stars, with a searchlight at night
+  let pHeli = null;
+  function updatePoliceHeli(dt) {
+    const want = stars >= 4 && !INT.active;
+    if (want && !pHeli) {
+      const b = buildVehicle(byNum.get('6001'), 0x1f2d4d);
+      const beamM = new THREE.MeshBasicMaterial({ color: 0xfff6d0, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+      const beam = new THREE.Mesh(new THREE.ConeGeometry(7, 36, 16, 1, true).translate(0, -18, 0), beamM);
+      const g = new THREE.Group(); g.add(b.mesh); g.add(beam);
+      const T = focus();
+      pHeli = { g, b, beam, a: Math.random() * 6, x: T.x + 120, z: T.z, y: 42, leave: 0 };
+      g.position.set(pHeli.x, pHeli.y, pHeli.z); scene.add(g);
+      toast('Police helicopter overhead!', 'fail', 2200);
+    }
+    if (!pHeli) { heliNear = 0; return; }
+    const T = focus(), h = pHeli;
+    if (!want) h.leave += dt;
+    h.a += dt * 0.35;
+    const tx = h.leave ? h.x + (h.x - T.x) * 0.5 : T.x + Math.cos(h.a) * 28, tz = h.leave ? h.z + (h.z - T.z) * 0.5 : T.z + Math.sin(h.a) * 28;
+    h.x += (tx - h.x) * Math.min(1, dt * 0.8); h.z += (tz - h.z) * Math.min(1, dt * 0.8);
+    h.g.position.set(h.x, h.y + Math.sin(performance.now() / 700) * 0.6, h.z);
+    h.g.rotation.y = Math.atan2(-(T.x - h.x), -(T.z - h.z));
+    if (h.b.rotors) { h.b.rotors.main.rotation.y += dt * 30; h.b.rotors.tail.rotation.x += dt * 40; }
+    h.beam.visible = save.night || dayFactor(GC.min) < 0.5;
+    if (h.beam.visible) { h.beam.rotation.x = clamp((h.z - T.z) / 40, -0.6, 0.6); h.beam.rotation.z = clamp(-(h.x - T.x) / 40, -0.6, 0.6); }
+    const d = Math.hypot(h.x - T.x, h.z - T.z);
+    heliNear = INT.active ? 0 : clamp(1 - d / 160, 0, 1);
+    if (h.leave > 12 || d > 400) { scene.remove(h.g); disposeTree(h.g); pHeli = null; heliNear = 0; }
+  }
+  // people step off the pavement out of the way of a car driving on it
+  function pedsDodge() {
+    if (mode !== 'drive' || !current || Math.abs(current.speed) < 4 || current.y > 1) return;
+    const v = current, dCol = Math.abs(v.x - Math.round(v.x / CH) * CH), dRow = Math.abs(v.z - Math.round(v.z / CH) * CH);
+    if (Math.min(dCol, dRow) < 7.5) return;                  // on the road: people keep walking
+    for (const p of peds) if (p.state === 'walk' && Math.hypot(p.x - v.x, p.z - v.z) < 16) fleePed(p, v.x, v.z);
+  }
+  // HUD: the wanted stars flash when they go up, and cash changes float up beside the money
+  const pStyle = document.createElement('style');
+  pStyle.textContent = '@keyframes wflash{0%,100%{transform:scale(1)}30%{transform:scale(1.25)}60%{transform:scale(0.96)}}'
+    + '.wanted.flash{animation:wflash .45s ease 3}.wanted.flash svg.on{filter:drop-shadow(0 0 6px #ff4a4a)}'
+    + '@keyframes cashpop{0%{opacity:0;transform:translateY(6px)}15%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}'
+    + '.cashpop{position:absolute;right:0;top:100%;font-weight:800;font-size:14px;white-space:nowrap;pointer-events:none;animation:cashpop 1.6s ease forwards;text-shadow:0 1px 3px rgba(0,0,0,.7)}'
+    + '.cashpop.plus{color:#3ccf7a}.cashpop.minus{color:#ff6a5a}';
+  document.head.appendChild(pStyle);
+  let lastStarsP = 0, lastCash = save.cash;
+  function hudTouches() {
+    if (stars > lastStarsP) { const w = $('wanted'); w.classList.remove('flash'); void w.offsetWidth; w.classList.add('flash'); beep([880, 660], 0.25, 'square', 0.04); }
+    lastStarsP = stars;
+    const dc = save.cash - lastCash;
+    if (Math.abs(dc) >= 1 && isFinite(dc)) {
+      const el = document.createElement('div'); el.className = 'cashpop ' + (dc > 0 ? 'plus' : 'minus');
+      el.textContent = (dc > 0 ? '+' : '-') + money(Math.abs(dc));
+      const c = $('cash'); if (getComputedStyle(c).position === 'static') c.style.position = 'relative';
+      c.appendChild(el); setTimeout(() => el.remove(), 1700);
+    }
+    lastCash = save.cash;
+  }
+
+  let hudT = 0;
+  function polishTick(dt, now) {
+    polishLook();
+    footsteps(dt);
+    if (started && !INT.active) { updateRoadblocks(dt); pedsDodge(); }
+    updatePoliceHeli(dt);
+    hudT -= dt;
+    if (hudT <= 0) { hudT = 0.1; hudTouches(); }
+  }
+  if (location.hash === '#debug') window.__polish = { renderer, applyQuality, spawnRoadblock, get heli() { return pHeli; }, get eng() { return eng; }, SHINY, ENV_DAY, ENV_NIGHT, sky };
+  // </POLISH>
 
   // ================= Camera & loop =================
   let snapCam = true, shake = 0;
@@ -8842,6 +9211,7 @@
       sky.position.copy(camera.position);
       sunPos(F); sun.target.position.set(F.x, 0, F.z);
     }
+    polishTick(dt, now);
     renderer.render(scene, camera);
   }
   requestAnimationFrame(tick);
