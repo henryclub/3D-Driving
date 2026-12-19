@@ -1799,12 +1799,12 @@
     car('1004', 'Tata Nexon', 'Cars', 'csuv', 0x4d7c4a, [3.995, 1.804, 1.62, 2.498, 0.33, 0.2], 'creta', { roof: 0x16171a, max: 42, acc: 10 }),
     car('1005', 'Toyota Innova Crysta', 'Cars', 'mpv', 0xb8bcc2, [4.735, 1.83, 1.795, 2.75, 0.34, 0.18], 'innova', { tail: 'tall', max: 42, acc: 9, turn: 1.9 }),
     car('1006', 'Maruti Dzire Taxi', 'Cars', 'sedan', 0xece3cd, [3.995, 1.735, 1.515, 2.45, 0.29, 0.16], 'swift', { roof: 0xc8102e, extras: ['taxi'], max: 40, acc: 9.5 }),
-    car('1101', 'Toyota Fortuner', 'SUVs', 'suv', 0xf4f4f4, [4.795, 1.855, 1.835, 2.745, 0.385, 0.22], 'fortuner', { extras: ['rails'], tail: 'tall', max: 46, acc: 11, turn: 1.9 }),
+    car('1101', 'Toyota Fortuner', 'SUVs', 'suv', 0xf4f4f4, [4.795, 1.855, 1.835, 2.745, 0.385, 0.22], 'fortuner', { tail: 'tall', max: 46, acc: 11, turn: 1.9 }),
     car('1102', 'Mahindra Thar', 'SUVs', 'boxy', 0xa4161a, [3.985, 1.82, 1.855, 2.45, 0.39, 0.23], 'thar', { roof: 0x16171a, extras: ['spare'], tail: 'small', max: 40, acc: 10, turn: 2.1 }),
-    car('1103', 'Mahindra Scorpio-N', 'SUVs', 'suv', 0x1f2023, [4.662, 1.917, 1.857, 2.75, 0.38, 0.22], 'scorpio', { extras: ['rails'], tail: 'tall', max: 45, acc: 10.5 }),
+    car('1103', 'Mahindra Scorpio-N', 'SUVs', 'suv', 0x1f2023, [4.662, 1.917, 1.857, 2.75, 0.38, 0.22], 'scorpio', { tail: 'tall', max: 45, acc: 10.5 }),
     car('1104', 'Mercedes-Benz G 63', 'SUVs', 'boxy', 0x141518, [4.873, 1.984, 1.966, 2.89, 0.42, 0.24], 'g63', { extras: ['spare'], tail: 'small', max: 54, acc: 14 }),
     car('1105', 'Range Rover', 'SUVs', 'suv', 0x2f3a33, [5.052, 2.047, 1.87, 2.997, 0.41, 0.22], 'range', { roof: 0x111214, tail: 'tall', max: 54, acc: 13 }),
-    car('1106', 'Toyota Land Cruiser', 'SUVs', 'suv', 0xe8e4da, [4.985, 1.98, 1.945, 2.85, 0.4, 0.23], 'cruiser', { extras: ['rails'], tail: 'tall', max: 50, acc: 12 }),
+    car('1106', 'Toyota Land Cruiser', 'SUVs', 'suv', 0xe8e4da, [4.985, 1.98, 1.945, 2.85, 0.4, 0.23], 'cruiser', { tail: 'tall', max: 50, acc: 12 }),
     car('1201', 'BMW M5', 'Luxury', 'lux', 0x1e4fa3, [4.983, 1.903, 1.469, 2.982, 0.35, 0.13], 'bmw', { max: 68, acc: 17, turn: 2.1 }),
     car('1202', 'Mercedes-Benz S-Class', 'Luxury', 'lux', 0x18191b, [5.179, 1.921, 1.503, 3.106, 0.35, 0.14], 'merc', { tail: 'thin', max: 58, acc: 13 }),
     car('1203', 'Audi A6', 'Luxury', 'lux', 0x6b7178, [4.939, 1.886, 1.457, 2.924, 0.34, 0.14], 'audi', { tail: 'bar', max: 56, acc: 13 }),
@@ -1818,6 +1818,37 @@
     car('1306', 'Koenigsegg Jesko', 'Supercars', 'super', 0xf4f4f4, [4.61, 2.03, 1.21, 2.7, 0.36, 0.1], 'koenigsegg', { roof: 0x111111, rim: 0x1a1a1a, tail: 'round', extras: ['spoiler'], max: 1990 / 3.6, nos: 1.06, acc: 75, turn: 2.6 }),
     // Game-only flying car: 10,000 km/h on the ground, flies at 2,000 km/h, can climb walls, indestructible
     car('1307', 'Tesla Roadster', 'Supercars', 'roadster', 0x9a9ea5, [4.6, 2.0, 1.12, 2.65, 0.36, 0.11], 'tesla', { roof: 0x2a2d33, rim: 0x1e1f23, tail: 'bar', max: 5000 / 3.6, nos: 1.0, acc: 420, turn: 2.8, flyer: true }),
+    // ---- showroom models (bought at the brand showrooms) ----
+    car('1401', 'Lamborghini Urus', 'SUVs', 'suv', 0xf2b705, [5.112, 2.016, 1.638, 3.003, 0.4, 0.17], 'custom', { lux2: true, max: 72, acc: 18, turn: 2.0, rim: 0x1c1c20 }),
+    car('1402', 'Lamborghini Aventador', 'Supercars', 'super', 0xff6a00, [4.797, 2.03, 1.136, 2.7, 0.36, 0.1], 'custom', { lux2: true, max: 86, acc: 23, turn: 2.2 }),
+    car('1403', 'Lamborghini Revuelto', 'Supercars', 'super', 0x2c9c4a, [4.947, 2.033, 1.16, 2.779, 0.37, 0.1], 'custom', { lux2: true, max: 88, acc: 25, turn: 2.25 }),
+    car('1404', 'Lamborghini Gallardo', 'Supercars', 'super', 0xe9e9e6, [4.3, 1.9, 1.165, 2.56, 0.33, 0.11], 'custom', { lux2: true, max: 78, acc: 19, turn: 2.3 }),
+    car('1411', 'Mercedes-AMG GT', 'Supercars', 'muscle', 0x9aa0a8, [4.546, 1.939, 1.288, 2.63, 0.35, 0.12], 'custom', { lux2: true, max: 76, acc: 19, turn: 2.25 }),
+    car('1412', 'Mercedes-Benz C-Class', 'Luxury', 'lux', 0x1f3d6b, [4.751, 1.82, 1.438, 2.865, 0.33, 0.13], 'custom', { lux2: true, max: 58, acc: 12 }),
+    car('1421', 'BMW M4', 'Luxury', 'lux', 0x5bbf3a, [4.794, 1.887, 1.393, 2.857, 0.35, 0.12], 'custom', { lux2: true, roof: 0x17181c, max: 70, acc: 18, turn: 2.2 }),
+    car('1422', 'BMW i8', 'Supercars', 'super', 0xf0f1f2, [4.689, 1.942, 1.291, 2.8, 0.35, 0.12], 'custom', { lux2: true, roof: 0x111214, max: 66, acc: 17, turn: 2.2, ev: true }),
+    car('1423', 'BMW 7 Series', 'Luxury', 'lux', 0x2b2d31, [5.391, 1.95, 1.544, 3.215, 0.37, 0.15], 'custom', { lux2: true, max: 62, acc: 13, turn: 1.9 }),
+    car('1431', 'Rolls-Royce Phantom', 'Luxury', 'lux', 0x1b2236, [5.762, 2.018, 1.646, 3.552, 0.4, 0.16], 'custom', { lux2: true, roof: 0xcfccc4, max: 58, acc: 11, turn: 1.7 }),
+    car('1432', 'Rolls-Royce Ghost', 'Luxury', 'lux', 0x3b3f46, [5.546, 1.978, 1.571, 3.295, 0.39, 0.15], 'custom', { lux2: true, max: 60, acc: 12, turn: 1.8 }),
+    car('1433', 'Rolls-Royce Cullinan', 'SUVs', 'suv', 0x101114, [5.341, 2.0, 1.835, 3.295, 0.42, 0.21], 'custom', { lux2: true, max: 56, acc: 11, turn: 1.75 }),
+    car('1434', 'Rolls-Royce Wraith', 'Luxury', 'lux', 0xd9d4c7, [5.285, 1.947, 1.507, 3.112, 0.38, 0.14], 'custom', { lux2: true, roof: 0x22252b, max: 62, acc: 13, turn: 1.85 }),
+    car('1441', 'Tesla Model S', 'Luxury', 'lux', 0xb0161f, [4.97, 1.964, 1.445, 2.96, 0.35, 0.13], 'custom', { lux2: true, roof: 0x15171c, max: 72, acc: 22, turn: 2.0, ev: true }),
+    car('1442', 'Tesla Model X', 'SUVs', 'suv', 0xf2f2f0, [5.057, 1.999, 1.68, 2.965, 0.38, 0.16], 'custom', { lux2: true, max: 64, acc: 19, turn: 1.9, ev: true }),
+    car('1443', 'Tesla Cybertruck', 'SUVs', 'boxy', 0xb7babe, [5.683, 2.03, 1.79, 3.6, 0.44, 0.24], 'custom', { lux2: true, max: 56, acc: 16, turn: 1.7, ev: true }),
+    car('1451', 'Ferrari SF90 Stradale', 'Supercars', 'super', 0xc8102e, [4.71, 1.972, 1.186, 2.65, 0.35, 0.1], 'custom', { lux2: true, max: 86, acc: 24, turn: 2.3 }),
+    car('1452', 'Ferrari Roma', 'Supercars', 'porsche', 0x8fa6b8, [4.656, 1.974, 1.301, 2.67, 0.35, 0.12], 'custom', { lux2: true, max: 80, acc: 19, turn: 2.25 }),
+    car('1453', 'Ferrari Purosangue', 'SUVs', 'suv', 0x4a0d12, [4.973, 2.028, 1.589, 3.018, 0.4, 0.17], 'custom', { lux2: true, max: 76, acc: 18, turn: 2.05 }),
+    car('1461', 'Porsche Cayenne', 'SUVs', 'suv', 0x2e3a4f, [4.93, 1.983, 1.698, 2.895, 0.39, 0.19], 'custom', { lux2: true, max: 64, acc: 14, turn: 2.0 }),
+    car('1462', 'Porsche Taycan', 'Supercars', 'porsche', 0x2f7f86, [4.963, 1.966, 1.379, 2.9, 0.35, 0.13], 'custom', { lux2: true, max: 70, acc: 21, turn: 2.2, ev: true }),
+    car('1463', 'Porsche Panamera', 'Luxury', 'lux', 0x101214, [5.052, 1.937, 1.423, 3.1, 0.36, 0.13], 'custom', { lux2: true, max: 70, acc: 16, turn: 2.1 }),
+    car('1471', 'Range Rover Sport', 'SUVs', 'suv', 0x6b7078, [4.946, 2.047, 1.82, 2.997, 0.4, 0.21], 'custom', { lux2: true, roof: 0x111214, max: 60, acc: 13, turn: 1.9 }),
+    car('1472', 'Land Rover Defender', 'SUVs', 'boxy', 0x4d5a3c, [4.758, 2.008, 1.967, 3.022, 0.4, 0.24], 'custom', { lux2: true, roof: 0x16171a, extras: ['spare'], max: 50, acc: 11, turn: 1.85 }),
+    car('1473', 'Range Rover Velar', 'SUVs', 'suv', 0x1d4a7a, [4.797, 2.041, 1.685, 2.874, 0.39, 0.2], 'custom', { lux2: true, roof: 0x111214, max: 58, acc: 13, turn: 1.95 }),
+    car('1481', 'Audi R8', 'Supercars', 'super', 0x24262b, [4.429, 1.94, 1.24, 2.65, 0.34, 0.11], 'custom', { lux2: true, max: 80, acc: 21, turn: 2.3 }),
+    car('1482', 'Audi Q7', 'SUVs', 'suv', 0xd4d6d8, [5.063, 1.97, 1.741, 2.995, 0.4, 0.2], 'custom', { lux2: true, max: 58, acc: 12, turn: 1.9 }),
+    car('1483', 'Audi RS e-tron GT', 'Luxury', 'porsche', 0x6d7680, [4.989, 1.964, 1.396, 2.9, 0.35, 0.13], 'custom', { lux2: true, roof: 0x17181c, max: 68, acc: 21, turn: 2.15, ev: true }),
+    car('1491', 'Bugatti Veyron', 'Supercars', 'super', 0x1a2230, [4.462, 1.998, 1.204, 2.71, 0.36, 0.1], 'custom', { lux2: true, roof: 0x0f1012, max: 92, acc: 24, turn: 2.2 }),
+    car('1492', 'Bugatti Divo', 'Supercars', 'super', 0x5c6470, [4.641, 2.018, 1.212, 2.711, 0.36, 0.1], 'custom', { lux2: true, roof: 0x111111, max: 92, acc: 25, turn: 2.35 }),
     { num: '6001', name: 'Helicopter', group: 'Aircraft', kind: 'heli', heli: true, color: 0xf4f4f4, len: 10, wid: 2.7, H: 3.8, max: 100, acc: 28, turn: 1.7, invincible: true, cam: [19, 6.5] },
     bike('2001', 'Hero Splendor Plus', 'commuter', 0x1b1b1f, { max: 28, acc: 8 }),
     bike('2002', 'Honda Activa', 'scooter', 0xb5b9bf, { len: 1.83, max: 24, acc: 8, turn: 2.8 }),
@@ -2363,12 +2394,12 @@
     }
     const nr = gs[0].ring.length, topSeg = (j) => j >= 2 && j < 2 + 2 * GH_STEPS;
     const roofQuad = (i, j) => topSeg(j) && Math.abs(gs[i + 1].yr - gs[i].yr) / Math.max(1e-3, Math.abs(gs[i + 1].z - gs[i].z)) < 0.32;
-    const glassM = new THREE.Mesh(loftGeometry(gs, (i, j) => !roofQuad(i, j) && j !== 0 && j !== nr - 1, false), GLASS); glassM.userData.own = true; g.add(glassM);
+    const glassM = new THREE.Mesh(loftGeometry(gs, (i, j) => !roofQuad(i, j) && j !== 0 && j !== nr - 1, true), GLASS); glassM.userData.own = true; g.add(glassM); // capped, so an upright tail closes with a rear window
     const roofMesh = new THREE.Mesh(loftGeometry(gs, (i, j) => roofQuad(i, j), false), roofM); roofMesh.userData.own = true; roofMesh.castShadow = true; g.add(roofMesh);
     // pillars as slim bars along the glass edge, leaning with the tumblehome
     const pillarM = roofM === body ? body : BLACK;
     for (let i = 1; i <= P.pillars; i++) {
-      const u = uF + (uR - uF) * (P.pillars === 1 ? 0.42 : i / (P.pillars + 1)), yb = topAt(u) - 0.02, yr = env(u) - 0.01;
+      const u = uF + (uR - uF) * (P.pillars === 1 ? 0.42 : i / (P.pillars + 1)), yb = topAt(u) - 0.02, yg = Math.max(env(u), yb - 0.039), yr = yg - Math.min(0.2, Math.max(0.02, (yg - yb + 0.04) * 0.4)) + 0.02;
       if (yr - yb < 0.15) continue;
       const wb = (gW / 2) * wfAt(u), wt = wb * (1 - plan.tumble), len = Math.hypot(wb - wt, yr - yb), ang = Math.atan2(wb - wt, yr - yb);
       for (const sx of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, len, i === 1 && P.pillars === 1 ? 0.1 : 0.09), pillarM); b.userData.own = true; b.position.set(sx * (wb + wt) / 2 * 1.005, (yb + yr) / 2, -u * L); b.rotation.z = sx * ang; g.add(b); }
@@ -2687,6 +2718,871 @@
     });
     bxm(c, c.W * 0.86, 0.06, 0.1, FLARE, 0, c.cl + 0.12, c.zF + 0.1);
   };
+
+  // ================= Showroom models: Lamborghini, Mercedes, BMW, Rolls-Royce, Tesla, Ferrari, Porsche, Land Rover, Audi, Bugatti =================
+  // Profiles are in metres like defProfile; E marks the nose (+L/2) and -E the tail (-L/2), so the face and tail planes are found exactly.
+  const E = 9;
+  const CUSTOM_SPEC = { front: 'custom', tail: 'none', rearCustom: true, noMirror: true };
+  function defP(num, d) {
+    const s = byNum.get(num); if (!s) return;
+    const L = s.len, fx = (x) => (x === E ? L / 2 : x === -E ? -L / 2 : x);
+    defProfile(num, Object.assign({}, d, { body: d.body.map(([x, y]) => [fx(x), y]), glass: d.glass.map(([x, y]) => [fx(x), y]), spec: Object.assign({}, CUSTOM_SPEC, d.spec || {}) }));
+  }
+  const fzOf = (c, dz = 0) => c.zF - 0.012 - dz, rzOf = (c, dz = 0) => c.zR + 0.012 + dz;
+  const faceBox = (c, w, h, m, x, y, dz = 0, d = 0.05, rz = 0) => bxm(c, w, h, d, m, x, y, fzOf(c, dz), 0, 0, rz);
+  const tailBox = (c, w, h, m, x, y, dz = 0, d = 0.05, rz = 0) => bxm(c, w, h, d, m, x, y, rzOf(c, dz), 0, 0, rz);
+  // a flat piece lying on the bonnet or deck, x across the car (scaled by the body width there), xm along it in metres
+  const hoodPiece = (c, w, d, m, x, xm, lift = 0.012, ry = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, 0.022, d), m); o.userData.own = true; c.onHood(o, x, xm / c.L, lift); o.rotation.y = ry; return o; };
+  const deckPiece = (c, w, d, m, xm, lift = 0.01, x = 0) => bxm(c, w, 0.022, d, m, x, c.topAt(xm) + lift, -xm, -slopeAt(c, xm));
+  const splitter = (c, k = 1.8, y = null, m = CARBON) => bxm(c, hw(c, c.L / 2 - 0.1) * k, 0.03, 0.22, m, 0, y ?? c.cl + 0.04, -c.L / 2 - 0.06);
+  const diffuser = (c, k, h, y, fins = 7, m = DARKM) => { tailBox(c, hw(c, -c.L / 2 + 0.1) * k, h, m, 0, y); for (let i = -(fins >> 1); i <= fins >> 1; i++) bxm(c, 0.02, h, 0.12, CARBON, i * 0.15, y, rzOf(c, 0.02)); };
+  const shut = (c, xs, y0, y1) => { for (const x of xs) cutLine(c, x, y0, y1); };
+  const sideVent = (c, xm, y, h, len, m = DARKM) => c.side((sx) => bxm(c, 0.06, h, len, m, sx * (hw(c, xm) - 0.02), y, -xm));
+  const flushHandles = (c, y, xms, m = SILV) => c.side((sx) => { for (const xm of xms) bxm(c, 0.025, 0.03, 0.2, m, sx * (hw(c, xm) + 0.004), y, -xm); });
+  const sill = (c, y, h, m = DARKM, x0 = null, x1 = null) => { const a = x0 ?? c.s.wb / 2 - c.wr * 1.3, b = x1 ?? -c.s.wb / 2 + c.wr * 1.3; c.side((sx) => bxm(c, 0.05, h, Math.abs(a - b), m, sx * (hw(c, (a + b) / 2) - 0.01), y, -(a + b) / 2)); };
+  // the flat part of the roof: front and rear x where the glasshouse is still near its top, the crown drop at a share of the roof width
+  const roofSpan = (c, drop = 0.06) => { let a = null, b = null; for (let x = c.uFront; x >= c.uRear; x -= 0.04) if (c.roofAt(x) > c.maxY - drop) { if (a == null) a = x; b = x; } return a == null ? [0.3, -0.3] : [a, b]; };
+  const roofHalf = (c) => (c.gW / 2) * (1 - (c.plan ? c.plan.tumble : 0));
+  const crownDrop = (c, k) => { const r = Math.min(0.2, Math.max(0.02, (c.maxY - c.beltY + 0.06) * 0.4)), f = Math.acos(Math.min(1, Math.pow(k, 1.25))); return r * (1 - Math.pow(Math.sin(f), 0.8)); };
+  const roofRails = (c, m = SILV, k = 0.74) => {
+    const [a, b] = roofSpan(c, 0.05), x = roofHalf(c) * k, y = c.maxY - crownDrop(c, k) + 0.035, len = a - b + 0.1;
+    c.side((sx) => { bxm(c, 0.045, 0.04, len, m, sx * x, y, -(a + b) / 2); for (const e of [a, b]) bxm(c, 0.05, 0.05, 0.08, m, sx * x, y - 0.025, -e); });
+  };
+  // black arch mouldings: short segments around each wheel opening
+  const archClad = (c, m = DARKM, t = 0.05, gap = 0.08) => c.side((sx) => { for (const z of [-c.s.wb / 2, c.s.wb / 2]) {
+    const R = c.wr + gap, x = sx * (hw(c, -z) + t / 2 - 0.02);
+    for (const th of [0.25, 0.85, 1.5708, 2.29, 2.89]) bxm(c, t, 0.08, R * 0.68, m, x, c.wr + R * Math.sin(th), z - R * Math.cos(th), th - Math.PI / 2, 0, 0);
+  } });
+  const coachline = (c, y, m) => c.side((sx) => bxm(c, 0.012, 0.018, c.L * 0.74, m, sx * (hw(c, 0) + 0.002), y, -0.05));
+  const tipsRound = (c, xs, y, r = 0.05) => { for (const x of xs) roundTip(c, x, y, r); };
+  const tipsSquare = (c, xs, y, w = 0.14, h = 0.07) => { for (const x of xs) { tailBox(c, w, h, CHROME, x, y, -0.02, 0.1); tailBox(c, w * 0.78, h * 0.6, DARKM, x, y, -0.015, 0.11); } };
+  const wingOn = (c, xm, h, k = 1.7, span = 0.36, m = CARBON) => { const y = c.topAt(xm) + h; bxm(c, hw(c, xm) * k, 0.04, span, m, 0, y, -xm); c.side((sx) => bxm(c, 0.04, h, 0.12, m, sx * hw(c, xm) * k * 0.3, y - h / 2, -xm)); return y; };
+  const lipSpoiler = (c, xm, k = 1.6, m) => bxm(c, hw(c, xm) * k, 0.035, 0.18, m || c.body, 0, c.topAt(xm) + 0.025, -xm, -slopeAt(c, xm) - 0.12);
+  const roofSpoiler = (c, k = 0.8, m) => { const b = roofSpan(c, 0.04)[1]; bxm(c, roofHalf(c) * 2 * k, 0.03, 0.26, m || c.roofM, 0, c.roofAt(b) - 0.005, -b + 0.08, 0.08); };
+  // BMW kidneys: chrome frames, black inners, vertical bars; tall for the M4, wide for the 7 Series
+  const kidneys = (c, w, h, y, gap, frame = CHROME, bars = 5) => c.side((sx) => {
+    const x = sx * (gap / 2 + w / 2);
+    faceBox(c, w, h, frame, x, y, 0, 0.04); faceBox(c, w - 0.04, h - 0.04, DARKM, x, y, 0.005, 0.045);
+    for (let i = 0; i < bars; i++) faceBox(c, 0.012, h - 0.05, frame, x - w / 2 + 0.03 + i * ((w - 0.06) / (bars - 1)), y, 0.008, 0.05);
+  });
+  // Rolls-Royce Pantheon grille with the Spirit of Ecstasy above it
+  const pantheon = (c, w, h, y, slats = 11) => {
+    faceBox(c, w + 0.08, h + 0.08, CHROME, 0, y, -0.02, 0.1); faceBox(c, w, h, DARKM, 0, y, -0.03, 0.1);
+    for (let i = 0; i < slats; i++) faceBox(c, 0.018, h - 0.02, CHROME, -w / 2 + 0.03 + i * ((w - 0.06) / (slats - 1)), y, -0.025, 0.1);
+    faceBox(c, w + 0.1, 0.05, CHROME, 0, y + h / 2 + 0.04, -0.03, 0.14);
+    // the figurine: a slim body leaning forward with swept wings
+    const z = fzOf(c, -0.08), ty = y + h / 2 + 0.07;
+    bxm(c, 0.03, 0.14, 0.04, CHROME, 0, ty + 0.07, z, 0.3); bxm(c, 0.11, 0.03, 0.08, CHROME, 0, ty + 0.12, z + 0.04, 0.5);
+    bxm(c, 0.05, 0.02, 0.05, CHROME, 0, ty, z);
+  };
+  // Mercedes grille: chrome frame, black fill, a chrome bar through the middle (or vertical Panamericana slats)
+  const mercGrille = (c, w, h, y, panam) => {
+    faceBox(c, w + 0.04, h + 0.04, CHROME, 0, y, 0, 0.04); faceBox(c, w, h, DARKM, 0, y, 0.005, 0.045);
+    if (panam) for (let i = 0; i < 13; i++) faceBox(c, 0.016, h - 0.04, CHROME, -w / 2 + 0.04 + i * ((w - 0.08) / 12), y, 0.01, 0.05);
+    else { faceBox(c, w - 0.02, 0.03, CHROME, 0, y, 0.01, 0.05); for (let i = -4; i <= 4; i++) for (let j = -2; j <= 2; j++) if (j) faceBox(c, 0.018, 0.018, CHROME, i * w * 0.1, y + j * h * 0.17, 0.008, 0.05); }
+  };
+  // Audi Singleframe: an octagon made of a frame and chamfered corners
+  const audiGrille = (c, w, h, y, frame = CHROME, fill = DARKM, bars = 0) => {
+    faceBox(c, w, h, frame, 0, y, 0, 0.04); faceBox(c, w * 0.94, h * 0.9, fill, 0, y, 0.005, 0.045);
+    c.side((sx) => { faceBox(c, 0.12, 0.05, frame, sx * (w / 2 - 0.02), y + h / 2 - 0.02, 0.006, 0.05, sx * 0.8); faceBox(c, 0.12, 0.05, frame, sx * (w / 2 - 0.02), y - h / 2 + 0.02, 0.006, 0.05, -sx * 0.8); });
+    for (let i = 0; i < bars; i++) faceBox(c, 0.016, h * 0.86, frame, -w * 0.42 + i * (w * 0.84 / (bars - 1)), y, 0.01, 0.05);
+  };
+  // Porsche four-point daytime lights inside a lens
+  const porsche4 = (c, x, y, r = 0.1, dz = 0) => {
+    faceBox(c, r * 2.2, r * 1.6, DARKM, x, y, dz, 0.05);
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) faceBox(c, r * 0.5, r * 0.3, DRL, x + a * r * 0.5, y + b * r * 0.35, dz + 0.008, 0.05);
+  };
+  const lampBar = (c, k, y, h = 0.045, m = TAIL) => tailBox(c, hw(c, -c.L / 2 + 0.05) * k, h, m, 0, y);
+  // Lamborghini Y: two strokes meeting at an angle, on the bonnet (low cars) or the face
+  const lamboYHood = (c, sx, x, xm, s = 1) => {
+    hoodPiece(c, 0.46 * s, 0.16 * s, DARKM, sx * x, xm, 0.01, sx * 0.3);
+    const jx = x - 0.08 * s, arm = (len, a) => hoodPiece(c, len, 0.026, DRL, sx * (jx + Math.cos(a) * len / 2), xm + Math.sin(a) * len / 2, 0.03, sx * a);
+    arm(0.27 * s, 0.32); arm(0.17 * s, -0.8); arm(0.13 * s, Math.PI - 0.05);
+  };
+  const lamboYTail = (c, sx, x, y, s = 1) => { tailBox(c, 0.5 * s, 0.034, TAIL, sx * x, y, 0, 0.04, sx * -0.18); tailBox(c, 0.26 * s, 0.032, TAIL, sx * (x - 0.28 * s), y - 0.05 * s, 0, 0.04, sx * 0.55); };
+
+  // ---------- Lamborghini Urus ----------
+  defP('1401', {
+    glassW: 0.8, pillars: 2,
+    body: [[E, 0.24], [E, 0.74], [2.46, 0.82], [2.15, 0.9], [1.5, 0.98], [0.85, 1.03], [0, 1.07], [-1.0, 1.09], [-1.9, 1.08], [-2.4, 1.02], [-E, 0.92], [-E, 0.3]],
+    glass: [[0.88, 1.03], [0.4, 1.36], [-0.1, 1.6], [-0.85, 1.638], [-1.45, 1.56], [-1.95, 1.32], [-2.22, 1.09]],
+    plan: { wf: [[0.5, 0.84], [0.46, 0.93], [0.38, 0.99], [0.22, 1], [-0.25, 1], [-0.4, 0.99], [-0.47, 0.95], [-0.5, 0.88]], tumble: 0.24, n: 2.9 },
+    spec: { wst: { n: 5, spoke: 0x1c1c20, dish: 0x111113, caliper: 0xf2c200 } },
+  });
+  CAR_DETAILS['1401'] = (c) => {
+    splitter(c, 1.7, 0.27);
+    faceBox(c, 1.1, 0.2, DARKM, 0, 0.42); for (let i = -1; i <= 1; i++) faceBox(c, 1.06, 0.018, c.body, 0, 0.42 + i * 0.06, 0.005);
+    c.side((sx) => {
+      // hexagonal corner intakes and slim headlights with the Y light
+      faceBox(c, 0.3, 0.22, DARKM, sx * 0.74, 0.44, 0, 0.05, sx * 0.25); faceBox(c, 0.04, 0.24, c.body, sx * 0.6, 0.45, 0.005, 0.05, sx * 0.25);
+      faceBox(c, 0.42, 0.09, DARKM, sx * 0.62, 0.7, 0.01, 0.05, -sx * 0.1);
+      faceBox(c, 0.3, 0.02, DRL, sx * 0.58, 0.72, 0.016, 0.05, -sx * 0.1); faceBox(c, 0.14, 0.02, DRL, sx * 0.76, 0.69, 0.016, 0.05, sx * 0.7);
+      hoodPiece(c, 0.03, 1.3, DARKM, sx * 0.3, 1.6, 0.006);
+    });
+    shut(c, [0.98, -0.18, -1.2], 0.42, 1.0); sill(c, 0.34, 0.14, DARKM); archClad(c);
+    flushHandles(c, 0.98, [0.7, -0.45]); mirrorOn(c, 0.95, 1.12, c.body);
+    roofSpoiler(c, 0.84, CARBON);
+    c.side((sx) => lamboYTail(c, sx, 0.62, 0.86));
+    tailBox(c, 1.2, 0.03, TAIL, 0, 0.92, -0.005);
+    diffuser(c, 1.4, 0.2, 0.36);
+    tipsSquare(c, [-0.66, -0.48, 0.48, 0.66], 0.36, 0.14, 0.08);
+    plateRear(c, 0.62); badgeRear(c, 0.8);
+  };
+
+  // ---------- Lamborghini Aventador ----------
+  defP('1402', {
+    glassW: 0.72,
+    body: [[E, 0.12], [E, 0.27], [2.3, 0.37], [1.95, 0.46], [1.45, 0.56], [0.95, 0.66], [0.55, 0.73], [0, 0.79], [-0.8, 0.86], [-1.6, 0.89], [-2.1, 0.88], [-2.33, 0.8], [-E, 0.66], [-E, 0.14]],
+    glass: [[0.9, 0.69], [0.45, 0.93], [0.02, 1.1], [-0.42, 1.136], [-0.88, 1.08], [-1.32, 0.95], [-1.62, 0.89]],
+    plan: { wf: [[0.5, 0.68], [0.45, 0.84], [0.38, 0.95], [0.26, 1], [0.08, 0.9], [-0.12, 0.92], [-0.3, 1], [-0.42, 1], [-0.5, 0.9]], tumble: 0.36, n: 2.2 },
+    spec: { wst: { n: 10, thin: true, spoke: 0x2a2a2e, dish: 0x101012, caliper: 0xd8b400 } },
+  });
+  CAR_DETAILS['1402'] = (c) => {
+    splitter(c, 2.0, 0.13);
+    faceBox(c, 0.5, 0.13, DARKM, 0, 0.22); for (let i = -2; i <= 2; i++) faceBox(c, 0.02, 0.13, c.body, i * 0.1, 0.22, 0.005);
+    c.side((sx) => { faceBox(c, 0.42, 0.15, DARKM, sx * 0.68, 0.24, 0, 0.05, sx * 0.18); lamboYHood(c, sx, 0.66, 2.05, 1.1); hoodPiece(c, 0.22, 0.32, DARKM, sx * 0.36, 1.55, 0.01); });
+    shut(c, [0.75, -0.45], 0.3, 0.78); skirtOn(c, 0.75, -0.55, 0.16);
+    // the big Y-shaped intake behind the door
+    c.side((sx) => { const x = sx * (hw(c, -0.95) - 0.02); bxm(c, 0.06, 0.38, 0.62, DARKM, x, 0.56, 0.95); bxm(c, 0.065, 0.05, 0.72, c.body, x, 0.42, 0.9, 0.35); bxm(c, 0.065, 0.05, 0.5, c.body, x, 0.7, 1.15, -0.25); });
+    mirrorOn(c, 0.86, 0.84, c.body);
+    // engine cover: hexagonal glass with the X ribs, then the raised wing
+    const sl = slopeAt(c, -1.35);
+    bxm(c, 0.9, 0.02, 0.85, GLASS, 0, c.topAt(-1.35) + 0.012, 1.35, -sl);
+    for (const r of [-0.55, 0.55]) bxm(c, 1.1, 0.03, 0.04, DARKM, 0, c.topAt(-1.35) + 0.03, 1.35, -sl, r);
+    wingOn(c, -2.05, 0.2, 1.75, 0.34);
+    c.side((sx) => lamboYTail(c, sx, 0.66, c.rearTop - 0.1, 1.1));
+    diffuser(c, 1.5, 0.22, 0.28, 9);
+    hexTip(c, -0.12, 0.42, 0.12, 0.085); hexTip(c, 0.12, 0.42, 0.12, 0.085);
+    plateRear(c, 0.55, 0); badgeRear(c, c.rearTop - 0.22);
+  };
+
+  // ---------- Lamborghini Revuelto ----------
+  defP('1403', {
+    glassW: 0.72,
+    body: [[E, 0.12], [E, 0.27], [2.38, 0.38], [2.0, 0.47], [1.5, 0.57], [1.0, 0.67], [0.58, 0.74], [0, 0.8], [-0.9, 0.87], [-1.7, 0.92], [-2.2, 0.92], [-2.42, 0.86], [-E, 0.72], [-E, 0.14]],
+    glass: [[0.92, 0.7], [0.46, 0.95], [0.02, 1.12], [-0.45, 1.16], [-0.92, 1.1], [-1.38, 0.97], [-1.7, 0.92]],
+    plan: { wf: [[0.5, 0.7], [0.45, 0.85], [0.38, 0.96], [0.26, 1], [0.08, 0.9], [-0.12, 0.92], [-0.3, 1], [-0.42, 1], [-0.5, 0.9]], tumble: 0.36, n: 2.2 },
+    spec: { wst: { n: 5, spoke: 0x16171a, dish: 0x0d0d0f, caliper: 0x2c9c4a } },
+  });
+  CAR_DETAILS['1403'] = (c) => {
+    splitter(c, 2.0, 0.13);
+    faceBox(c, 1.2, 0.14, DARKM, 0, 0.23);
+    c.side((sx) => {
+      // the two sweeping Y strokes that run from the corner over the headlight
+      hoodPiece(c, 0.5, 0.14, DARKM, sx * 0.62, 2.1, 0.01, sx * 0.25);
+      hoodPiece(c, 0.52, 0.02, DRL, sx * 0.62, 2.12, 0.03, sx * 0.25); hoodPiece(c, 0.3, 0.02, DRL, sx * 0.76, 2.24, 0.03, -sx * 0.95);
+      faceBox(c, 0.3, 0.16, DARKM, sx * 0.76, 0.26, 0, 0.05, sx * 0.2);
+    });
+    shut(c, [0.78, -0.48], 0.3, 0.8); skirtOn(c, 0.78, -0.6, 0.16); sideVent(c, -1.0, 0.58, 0.36, 0.7);
+    mirrorOn(c, 0.88, 0.86, c.body);
+    // exposed V12: a dark bay with a silver engine block between the buttresses
+    const sl = slopeAt(c, -1.5), y = c.topAt(-1.5);
+    bxm(c, 0.9, 0.02, 0.95, DARKM, 0, y + 0.01, 1.5, -sl); bxm(c, 0.55, 0.12, 0.7, SILVERM, 0, y - 0.03, 1.5, -sl);
+    bxm(c, hw(c, -2.1) * 1.7, 0.04, 0.3, c.body, 0, c.topAt(-2.25) + 0.04, 2.25, -0.08);
+    c.side((sx) => { lamboYTail(c, sx, 0.64, c.rearTop - 0.12, 1.05); tailBox(c, 0.05, 0.3, DARKM, sx * 0.9, 0.5); });
+    diffuser(c, 1.6, 0.3, 0.3, 9);
+    hexTip(c, 0, 0.66, 0.12, 0.11); // the central hexagonal exhaust, mounted high
+    plateRear(c, 0.48); badgeRear(c, c.rearTop - 0.24);
+  };
+
+  // ---------- Lamborghini Gallardo ----------
+  defP('1404', {
+    glassW: 0.76,
+    body: [[E, 0.14], [E, 0.3], [2.07, 0.42], [1.8, 0.5], [1.3, 0.58], [0.9, 0.66], [0.55, 0.72], [0, 0.79], [-0.7, 0.9], [-1.4, 0.93], [-1.9, 0.9], [-2.1, 0.84], [-E, 0.72], [-E, 0.16]],
+    glass: [[0.72, 0.72], [0.36, 0.95], [0.0, 1.12], [-0.36, 1.165], [-0.76, 1.13], [-1.2, 1.0], [-1.46, 0.93]],
+    plan: { wf: [[0.5, 0.72], [0.45, 0.86], [0.38, 0.96], [0.26, 1], [0.08, 0.93], [-0.12, 0.94], [-0.3, 1], [-0.42, 0.98], [-0.5, 0.88]], tumble: 0.32, n: 2.4 },
+    spec: { wst: { n: 5, spoke: 0xc9ccd2, dish: 0x1a1a1d, caliper: 0xd01a1a } },
+  });
+  CAR_DETAILS['1404'] = (c) => {
+    splitter(c, 1.6, 0.15);
+    faceBox(c, 0.42, 0.13, DARKM, 0, 0.24); c.side((sx) => faceBox(c, 0.34, 0.15, DARKM, sx * 0.62, 0.26, 0, 0.05, sx * 0.12));
+    c.side((sx) => { hoodPiece(c, 0.4, 0.16, DARKM, sx * 0.62, 1.95, 0.01, sx * 0.35); hoodPiece(c, 0.32, 0.022, HEAD, sx * 0.62, 1.98, 0.028, sx * 0.35); });
+    shut(c, [0.6, -0.4], 0.3, 0.76); skirtOn(c, 0.7, -0.55, 0.17); sideVent(c, -0.85, 0.58, 0.28, 0.5);
+    mirrorOn(c, 0.75, 0.84, c.body);
+    deckPiece(c, 0.9, 0.8, GLASS, -1.3);
+    c.side((sx) => { tailBox(c, 0.55, 0.06, TAIL, sx * 0.55, c.rearTop - 0.1, 0, 0.04, -sx * 0.06); tailBox(c, 0.5, 0.012, DRL, sx * 0.55, c.rearTop - 0.08, 0.004, 0.04, -sx * 0.06); });
+    diffuser(c, 1.2, 0.16, 0.28);
+    tipsRound(c, [-0.5, -0.38, 0.38, 0.5], 0.32, 0.048);
+    plateRear(c, 0.55); badgeRear(c, c.rearTop - 0.22);
+  };
+
+  // ---------- Mercedes-AMG GT ----------
+  defP('1411', {
+    glassW: 0.8, pillars: 1,
+    body: [[E, 0.18], [E, 0.46], [2.2, 0.58], [1.85, 0.7], [1.1, 0.8], [0.35, 0.86], [0, 0.88], [-0.8, 0.92], [-1.6, 0.95], [-2.15, 0.94], [-E, 0.86], [-E, 0.22]],
+    glass: [[0.2, 0.86], [-0.14, 1.1], [-0.5, 1.27], [-0.95, 1.288], [-1.35, 1.2], [-1.82, 1.0], [-2.05, 0.94]],
+    plan: { wf: [[0.5, 0.82], [0.45, 0.93], [0.36, 0.99], [0.2, 1], [-0.05, 0.96], [-0.25, 1], [-0.42, 1], [-0.5, 0.92]], tumble: 0.3, n: 2.5 },
+    spec: { wst: { n: 10, thin: true, spoke: 0x2a2b30, dish: 0x121214, caliper: 0xd01a1a } },
+  });
+  CAR_DETAILS['1411'] = (c) => {
+    splitter(c, 1.6, 0.2);
+    mercGrille(c, 0.62, 0.3, 0.4, true);
+    c.side((sx) => {
+      faceBox(c, 0.36, 0.12, DARKM, sx * 0.66, 0.28); // corner intakes
+      hoodPiece(c, 0.44, 0.12, DARKM, sx * 0.62, 2.1, 0.01, sx * 0.22); hoodPiece(c, 0.38, 0.02, DRL, sx * 0.64, 2.12, 0.028, sx * 0.22);
+      hoodPiece(c, 0.03, 1.2, DARKM, sx * 0.24, 1.3, 0.006); // the power domes
+      bxm(c, 0.03, 0.12, 0.42, DARKM, sx * (hw(c, 1.15) - 0.005), 0.66, -1.15); // fender gills
+    });
+    c.hoodBadge(0.47);
+    shut(c, [0.2, -0.85], 0.32, 0.86); skirtOn(c, 1.0, -0.7, 0.2);
+    mirrorOn(c, 0.22, 0.94, c.body);
+    // wraparound slim lamps, a ducktail on the hatch, four trapezoid pipes
+    c.side((sx) => { tailBox(c, 0.5, 0.06, TAIL, sx * 0.55, c.rearTop - 0.06, 0, 0.04, sx * -0.04); bxm(c, 0.04, 0.05, 0.2, TAIL, sx * (hw(c, -2.15) - 0.01), c.rearTop - 0.06, 2.12); });
+    lipSpoiler(c, -2.15, 1.6);
+    diffuser(c, 1.3, 0.16, 0.32);
+    tipsSquare(c, [-0.62, -0.46, 0.46, 0.62], 0.3, 0.13, 0.07);
+    plateRear(c, 0.56); badgeRear(c, c.rearTop - 0.2);
+  };
+
+  // ---------- Mercedes-Benz C-Class ----------
+  defP('1412', {
+    glassW: 0.84, pillars: 2,
+    body: [[E, 0.17], [E, 0.52], [2.3, 0.64], [1.9, 0.72], [1.2, 0.8], [0.88, 0.84], [0, 0.88], [-1.2, 0.94], [-1.85, 0.96], [-2.3, 0.94], [-E, 0.82], [-E, 0.2]],
+    glass: [[0.92, 0.84], [0.45, 1.18], [0.1, 1.4], [-0.6, 1.438], [-1.15, 1.35], [-1.6, 1.1], [-1.86, 0.96]],
+    plan: { wf: [[0.5, 0.84], [0.47, 0.92], [0.4, 0.97], [0.3, 1], [-0.3, 1], [-0.42, 0.97], [-0.48, 0.93], [-0.5, 0.9]], tumble: 0.15, n: 2.7 },
+    spec: { wst: { n: 5, spoke: 0xc8ccd2, dish: 0x2a2b30 } },
+  });
+  CAR_DETAILS['1412'] = (c) => {
+    mercGrille(c, 0.58, 0.22, 0.48, false);
+    c.side((sx) => { faceBox(c, 0.4, 0.08, DARKM, sx * 0.6, 0.6, 0, 0.05, -sx * 0.08); faceBox(c, 0.34, 0.015, DRL, sx * 0.6, 0.63, 0.005, 0.05, -sx * 0.08); faceBox(c, 0.22, 0.08, DARKM, sx * 0.6, 0.28); });
+    faceBox(c, 0.7, 0.05, CHROME, 0, 0.26);
+    shut(c, [0.85, -0.22], 0.36, 0.86); flushHandles(c, 0.84, [0.55, -0.55]);
+    mirrorOn(c, 0.86, 0.98, c.body);
+    coachline(c, 0.6, CHROME);
+    // split triangular tail lamps across the boot line, chrome strip below
+    c.side((sx) => { tailBox(c, 0.42, 0.1, TAIL, sx * 0.62, c.rearTop - 0.12, 0, 0.04, sx * 0.08); tailBox(c, 0.2, 0.08, TAIL, sx * 0.3, c.rearTop - 0.1, 0, 0.04); });
+    lipSpoiler(c, -2.25, 1.4);
+    tailBox(c, 1.0, 0.03, CHROME, 0, 0.36); tipsSquare(c, [-0.55, 0.55], 0.3, 0.2, 0.06);
+    plateRear(c, 0.62); badgeRear(c, c.rearTop - 0.24);
+  };
+
+  // ---------- BMW M4 ----------
+  defP('1421', {
+    glassW: 0.82, pillars: 1,
+    body: [[E, 0.16], [E, 0.52], [2.3, 0.64], [1.9, 0.72], [1.2, 0.8], [0.82, 0.84], [0, 0.88], [-1.2, 0.92], [-1.9, 0.94], [-2.33, 0.92], [-E, 0.8], [-E, 0.2]],
+    glass: [[0.86, 0.84], [0.4, 1.15], [0.0, 1.37], [-0.55, 1.393], [-1.1, 1.3], [-1.65, 1.06], [-1.9, 0.94]],
+    plan: { wf: [[0.5, 0.86], [0.46, 0.94], [0.38, 0.99], [0.25, 1], [-0.25, 1], [-0.4, 1], [-0.48, 0.95], [-0.5, 0.9]], tumble: 0.2, n: 2.6 },
+    spec: { wst: { n: 10, thin: true, spoke: 0x1c1d21, dish: 0x0f0f11, caliper: 0x1e5bd6 } },
+  });
+  CAR_DETAILS['1421'] = (c) => {
+    splitter(c, 1.6, 0.18);
+    kidneys(c, 0.26, 0.4, 0.4, 0.04, CHROME, 6); // the tall vertical kidneys reaching down into the bumper
+    c.side((sx) => {
+      faceBox(c, 0.42, 0.1, DARKM, sx * 0.6, 0.62, 0, 0.05, -sx * 0.1); faceBox(c, 0.06, 0.08, DRL, sx * 0.48, 0.62, 0.006, 0.05); faceBox(c, 0.06, 0.08, DRL, sx * 0.7, 0.61, 0.006, 0.05);
+      faceBox(c, 0.3, 0.2, DARKM, sx * 0.7, 0.32);
+      bxm(c, 0.03, 0.1, 0.3, DARKM, sx * (hw(c, 1.4) - 0.005), 0.62, -1.4); // fender gill
+    });
+    c.hoodBadge(0.47);
+    shut(c, [0.82], 0.34, 0.86); skirtOn(c, 1.0, -0.8, 0.2, 0.08);
+    mirrorOn(c, 0.84, 0.96, c.roofM);
+    c.side((sx) => { tailBox(c, 0.4, 0.09, TAIL, sx * 0.62, c.rearTop - 0.1, 0, 0.04); tailBox(c, 0.08, 0.16, TAIL, sx * 0.8, c.rearTop - 0.14, 0, 0.04); });
+    lipSpoiler(c, -2.25, 1.3, CARBON);
+    diffuser(c, 1.2, 0.18, 0.32);
+    tipsRound(c, [-0.62, -0.48, 0.48, 0.62], 0.3, 0.05);
+    plateRear(c, 0.6); badgeRear(c, c.rearTop - 0.24);
+  };
+
+  // ---------- BMW i8 ----------
+  const I8_BLUE = new THREE.MeshBasicMaterial({ color: 0x2a8cff });
+  defP('1422', {
+    glassW: 0.76, pillars: 1,
+    body: [[E, 0.14], [E, 0.36], [2.26, 0.48], [1.9, 0.58], [1.3, 0.66], [0.8, 0.73], [0.3, 0.8], [-0.4, 0.86], [-1.2, 0.9], [-1.9, 0.92], [-2.3, 0.86], [-E, 0.72], [-E, 0.18]],
+    glass: [[0.62, 0.76], [0.2, 1.06], [-0.2, 1.27], [-0.7, 1.291], [-1.2, 1.18], [-1.72, 0.98], [-1.96, 0.92]],
+    plan: { wf: [[0.5, 0.74], [0.45, 0.88], [0.38, 0.97], [0.26, 1], [0.05, 0.9], [-0.15, 0.9], [-0.3, 1], [-0.42, 0.98], [-0.5, 0.86]], tumble: 0.3, n: 2.4 },
+    spec: { wst: { n: 5, thin: true, spoke: 0x2a2b30, dish: 0xd8dade, caliper: 0x2a8cff } },
+  });
+  CAR_DETAILS['1422'] = (c) => {
+    splitter(c, 1.6, 0.16, DARKM);
+    kidneys(c, 0.22, 0.08, 0.42, 0.06, DARKM, 3); faceBox(c, 0.56, 0.01, I8_BLUE, 0, 0.37, 0.01);
+    c.side((sx) => {
+      // U-shaped lights in a black band
+      hoodPiece(c, 0.44, 0.14, DARKM, sx * 0.6, 2.05, 0.01, sx * 0.2); hoodPiece(c, 0.36, 0.02, I8_BLUE, sx * 0.62, 2.02, 0.03, sx * 0.2); hoodPiece(c, 0.36, 0.02, DRL, sx * 0.62, 2.1, 0.03, sx * 0.2);
+      faceBox(c, 0.36, 0.1, DARKM, sx * 0.66, 0.26); faceBox(c, 0.34, 0.012, I8_BLUE, sx * 0.66, 0.2, 0.005);
+      // the layered door: black lower panel with a blue line, and the butterfly door seam
+      bxm(c, 0.04, 0.24, 1.6, DARKM, sx * (hw(c, -0.1) - 0.01), 0.44, 0.1); bxm(c, 0.045, 0.014, 1.6, I8_BLUE, sx * (hw(c, -0.1) - 0.01), 0.3, 0.1);
+      // floating rear buttress
+      bxm(c, 0.06, 0.16, 0.8, c.body, sx * (hw(c, -1.6) - 0.06), c.topAt(-1.6) + 0.08, 1.6, 0.12);
+    });
+    deckPiece(c, 0.6, 1.4, DARKM, 1.3, 0.008); // the black stripe down the bonnet
+    shut(c, [0.7, -0.5], 0.32, 0.84); mirrorOn(c, 0.68, 0.94, DARKM);
+    c.side((sx) => { tailBox(c, 0.42, 0.04, TAIL, sx * 0.55, c.rearTop - 0.06, 0, 0.04); tailBox(c, 0.42, 0.04, TAIL, sx * 0.55, c.rearTop - 0.2, 0, 0.04); tailBox(c, 0.04, 0.18, TAIL, sx * 0.76, c.rearTop - 0.13, 0, 0.04); });
+    diffuser(c, 1.3, 0.16, 0.3, 7); tailBox(c, 1.2, 0.012, I8_BLUE, 0, 0.4, 0.004);
+    plateRear(c, 0.56); badgeRear(c, c.rearTop - 0.3);
+  };
+
+  // ---------- BMW 7 Series ----------
+  defP('1423', {
+    glassW: 0.85, pillars: 2,
+    body: [[E, 0.17], [E, 0.66], [2.62, 0.76], [2.2, 0.83], [1.4, 0.9], [0.98, 0.94], [0, 0.97], [-1.4, 1.0], [-2.1, 1.02], [-2.6, 1.0], [-E, 0.88], [-E, 0.2]],
+    glass: [[1.02, 0.94], [0.52, 1.28], [0.1, 1.5], [-0.8, 1.544], [-1.45, 1.45], [-1.95, 1.18], [-2.16, 1.02]],
+    plan: { wf: [[0.5, 0.88], [0.47, 0.94], [0.4, 0.98], [0.3, 1], [-0.3, 1], [-0.42, 0.98], [-0.48, 0.95], [-0.5, 0.92]], tumble: 0.13, n: 3 },
+    spec: { wst: { n: 10, thin: true, spoke: 0xc8ccd2, dish: 0x2a2b30 } },
+  });
+  CAR_DETAILS['1423'] = (c) => {
+    kidneys(c, 0.34, 0.34, 0.5, 0.03, CHROME, 7);
+    c.side((sx) => {
+      // split lights: a slim daytime light up top, the main lamps low in the bumper
+      faceBox(c, 0.46, 0.03, DRL, sx * 0.64, 0.66, 0.005, 0.05, -sx * 0.05);
+      faceBox(c, 0.26, 0.12, DARKM, sx * 0.72, 0.42); faceBox(c, 0.2, 0.05, HEAD, sx * 0.72, 0.42, 0.005);
+      faceBox(c, 0.03, 0.22, CHROME, sx * 0.88, 0.32, 0.004);
+    });
+    c.hoodBadge(0.48);
+    shut(c, [1.0, -0.15, -1.25], 0.38, 0.95); flushHandles(c, 0.94, [0.65, -0.6]); coachline(c, 0.66, CHROME);
+    mirrorOn(c, 0.98, 1.06, c.body);
+    c.side((sx) => tailBox(c, 0.5, 0.05, TAIL, sx * 0.6, c.rearTop - 0.08));
+    tailBox(c, 0.7, 0.03, CHROME, 0, c.rearTop - 0.08);
+    tailBox(c, 1.1, 0.04, CHROME, 0, 0.36);
+    plateRear(c, 0.62); badgeRear(c, c.rearTop - 0.24);
+  };
+
+  // ---------- Rolls-Royce: Phantom, Ghost, Cullinan, Wraith ----------
+  const rollsSide = (c, xs, belt, chromeY) => { shut(c, xs, 0.42, belt); coachline(c, chromeY, CHROME); sill(c, 0.38, 0.05, CHROME); };
+  const rollsTail = (c, w, h, y, x) => c.side((sx) => { tailBox(c, w, h, TAIL, sx * x, y); tailBox(c, w * 0.9, 0.012, DRL, sx * x, y + h * 0.3, 0.004); });
+  defP('1431', {
+    glassW: 0.86, pillars: 2,
+    body: [[E, 0.2], [E, 0.98], [2.84, 1.04], [2.3, 1.07], [1.4, 1.08], [1.08, 1.08], [0, 1.1], [-1.6, 1.12], [-2.4, 1.12], [-2.8, 1.08], [-E, 0.96], [-E, 0.24]],
+    glass: [[1.12, 1.08], [0.76, 1.42], [0.46, 1.646], [-1.2, 1.646], [-1.85, 1.55], [-2.3, 1.2], [-2.46, 1.12]],
+    plan: { wf: [[0.5, 0.92], [0.47, 0.97], [0.4, 1], [-0.4, 1], [-0.47, 0.98], [-0.5, 0.95]], tumble: 0.1, n: 4 },
+    spec: { smooth: true, wst: { n: 7, spoke: 0xd5d9de, dish: 0xd5d9de, hub: 0x1b2236 } },
+  });
+  CAR_DETAILS['1431'] = (c) => {
+    pantheon(c, 0.5, 0.5, 0.66, 13);
+    c.side((sx) => { faceBox(c, 0.38, 0.11, DARKM, sx * 0.66, 0.86); faceBox(c, 0.34, 0.03, DRL, sx * 0.66, 0.9, 0.005); faceBox(c, 0.32, 0.05, HEAD, sx * 0.66, 0.83, 0.005); faceBox(c, 0.22, 0.06, DARKM, sx * 0.72, 0.36); });
+    faceBox(c, 1.5, 0.05, CHROME, 0, 0.3);
+    rollsSide(c, [1.05, -0.1, -1.4], 1.05, 0.74);
+    mirrorOn(c, 1.1, 1.16, c.roofM);
+    rollsTail(c, 0.2, 0.36, 0.78, 0.82); tailBox(c, 1.0, 0.04, CHROME, 0, 0.66); tailBox(c, 1.6, 0.05, CHROME, 0, 0.3);
+    plateRear(c, 0.5); badgeRear(c, 0.82);
+  };
+  defP('1432', {
+    glassW: 0.86, pillars: 2,
+    body: [[E, 0.2], [E, 0.9], [2.72, 0.98], [2.2, 1.01], [1.25, 1.03], [1.0, 1.04], [0, 1.06], [-1.5, 1.08], [-2.3, 1.08], [-2.7, 1.04], [-E, 0.92], [-E, 0.24]],
+    glass: [[1.04, 1.04], [0.62, 1.38], [0.25, 1.571], [-1.0, 1.571], [-1.7, 1.46], [-2.2, 1.18], [-2.42, 1.08]],
+    plan: { wf: [[0.5, 0.9], [0.47, 0.96], [0.4, 0.99], [0.25, 1], [-0.3, 1], [-0.44, 0.98], [-0.5, 0.94]], tumble: 0.12, n: 3.4 },
+    spec: { wst: { n: 7, spoke: 0xd5d9de, dish: 0x2a2b30 } },
+  });
+  CAR_DETAILS['1432'] = (c) => {
+    pantheon(c, 0.44, 0.38, 0.62, 11);
+    c.side((sx) => { faceBox(c, 0.42, 0.1, DARKM, sx * 0.64, 0.8, 0, 0.05, -sx * 0.06); faceBox(c, 0.38, 0.03, DRL, sx * 0.64, 0.83, 0.005, 0.05, -sx * 0.06); faceBox(c, 0.24, 0.07, DARKM, sx * 0.7, 0.36); });
+    faceBox(c, 1.3, 0.04, CHROME, 0, 0.3);
+    rollsSide(c, [1.0, -0.12, -1.3], 1.0, 0.72);
+    mirrorOn(c, 1.04, 1.12, c.body);
+    rollsTail(c, 0.36, 0.16, 0.86, 0.66); tailBox(c, 1.4, 0.04, CHROME, 0, 0.32);
+    plateRear(c, 0.5); badgeRear(c, 0.78);
+  };
+  defP('1433', {
+    glassW: 0.88, pillars: 2,
+    body: [[E, 0.26], [E, 1.08], [2.62, 1.16], [2.1, 1.2], [1.3, 1.22], [1.08, 1.22], [0, 1.24], [-1.6, 1.26], [-2.5, 1.26], [-2.6, 1.2], [-E, 1.1], [-E, 0.32]],
+    glass: [[1.12, 1.22], [0.78, 1.6], [0.46, 1.835], [-2.2, 1.835], [-2.46, 1.62], [-2.56, 1.26]],
+    plan: { wf: [[0.5, 0.92], [0.47, 0.97], [0.4, 1], [-0.42, 1], [-0.48, 0.98], [-0.5, 0.95]], tumble: 0.08, n: 4.2 },
+    spec: { wst: { n: 7, spoke: 0xd5d9de, dish: 0xd5d9de, hub: 0x101114 } },
+  });
+  CAR_DETAILS['1433'] = (c) => {
+    pantheon(c, 0.52, 0.52, 0.78, 13);
+    c.side((sx) => { faceBox(c, 0.36, 0.12, DARKM, sx * 0.68, 0.98); faceBox(c, 0.32, 0.035, DRL, sx * 0.68, 1.02, 0.005); faceBox(c, 0.3, 0.05, HEAD, sx * 0.68, 0.95, 0.005); faceBox(c, 0.26, 0.1, DARKM, sx * 0.72, 0.46); });
+    faceBox(c, 1.5, 0.08, SILV, 0, 0.32);
+    rollsSide(c, [1.05, -0.05, -1.3], 1.2, 0.86);
+    mirrorOn(c, 1.1, 1.3, c.body); roofRails(c, SILV);
+    // the upright tailgate with tall slim lamps
+    rollsTail(c, 0.14, 0.5, 0.96, 0.86); tailBox(c, 1.3, 0.04, CHROME, 0, 0.98); tailBox(c, 1.5, 0.08, SILV, 0, 0.38);
+    plateRear(c, 0.6); badgeRear(c, 1.08);
+  };
+  defP('1434', {
+    glassW: 0.84, pillars: 1,
+    body: [[E, 0.2], [E, 0.88], [2.59, 0.96], [2.1, 1.0], [1.2, 1.02], [0.92, 1.03], [0, 1.04], [-1.4, 1.04], [-2.2, 1.04], [-2.57, 1.0], [-E, 0.88], [-E, 0.24]],
+    glass: [[0.96, 1.03], [0.56, 1.36], [0.15, 1.507], [-0.7, 1.5], [-1.5, 1.34], [-2.1, 1.12], [-2.32, 1.04]],
+    plan: { wf: [[0.5, 0.9], [0.47, 0.96], [0.4, 0.99], [0.25, 1], [-0.25, 1], [-0.44, 0.98], [-0.5, 0.93]], tumble: 0.16, n: 3 },
+    spec: { wst: { n: 7, spoke: 0xd5d9de, dish: 0x22252b } },
+  });
+  CAR_DETAILS['1434'] = (c) => {
+    pantheon(c, 0.44, 0.36, 0.62, 11);
+    c.side((sx) => { faceBox(c, 0.42, 0.1, DARKM, sx * 0.64, 0.78, 0, 0.05, -sx * 0.06); faceBox(c, 0.38, 0.03, DRL, sx * 0.64, 0.81, 0.005, 0.05, -sx * 0.06); });
+    faceBox(c, 1.3, 0.04, CHROME, 0, 0.3);
+    rollsSide(c, [0.95], 1.0, 0.72);
+    mirrorOn(c, 1.0, 1.1, c.roofM);
+    rollsTail(c, 0.34, 0.14, 0.82, 0.66); tailBox(c, 1.4, 0.04, CHROME, 0, 0.32);
+    tipsRound(c, [-0.6, 0.6], 0.3, 0.05);
+    plateRear(c, 0.5); badgeRear(c, 0.76);
+  };
+
+  // ---------- Tesla: Model S, Model X, Cybertruck ----------
+  const teslaFace = (c, y, w = 0.42) => c.side((sx) => {
+    faceBox(c, w, 0.09, DARKM, sx * 0.6, y, 0, 0.05, -sx * 0.12); faceBox(c, w * 0.8, 0.015, DRL, sx * 0.62, y + 0.025, 0.006, 0.05, -sx * 0.12);
+  });
+  defP('1441', {
+    glassW: 0.82, pillars: 2,
+    body: [[E, 0.16], [E, 0.48], [2.4, 0.6], [2.0, 0.7], [1.3, 0.78], [0.98, 0.82], [0, 0.88], [-1.3, 0.95], [-2.1, 0.97], [-2.42, 0.94], [-E, 0.82], [-E, 0.2]],
+    glass: [[1.02, 0.82], [0.52, 1.18], [0.1, 1.42], [-0.5, 1.445], [-1.2, 1.33], [-1.9, 1.06], [-2.16, 0.97]],
+    plan: { wf: [[0.5, 0.82], [0.46, 0.92], [0.38, 0.98], [0.26, 1], [-0.25, 1], [-0.42, 0.98], [-0.5, 0.88]], tumble: 0.18, n: 2.6 },
+    spec: { wst: { n: 5, spoke: 0x2a2b30, dish: 0xb9bec6, caliper: 0xd01a1a } },
+  });
+  CAR_DETAILS['1441'] = (c) => {
+    teslaFace(c, 0.58); faceBox(c, 0.9, 0.08, DARKM, 0, 0.26); c.hoodBadge(0.47);
+    shut(c, [0.95, -0.2], 0.36, 0.88); flushHandles(c, 0.84, [0.62, -0.5]); sill(c, 0.32, 0.06, DARKM);
+    mirrorOn(c, 0.98, 0.98, c.body);
+    c.side((sx) => { tailBox(c, 0.46, 0.07, TAIL, sx * 0.62, c.rearTop - 0.06, 0, 0.04, sx * 0.05); bxm(c, 0.04, 0.06, 0.24, TAIL, sx * (hw(c, -2.3) - 0.01), c.rearTop - 0.06, 2.32); });
+    lipSpoiler(c, -2.35, 1.5, CARBON);
+    diffuser(c, 1.1, 0.12, 0.28, 5);
+    plateRear(c, 0.58); badgeRear(c, c.rearTop - 0.2);
+  };
+  defP('1442', {
+    glassW: 0.84, pillars: 2,
+    body: [[E, 0.2], [E, 0.58], [2.44, 0.7], [2.0, 0.8], [1.3, 0.88], [1.06, 0.92], [0, 0.98], [-1.4, 1.04], [-2.2, 1.06], [-2.47, 1.02], [-E, 0.9], [-E, 0.24]],
+    glass: [[1.1, 0.92], [0.6, 1.3], [0.1, 1.62], [-0.6, 1.68], [-1.6, 1.6], [-2.2, 1.3], [-2.42, 1.06]],
+    plan: { wf: [[0.5, 0.84], [0.46, 0.93], [0.38, 0.98], [0.26, 1], [-0.25, 1], [-0.42, 0.98], [-0.5, 0.9]], tumble: 0.16, n: 2.8 },
+    spec: { wst: { n: 6, spoke: 0xb9bec6, dish: 0x2a2b30 } },
+  });
+  CAR_DETAILS['1442'] = (c) => {
+    teslaFace(c, 0.66, 0.44); faceBox(c, 0.9, 0.08, DARKM, 0, 0.3); c.hoodBadge(0.47);
+    // the falcon-wing door seams run up into the roof
+    c.side((sx) => { for (const xm of [-0.2, -1.3]) bxm(c, 0.012, 0.6, 0.012, DARKM, sx * (hw(c, xm) - 0.004), 1.25, -xm); bxm(c, 0.6, 0.012, 1.1, DARKM, sx * c.gW * 0.3, c.maxY + 0.006, 0.75); });
+    shut(c, [1.0, -0.2], 0.4, 0.96); flushHandles(c, 0.92, [0.7, -0.6]); sill(c, 0.36, 0.08, DARKM);
+    mirrorOn(c, 1.04, 1.08, c.body);
+    c.side((sx) => tailBox(c, 0.46, 0.08, TAIL, sx * 0.62, c.rearTop - 0.08, 0, 0.04, sx * 0.05));
+    lipSpoiler(c, -2.4, 1.5);
+    diffuser(c, 1.1, 0.12, 0.34, 5);
+    plateRear(c, 0.66); badgeRear(c, c.rearTop - 0.22);
+  };
+  // Cybertruck: straight lines only, a light bar across the nose and the tail, black arch cladding
+  defP('1443', {
+    smooth: false, glassW: 0.86, pillars: 0,
+    body: [[E, 0.36], [E, 0.92], [1.3, 1.12], [-1.0, 1.12], [-1.22, 1.55], [-E, 1.13], [-E, 0.4]],
+    glass: [[1.3, 1.12], [-0.3, 1.79], [-1.22, 1.55]],
+    plan: { wf: [[0.5, 0.96], [0.46, 1], [-0.46, 1], [-0.5, 0.98]], tumble: 0.2, n: 12 },
+    spec: { wst: { n: 6, spoke: 0x2a2b30, dish: 0x1a1b1e, hub: 0xb7babe } },
+  });
+  CAR_DETAILS['1443'] = (c) => {
+    const L = c.L;
+    // the full-width light bar where the bonnet meets the nose
+    faceBox(c, c.W * 0.92, 0.03, DRL, 0, 0.9, 0.01); faceBox(c, c.W * 0.94, 0.1, DARKM, 0, 0.44);
+    // trapezoid wheel-arch cladding and the black sill
+    c.side((sx) => { for (const z of [-c.s.wb / 2, c.s.wb / 2]) { const x = sx * (c.W / 2 + 0.02); bxm(c, 0.05, 0.08, c.wr * 2.8, DARKM, x, c.cl + c.wr * 2 + 0.12, z); bxm(c, 0.05, 0.5, 0.08, DARKM, x, c.cl + c.wr * 1.6, z - c.wr * 1.38, 0, 0, 0); bxm(c, 0.05, 0.5, 0.08, DARKM, x, c.cl + c.wr * 1.6, z + c.wr * 1.38); }
+      bxm(c, 0.05, 0.14, c.s.wb - c.wr * 2.8, DARKM, sx * (c.W / 2 + 0.01), c.cl + 0.12, 0);
+      bxm(c, 0.012, 0.5, 0.012, DARKM, sx * (c.W / 2 + 0.003), 0.9, -0.4); bxm(c, 0.012, 0.5, 0.012, DARKM, sx * (c.W / 2 + 0.003), 0.9, 0.7);
+      // the steel sides of the vault, so the bed is not glass
+      bxm(c, 0.03, 0.3, L / 2 - 1.3, c.body, sx * (c.W / 2 * 0.86 - 0.02), 1.3, (L / 2 + 1.3) / 2, -0.12);
+    });
+    tailBox(c, c.W * 0.92, 0.04, TAIL, 0, 1.06, 0.005); tailBox(c, c.W * 0.96, 0.18, DARKM, 0, 0.5);
+    mirrorOn(c, 1.1, 1.18, c.body, 0.9);
+    plateRear(c, 0.72); badgeRear(c, 0.9);
+  };
+
+  // ---------- Ferrari SF90 Stradale, Roma, Purosangue ----------
+  defP('1451', {
+    glassW: 0.74,
+    body: [[E, 0.12], [E, 0.28], [2.27, 0.4], [1.95, 0.48], [1.4, 0.58], [0.9, 0.68], [0.55, 0.74], [0, 0.8], [-0.8, 0.9], [-1.6, 0.95], [-2.15, 0.94], [-2.33, 0.86], [-E, 0.72], [-E, 0.15]],
+    glass: [[0.76, 0.72], [0.38, 0.97], [0.0, 1.15], [-0.36, 1.186], [-0.8, 1.12], [-1.25, 1.0], [-1.56, 0.95]],
+    plan: { wf: [[0.5, 0.72], [0.45, 0.86], [0.38, 0.96], [0.26, 1], [0.08, 0.92], [-0.1, 0.93], [-0.28, 1], [-0.42, 1], [-0.5, 0.9]], tumble: 0.33, n: 2.3 },
+    spec: { wst: { n: 5, spoke: 0x2a2b30, dish: 0x111113, caliper: 0xf2c200 } },
+  });
+  CAR_DETAILS['1451'] = (c) => {
+    splitter(c, 1.9, 0.13);
+    faceBox(c, 1.3, 0.14, DARKM, 0, 0.25); faceBox(c, 0.5, 0.02, c.body, 0, 0.3, 0.006);
+    c.side((sx) => {
+      // C-shaped lights: a dark lens with the light running round its outer edge
+      hoodPiece(c, 0.44, 0.14, DARKM, sx * 0.64, 2.08, 0.01, sx * 0.25); hoodPiece(c, 0.3, 0.02, DRL, sx * 0.66, 2.02, 0.03, sx * 0.25); hoodPiece(c, 0.02, 0.12, DRL, sx * 0.82, 2.05, 0.03, sx * 0.25);
+      hoodPiece(c, 0.24, 0.3, DARKM, sx * 0.3, 1.55, 0.01);
+    });
+    shut(c, [0.62, -0.42], 0.3, 0.78); skirtOn(c, 0.72, -0.6, 0.16); sideVent(c, -0.95, 0.6, 0.32, 0.72);
+    mirrorOn(c, 0.78, 0.86, c.body);
+    // rear: slim rectangular lamps, the shut-off Gurney, two pipes mounted high in the middle
+    c.side((sx) => { tailBox(c, 0.3, 0.05, TAIL, sx * 0.45, c.rearTop - 0.12); tailBox(c, 0.3, 0.05, TAIL, sx * 0.8, c.rearTop - 0.12); });
+    bxm(c, hw(c, -2.1) * 1.8, 0.04, 0.18, CARBON, 0, c.rearTop + 0.04, c.zR - 0.12);
+    diffuser(c, 1.4, 0.22, 0.28, 9);
+    roundTip(c, -0.14, 0.58, 0.06); roundTip(c, 0.14, 0.58, 0.06);
+    plateRear(c, 0.42); badgeRear(c, c.rearTop - 0.26);
+  };
+  defP('1452', {
+    glassW: 0.78, pillars: 1,
+    body: [[E, 0.15], [E, 0.42], [2.25, 0.56], [1.9, 0.66], [1.2, 0.76], [0.5, 0.82], [0, 0.85], [-0.9, 0.9], [-1.7, 0.93], [-2.22, 0.9], [-E, 0.8], [-E, 0.18]],
+    glass: [[0.38, 0.82], [0.02, 1.08], [-0.34, 1.28], [-0.8, 1.301], [-1.25, 1.2], [-1.75, 0.99], [-1.96, 0.93]],
+    plan: { wf: [[0.5, 0.78], [0.45, 0.9], [0.38, 0.97], [0.26, 1], [0.05, 0.95], [-0.15, 0.97], [-0.3, 1], [-0.42, 0.99], [-0.5, 0.9]], tumble: 0.28, n: 2.5 },
+    spec: { wst: { n: 5, spoke: 0xc9ccd2, dish: 0x1a1a1d, caliper: 0xd01a1a } },
+  });
+  CAR_DETAILS['1452'] = (c) => {
+    splitter(c, 1.5, 0.17, DARKM);
+    // the shark nose: a body-coloured perforated grille and a slim light bar across each lamp
+    faceBox(c, 0.86, 0.2, DARKM, 0, 0.32); for (let i = -6; i <= 6; i++) for (let j = -1; j <= 1; j++) faceBox(c, 0.035, 0.035, c.body, i * 0.065, 0.32 + j * 0.06, 0.006);
+    c.side((sx) => { hoodPiece(c, 0.46, 0.1, DARKM, sx * 0.64, 2.12, 0.01, sx * 0.12); hoodPiece(c, 0.44, 0.02, DRL, sx * 0.64, 2.12, 0.03, sx * 0.12); bxm(c, 0.03, 0.1, 0.28, DARKM, sx * (hw(c, 1.4) - 0.005), 0.6, -1.4); });
+    c.hoodBadge(0.48);
+    shut(c, [0.4], 0.32, 0.84); skirtOn(c, 1.0, -0.7, 0.19);
+    mirrorOn(c, 0.4, 0.94, c.body);
+    c.side((sx) => { tailBox(c, 0.2, 0.05, TAIL, sx * 0.45, c.rearTop - 0.08); tailBox(c, 0.2, 0.05, TAIL, sx * 0.7, c.rearTop - 0.08); });
+    lipSpoiler(c, -2.2, 1.5);
+    diffuser(c, 1.2, 0.16, 0.3);
+    tipsRound(c, [-0.6, -0.46, 0.46, 0.6], 0.3, 0.05);
+    plateRear(c, 0.56); badgeRear(c, c.rearTop - 0.22);
+  };
+  defP('1453', {
+    glassW: 0.82, pillars: 2,
+    body: [[E, 0.2], [E, 0.58], [2.4, 0.7], [2.0, 0.8], [1.3, 0.9], [0.78, 0.95], [0, 1.0], [-1.2, 1.04], [-2.0, 1.05], [-2.42, 1.0], [-E, 0.88], [-E, 0.24]],
+    glass: [[0.82, 0.95], [0.36, 1.3], [0.0, 1.55], [-0.6, 1.589], [-1.3, 1.5], [-1.95, 1.2], [-2.2, 1.05]],
+    plan: { wf: [[0.5, 0.82], [0.45, 0.93], [0.38, 0.99], [0.24, 1], [-0.25, 1], [-0.42, 0.99], [-0.5, 0.9]], tumble: 0.24, n: 2.7 },
+    spec: { wst: { n: 10, thin: true, spoke: 0x2a2b30, dish: 0x111113, caliper: 0xf2c200 } },
+  });
+  CAR_DETAILS['1453'] = (c) => {
+    splitter(c, 1.6, 0.24, DARKM);
+    // a black band carries the lights across the nose, big intake below
+    faceBox(c, 1.5, 0.08, DARKM, 0, 0.56); c.side((sx) => { faceBox(c, 0.36, 0.02, DRL, sx * 0.54, 0.58, 0.006); faceBox(c, 0.2, 0.05, HEAD, sx * 0.78, 0.55, 0.006); });
+    faceBox(c, 1.1, 0.2, DARKM, 0, 0.36);
+    c.hoodBadge(0.46);
+    shut(c, [0.82, -0.25, -1.3], 0.4, 0.98); sill(c, 0.36, 0.1, DARKM); archClad(c, CARBON, 0.045, 0.07); flushHandles(c, 0.95, [0.6, -0.6]);
+    mirrorOn(c, 0.85, 1.08, c.body);
+    roofSpoiler(c, 0.8, c.body);
+    c.side((sx) => { tailBox(c, 0.36, 0.05, TAIL, sx * 0.62, c.rearTop - 0.08); });
+    diffuser(c, 1.3, 0.16, 0.34);
+    tipsRound(c, [-0.6, -0.46, 0.46, 0.6], 0.34, 0.05);
+    plateRear(c, 0.64); badgeRear(c, c.rearTop - 0.24);
+  };
+
+  // ---------- Porsche Cayenne, Taycan, Panamera ----------
+  defP('1461', {
+    glassW: 0.84, pillars: 2,
+    body: [[E, 0.24], [E, 0.7], [2.38, 0.82], [1.95, 0.92], [1.2, 1.0], [0.92, 1.03], [0, 1.06], [-1.4, 1.08], [-2.2, 1.08], [-2.42, 1.04], [-E, 0.92], [-E, 0.3]],
+    glass: [[0.96, 1.03], [0.5, 1.38], [0.15, 1.65], [-1.1, 1.698], [-1.85, 1.62], [-2.25, 1.3], [-2.38, 1.08]],
+    plan: { wf: [[0.5, 0.86], [0.46, 0.94], [0.38, 0.99], [0.24, 1], [-0.25, 1], [-0.42, 0.99], [-0.5, 0.92]], tumble: 0.16, n: 3 },
+    spec: { wst: { n: 5, spoke: 0x2a2b30, dish: 0x111113, caliper: 0xd01a1a } },
+  });
+  CAR_DETAILS['1461'] = (c) => {
+    c.side((sx) => { porsche4(c, sx * 0.66, 0.74, 0.11); faceBox(c, 0.36, 0.2, DARKM, sx * 0.62, 0.44); });
+    faceBox(c, 0.6, 0.16, DARKM, 0, 0.42); c.hoodBadge(0.48);
+    shut(c, [0.95, -0.15, -1.25], 0.4, 1.0); sill(c, 0.38, 0.1, DARKM); roofRails(c, DARKM);
+    mirrorOn(c, 1.0, 1.12, c.body); roofSpoiler(c, 0.84);
+    lampBar(c, 1.75, c.rearTop - 0.08, 0.05); tailBox(c, 1.6, 0.012, DRL, 0, c.rearTop - 0.05, 0.004);
+    diffuser(c, 1.2, 0.14, 0.38, 5); tipsSquare(c, [-0.62, -0.48, 0.48, 0.62], 0.36, 0.12, 0.07);
+    plateRear(c, 0.66); badgeRear(c, c.rearTop - 0.24);
+  };
+  defP('1462', {
+    glassW: 0.8, pillars: 2,
+    body: [[E, 0.14], [E, 0.38], [2.38, 0.5], [2.0, 0.6], [1.4, 0.7], [0.92, 0.78], [0, 0.84], [-1.2, 0.9], [-2.0, 0.93], [-2.42, 0.9], [-E, 0.78], [-E, 0.18]],
+    glass: [[0.96, 0.78], [0.46, 1.12], [0.05, 1.35], [-0.45, 1.379], [-1.1, 1.27], [-1.8, 1.02], [-2.06, 0.93]],
+    plan: { wf: [[0.5, 0.78], [0.45, 0.9], [0.38, 0.97], [0.26, 0.99], [0.05, 0.95], [-0.15, 0.97], [-0.3, 1], [-0.42, 1], [-0.5, 0.92]], tumble: 0.24, n: 2.5 },
+    spec: { wst: { n: 10, thin: true, spoke: 0xc9ccd2, dish: 0x1a1a1d, caliper: 0x1aa7a0 } },
+  });
+  CAR_DETAILS['1462'] = (c) => {
+    splitter(c, 1.5, 0.16, DARKM);
+    c.side((sx) => {
+      // headlights sit at the very tips of the fenders, higher than the bonnet; vertical air curtains below
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 10), DARKM); m.scale.set(1, 0.6, 1.4); m.userData.own = true; c.onHood(m, sx * 0.66, 0.44, 0.02);
+      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) hoodPiece(c, 0.05, 0.035, DRL, sx * 0.66 + a * 0.04, 2.15 + b * 0.04, 0.09);
+      faceBox(c, 0.06, 0.22, DARKM, sx * 0.74, 0.3); faceBox(c, 0.3, 0.06, DARKM, sx * 0.45, 0.22);
+    });
+    c.hoodBadge(0.46);
+    shut(c, [0.9, -0.25], 0.34, 0.86); flushHandles(c, 0.84, [0.62, -0.5]); skirtOn(c, 1.0, -0.8, 0.18);
+    mirrorOn(c, 0.92, 0.96, c.body);
+    lampBar(c, 1.8, c.rearTop - 0.07, 0.05); tailBox(c, 1.7, 0.012, DRL, 0, c.rearTop - 0.04, 0.004);
+    diffuser(c, 1.3, 0.16, 0.28, 7);
+    plateRear(c, 0.54); badgeRear(c, c.rearTop - 0.2);
+  };
+  defP('1463', {
+    glassW: 0.8, pillars: 2,
+    body: [[E, 0.15], [E, 0.44], [2.44, 0.58], [2.0, 0.68], [1.3, 0.77], [0.88, 0.82], [0, 0.87], [-1.3, 0.93], [-2.1, 0.95], [-2.47, 0.92], [-E, 0.8], [-E, 0.19]],
+    glass: [[0.92, 0.82], [0.46, 1.16], [0.05, 1.4], [-0.5, 1.423], [-1.15, 1.32], [-1.9, 1.05], [-2.16, 0.95]],
+    plan: { wf: [[0.5, 0.8], [0.45, 0.91], [0.38, 0.97], [0.26, 0.99], [0.05, 0.96], [-0.15, 0.98], [-0.3, 1], [-0.42, 1], [-0.5, 0.92]], tumble: 0.22, n: 2.6 },
+    spec: { wst: { n: 5, spoke: 0x2a2b30, dish: 0x111113, caliper: 0xf2c200 } },
+  });
+  CAR_DETAILS['1463'] = (c) => {
+    splitter(c, 1.5, 0.17, DARKM);
+    c.side((sx) => { porsche4(c, sx * 0.64, 0.5, 0.1); faceBox(c, 0.34, 0.16, DARKM, sx * 0.6, 0.27); });
+    faceBox(c, 0.5, 0.1, DARKM, 0, 0.28); c.hoodBadge(0.47);
+    shut(c, [0.92, -0.25], 0.34, 0.88); flushHandles(c, 0.85, [0.6, -0.55]); skirtOn(c, 1.0, -0.8, 0.18);
+    mirrorOn(c, 0.94, 0.98, c.body);
+    lampBar(c, 1.8, c.rearTop - 0.07, 0.05); tailBox(c, 1.7, 0.012, DRL, 0, c.rearTop - 0.04, 0.004);
+    lipSpoiler(c, -2.3, 1.5);
+    diffuser(c, 1.2, 0.14, 0.3, 5); tipsSquare(c, [-0.6, -0.46, 0.46, 0.6], 0.3, 0.12, 0.065);
+    plateRear(c, 0.58); badgeRear(c, c.rearTop - 0.22);
+  };
+
+  // ---------- Range Rover Sport, Defender, Velar ----------
+  const rrFace = (c, y, w = 0.4) => {
+    c.side((sx) => { faceBox(c, w, 0.08, DARKM, sx * 0.62, y, 0, 0.05, -sx * 0.04); faceBox(c, w * 0.9, 0.015, DRL, sx * 0.62, y + 0.02, 0.006, 0.05, -sx * 0.04); });
+    faceBox(c, 0.62, 0.1, DARKM, 0, y - 0.01); for (let i = -6; i <= 6; i++) faceBox(c, 0.018, 0.08, SILV, i * 0.045, y - 0.01, 0.006);
+  };
+  defP('1471', {
+    glassW: 0.86, pillars: 2,
+    body: [[E, 0.26], [E, 0.8], [2.4, 0.9], [1.95, 0.98], [1.2, 1.05], [0.98, 1.07], [0, 1.1], [-1.4, 1.12], [-2.2, 1.12], [-2.43, 1.08], [-E, 0.96], [-E, 0.32]],
+    glass: [[1.02, 1.07], [0.56, 1.48], [0.2, 1.78], [-1.3, 1.82], [-2.0, 1.75], [-2.32, 1.4], [-2.43, 1.12]],
+    plan: { wf: [[0.5, 0.88], [0.46, 0.95], [0.38, 0.99], [0.24, 1], [-0.25, 1], [-0.42, 0.99], [-0.5, 0.93]], tumble: 0.12, n: 3.2 },
+    spec: { wst: { n: 5, spoke: 0x2a2b30, dish: 0x111113, caliper: 0xd01a1a } },
+  });
+  CAR_DETAILS['1471'] = (c) => {
+    rrFace(c, 0.82); faceBox(c, 1.3, 0.2, DARKM, 0, 0.46); c.hoodBadge(0.48);
+    sideVent(c, 1.45, 0.86, 0.06, 0.3, SILV);
+    shut(c, [1.0, -0.1, -1.25], 0.44, 1.06); flushHandles(c, 1.0, [0.7, -0.5]); sill(c, 0.38, 0.12, DARKM);
+    mirrorOn(c, 1.04, 1.16, c.roofM); roofSpoiler(c, 0.86);
+    c.side((sx) => tailBox(c, 0.12, 0.08, TAIL, sx * 0.86, c.rearTop - 0.08)); tailBox(c, 1.6, 0.03, TAIL, 0, c.rearTop - 0.06); tailBox(c, 1.5, 0.08, DARKM, 0, c.rearTop - 0.14);
+    diffuser(c, 1.2, 0.14, 0.42, 5); tipsSquare(c, [-0.62, 0.62], 0.4, 0.18, 0.07);
+    plateRear(c, 0.7); badgeRear(c, c.rearTop - 0.28);
+  };
+  defP('1472', {
+    smooth: false, glassW: 0.92, pillars: 3,
+    body: [[E, 0.3], [E, 0.94], [2.3, 1.06], [1.6, 1.12], [1.06, 1.14], [0, 1.16], [-E, 1.16], [-E, 0.36]],
+    glass: [[1.1, 1.14], [0.88, 1.62], [0.72, 1.93], [-2.28, 1.93], [-2.36, 1.6], [-2.37, 1.16]],
+    plan: { wf: [[0.5, 0.94], [0.46, 0.99], [0.42, 1], [-0.44, 1], [-0.5, 0.98]], tumble: 0.05, n: 6 },
+    spec: { wst: { n: 6, spoke: 0xd5d9de, dish: 0x2a2b30, hub: 0x16171a } },
+  });
+  CAR_DETAILS['1472'] = (c) => {
+    // round-cornered square lamps, a black grille with the name bar, the clamshell bonnet edge
+    c.side((sx) => { faceBox(c, 0.26, 0.24, DARKM, sx * 0.72, 0.86); mk(c, new THREE.TorusGeometry(0.09, 0.014, 6, 20), DRL, sx * 0.72, 0.86, fzOf(c, 0.03)); faceBox(c, 0.1, 0.1, HEAD, sx * 0.72, 0.86, 0.006); });
+    faceBox(c, 0.86, 0.22, DARKM, 0, 0.84); faceBox(c, 0.6, 0.04, SILV, 0, 0.8, 0.006);
+    faceBox(c, c.W, 0.26, DARKM, 0, 0.48, 0, 0.12); faceBox(c, 0.6, 0.06, SILV, 0, 0.42, 0.06);
+    c.side((sx) => bxm(c, 0.04, 0.04, 1.2, DARKM, sx * (hw(c, 1.7) - 0.02), 1.13, -1.7));
+    flares(c, 1.0, 0.07);
+    shut(c, [1.05, -0.05, -1.2], 0.46, 1.12); handles(c, 1.08, [-0.75, 0.4]); sill(c, 0.4, 0.1, DARKM);
+    mirrorOn(c, 1.1, 1.24, c.body); roofRails(c, DARKM);
+    // alpine light windows in the roof edge, square tail lamps, the side-hinged tailgate
+    c.side((sx) => { bxm(c, 0.02, 0.14, 0.9, GLASS, sx * c.gW * 0.42, c.maxY - 0.02, 1.2); tailBox(c, 0.12, 0.32, TAIL, sx * 0.86, 0.98); });
+    tailBox(c, 0.03, 0.8, DARKM, -0.86 + 0.15, 1.0, 0.004);
+    plateRear(c, 0.72); badgeRear(c, 1.28);
+  };
+  defP('1473', {
+    glassW: 0.84, pillars: 2,
+    body: [[E, 0.24], [E, 0.72], [2.33, 0.84], [1.9, 0.94], [1.2, 1.0], [0.96, 1.02], [0, 1.05], [-1.35, 1.07], [-2.1, 1.07], [-2.35, 1.03], [-E, 0.92], [-E, 0.3]],
+    glass: [[1.0, 1.02], [0.5, 1.4], [0.1, 1.655], [-1.0, 1.685], [-1.75, 1.58], [-2.2, 1.22], [-2.34, 1.07]],
+    plan: { wf: [[0.5, 0.86], [0.46, 0.94], [0.38, 0.99], [0.24, 1], [-0.25, 1], [-0.42, 0.99], [-0.5, 0.92]], tumble: 0.16, n: 3 },
+    spec: { wst: { n: 10, thin: true, spoke: 0xc9ccd2, dish: 0x2a2b30 } },
+  });
+  CAR_DETAILS['1473'] = (c) => {
+    rrFace(c, 0.76, 0.42); faceBox(c, 1.2, 0.18, DARKM, 0, 0.42); c.hoodBadge(0.48);
+    shut(c, [1.0, -0.15, -1.2], 0.42, 1.0); flushHandles(c, 0.96, [0.7, -0.5]); sill(c, 0.38, 0.1, DARKM);
+    mirrorOn(c, 1.02, 1.12, c.roofM); roofSpoiler(c, 0.86);
+    c.side((sx) => { tailBox(c, 0.42, 0.04, TAIL, sx * 0.64, c.rearTop - 0.06); tailBox(c, 0.4, 0.06, DARKM, sx * 0.64, c.rearTop - 0.12); });
+    tailBox(c, 0.6, 0.03, DARKM, 0, c.rearTop - 0.08);
+    diffuser(c, 1.1, 0.12, 0.42, 5); tipsSquare(c, [-0.62, 0.62], 0.4, 0.16, 0.06);
+    plateRear(c, 0.68); badgeRear(c, c.rearTop - 0.28);
+  };
+
+  // ---------- Audi R8, Q7, RS e-tron GT ----------
+  defP('1481', {
+    glassW: 0.76,
+    body: [[E, 0.13], [E, 0.34], [2.13, 0.46], [1.8, 0.54], [1.3, 0.62], [0.85, 0.7], [0.5, 0.76], [0, 0.82], [-0.7, 0.9], [-1.4, 0.94], [-1.95, 0.92], [-2.15, 0.85], [-E, 0.72], [-E, 0.15]],
+    glass: [[0.74, 0.74], [0.36, 0.98], [0.0, 1.18], [-0.36, 1.24], [-0.8, 1.18], [-1.25, 1.03], [-1.46, 0.94]],
+    plan: { wf: [[0.5, 0.74], [0.45, 0.88], [0.38, 0.97], [0.26, 1], [0.08, 0.94], [-0.12, 0.95], [-0.3, 1], [-0.42, 0.99], [-0.5, 0.88]], tumble: 0.3, n: 2.4 },
+    spec: { wst: { n: 10, thin: true, spoke: 0x2a2b30, dish: 0x111113, caliper: 0xd01a1a } },
+  });
+  CAR_DETAILS['1481'] = (c) => {
+    splitter(c, 1.6, 0.15);
+    audiGrille(c, 0.6, 0.22, 0.3, DARKM, CARBON);
+    c.side((sx) => { faceBox(c, 0.32, 0.16, DARKM, sx * 0.64, 0.26); hoodPiece(c, 0.42, 0.12, DARKM, sx * 0.62, 1.95, 0.01, sx * 0.2); hoodPiece(c, 0.36, 0.02, DRL, sx * 0.62, 1.92, 0.028, sx * 0.2); });
+    c.hoodBadge(0.46);
+    shut(c, [0.62, -0.4], 0.3, 0.8); skirtOn(c, 0.7, -0.55, 0.16, 0.08);
+    // the sideblade: a contrasting carbon panel behind the door
+    c.side((sx) => { const x = sx * (hw(c, -0.85) - 0.015); bxm(c, 0.04, 0.46, 0.4, CARBON, x, 0.56, 0.85); bxm(c, 0.06, 0.3, 0.3, DARKM, x, 0.6, 0.85); });
+    mirrorOn(c, 0.78, 0.86, c.body);
+    deckPiece(c, 0.8, 0.8, GLASS, -1.3);
+    c.side((sx) => tailBox(c, 0.5, 0.06, TAIL, sx * 0.56, c.rearTop - 0.08, 0, 0.04, -sx * 0.06));
+    tailBox(c, 1.3, 0.2, DARKM, 0, 0.46); for (let i = -4; i <= 4; i++) tailBox(c, 0.02, 0.2, CARBON, i * 0.14, 0.46, 0.004);
+    wingOn(c, -1.95, 0.12, 1.5, 0.26);
+    diffuser(c, 1.3, 0.14, 0.24); tipsRound(c, [-0.56, 0.56], 0.3, 0.07);
+    plateRear(c, 0.64); badgeRear(c, c.rearTop - 0.2);
+  };
+  defP('1482', {
+    glassW: 0.86, pillars: 3,
+    body: [[E, 0.24], [E, 0.74], [2.45, 0.86], [2.0, 0.96], [1.25, 1.03], [0.98, 1.05], [0, 1.08], [-1.4, 1.1], [-2.3, 1.1], [-2.49, 1.06], [-E, 0.94], [-E, 0.3]],
+    glass: [[1.02, 1.05], [0.52, 1.42], [0.15, 1.7], [-1.3, 1.741], [-2.05, 1.66], [-2.38, 1.32], [-2.48, 1.1]],
+    plan: { wf: [[0.5, 0.88], [0.46, 0.95], [0.38, 0.99], [0.24, 1], [-0.25, 1], [-0.42, 0.99], [-0.5, 0.93]], tumble: 0.12, n: 3.2 },
+    spec: { wst: { n: 5, spoke: 0xc9ccd2, dish: 0x2a2b30 } },
+  });
+  CAR_DETAILS['1482'] = (c) => {
+    audiGrille(c, 0.78, 0.44, 0.58, CHROME, DARKM, 9);
+    c.side((sx) => { faceBox(c, 0.36, 0.1, DARKM, sx * 0.66, 0.8, 0, 0.05, -sx * 0.06); faceBox(c, 0.32, 0.015, DRL, sx * 0.66, 0.83, 0.006, 0.05, -sx * 0.06); faceBox(c, 0.22, 0.12, DARKM, sx * 0.72, 0.38); });
+    shut(c, [1.0, -0.12, -1.25], 0.44, 1.04); handles(c, 0.98, [-0.7, 0.45]); sill(c, 0.38, 0.12, DARKM);
+    mirrorOn(c, 1.04, 1.14, c.body); roofSpoiler(c, 0.84); roofRails(c, SILV);
+    c.side((sx) => tailBox(c, 0.44, 0.08, TAIL, sx * 0.6, c.rearTop - 0.1, 0, 0.04, sx * 0.04)); tailBox(c, 0.7, 0.03, CHROME, 0, c.rearTop - 0.1);
+    tailBox(c, 1.4, 0.04, CHROME, 0, 0.42); tipsSquare(c, [-0.62, 0.62], 0.36, 0.2, 0.06);
+    plateRear(c, 0.7); badgeRear(c, c.rearTop - 0.26);
+  };
+  defP('1483', {
+    glassW: 0.8, pillars: 2,
+    body: [[E, 0.15], [E, 0.42], [2.4, 0.54], [2.0, 0.64], [1.4, 0.72], [0.94, 0.8], [0, 0.86], [-1.2, 0.92], [-2.0, 0.94], [-2.43, 0.9], [-E, 0.78], [-E, 0.19]],
+    glass: [[0.98, 0.8], [0.48, 1.14], [0.05, 1.37], [-0.45, 1.396], [-1.1, 1.28], [-1.8, 1.02], [-2.06, 0.94]],
+    plan: { wf: [[0.5, 0.8], [0.45, 0.91], [0.38, 0.97], [0.26, 1], [0.05, 0.95], [-0.15, 0.97], [-0.3, 1], [-0.42, 1], [-0.5, 0.92]], tumble: 0.24, n: 2.5 },
+    spec: { wst: { n: 10, thin: true, spoke: 0x2a2b30, dish: 0x111113, caliper: 0xd01a1a } },
+  });
+  CAR_DETAILS['1483'] = (c) => {
+    splitter(c, 1.6, 0.17, DARKM);
+    // the body-coloured mask over a dark honeycomb, slim lamps
+    audiGrille(c, 0.66, 0.26, 0.36, c.body, DARKM); for (let i = -5; i <= 5; i++) for (let j = -1; j <= 1; j++) faceBox(c, 0.03, 0.03, CARBON, i * 0.05, 0.36 + j * 0.06, 0.008);
+    c.side((sx) => { hoodPiece(c, 0.44, 0.1, DARKM, sx * 0.64, 2.2, 0.01, sx * 0.12); hoodPiece(c, 0.4, 0.02, DRL, sx * 0.64, 2.2, 0.028, sx * 0.12); faceBox(c, 0.24, 0.16, DARKM, sx * 0.72, 0.3); });
+    shut(c, [0.92, -0.25], 0.34, 0.86); flushHandles(c, 0.84, [0.62, -0.5]); skirtOn(c, 1.0, -0.8, 0.18);
+    mirrorOn(c, 0.94, 0.96, c.body);
+    lampBar(c, 1.8, c.rearTop - 0.07, 0.04); tailBox(c, 1.7, 0.012, DRL, 0, c.rearTop - 0.04, 0.004);
+    lipSpoiler(c, -2.3, 1.5, CARBON);
+    diffuser(c, 1.3, 0.16, 0.3, 7);
+    plateRear(c, 0.56); badgeRear(c, c.rearTop - 0.2);
+  };
+
+  // ---------- Bugatti Veyron and Divo ----------
+  const horseshoe = (c, y) => {
+    faceBox(c, 0.44, 0.38, CHROME, 0, y, 0, 0.04); faceBox(c, 0.36, 0.3, DARKM, 0, y - 0.01, 0.01, 0.05); faceBox(c, 0.02, 0.3, CHROME, 0, y - 0.01, 0.02, 0.06);
+    faceBox(c, 0.48, 0.05, CHROME, 0, y - 0.2, 0, 0.05);
+  };
+  defP('1491', {
+    glassW: 0.78,
+    body: [[E, 0.15], [E, 0.36], [2.14, 0.48], [1.8, 0.58], [1.3, 0.66], [0.8, 0.73], [0, 0.8], [-0.8, 0.88], [-1.5, 0.92], [-2.05, 0.9], [-2.2, 0.82], [-E, 0.7], [-E, 0.18]],
+    glass: [[0.78, 0.73], [0.38, 0.97], [0.0, 1.15], [-0.45, 1.204], [-0.95, 1.12], [-1.4, 0.99], [-1.6, 0.92]],
+    plan: { wf: [[0.5, 0.8], [0.45, 0.91], [0.36, 0.98], [0.2, 1], [0, 0.96], [-0.2, 0.98], [-0.36, 1], [-0.45, 0.97], [-0.5, 0.88]], tumble: 0.3, n: 2.6 },
+    spec: { wst: { n: 7, spoke: 0xc9ccd2, dish: 0x1a1a1d, caliper: 0xd8d8dc } },
+  });
+  CAR_DETAILS['1491'] = (c) => {
+    splitter(c, 1.7, 0.15);
+    horseshoe(c, 0.36);
+    c.side((sx) => {
+      for (let j = 0; j < 4; j++) hoodPiece(c, 0.08, 0.06, DRL, sx * (0.48 + j * 0.08), 2.0 - j * 0.02, 0.03);
+      hoodPiece(c, 0.42, 0.14, DARKM, sx * 0.58, 2.0, 0.01, sx * 0.1);
+      faceBox(c, 0.34, 0.16, DARKM, sx * 0.66, 0.3);
+      // the two-tone flank: a darker colour sweeps from the nose over the doors
+      bxm(c, 0.02, 0.06, 1.6, c.roofM, sx * (hw(c, 0.2) + 0.002), 0.74, -0.2);
+    });
+    shut(c, [0.6, -0.5], 0.3, 0.76); skirtOn(c, 0.7, -0.5, 0.17); sideVent(c, -1.0, 0.56, 0.3, 0.6);
+    mirrorOn(c, 0.8, 0.86, c.roofM);
+    // the twin roof air scoops behind the cabin
+    c.side((sx) => { bxm(c, 0.3, 0.2, 0.5, c.roofM, sx * 0.3, c.topAt(-1.7) + 0.12, 1.7); bxm(c, 0.24, 0.14, 0.04, DARKM, sx * 0.3, c.topAt(-1.7) + 0.13, 1.44); });
+    c.side((sx) => tailBox(c, 0.4, 0.04, TAIL, sx * 0.5, c.rearTop - 0.1));
+    wingOn(c, -1.95, 0.06, 1.7, 0.3, c.roofM);
+    diffuser(c, 1.4, 0.2, 0.28, 7);
+    mk(c, new THREE.CylinderGeometry(0.11, 0.11, 0.2, 18).rotateX(Math.PI / 2), CHROME, 0, 0.36, c.zR + 0.06); mk(c, new THREE.CylinderGeometry(0.08, 0.08, 0.21, 16).rotateX(Math.PI / 2), DARKM, 0, 0.36, c.zR + 0.065);
+    plateRear(c, 0.56); badgeRear(c, c.rearTop - 0.24);
+  };
+  defP('1492', {
+    glassW: 0.76,
+    body: [[E, 0.13], [E, 0.34], [2.22, 0.46], [1.85, 0.56], [1.25, 0.64], [0.75, 0.72], [0, 0.8], [-0.9, 0.92], [-1.65, 0.95], [-2.15, 0.93], [-E, 0.82], [-E, 0.18]],
+    glass: [[0.82, 0.72], [0.42, 0.96], [0.02, 1.16], [-0.45, 1.212], [-0.95, 1.13], [-1.45, 1.0], [-1.72, 0.95]],
+    plan: { wf: [[0.5, 0.82], [0.45, 0.92], [0.35, 0.98], [0.2, 1], [0, 0.96], [-0.2, 0.98], [-0.35, 1], [-0.45, 0.98], [-0.5, 0.9]], tumble: 0.3, n: 2.5 },
+    spec: { wst: { n: 10, thin: true, spoke: 0x3a3d44, dish: 0x141416, caliper: 0x2a8cff } },
+  });
+  CAR_DETAILS['1492'] = (c) => {
+    splitter(c, 2.0, 0.13);
+    horseshoe(c, 0.34);
+    c.side((sx) => {
+      for (let j = 0; j < 4; j++) faceBox(c, 0.035, 0.12, DRL, sx * (0.36 + j * 0.06), 0.46, 0.005);
+      faceBox(c, 0.44, 0.18, DARKM, sx * 0.68, 0.28); bxm(c, 0.26, 0.025, 0.3, CARBON, sx * (hw(c, 2.2) * 0.98), 0.2, -2.25, 0, sx * 0.5, 0);
+    });
+    // the NACA duct on the roof and the fixed wing
+    bxm(c, 0.3, 0.02, 0.9, DARKM, 0, c.maxY + 0.004, 0.4);
+    shut(c, [0.6, -0.5], 0.3, 0.78); skirtOn(c, 0.7, -0.5, 0.16); sideVent(c, -1.1, 0.58, 0.34, 0.7);
+    mirrorOn(c, 0.82, 0.88, c.roofM);
+    wingOn(c, -2.1, 0.32, 1.9, 0.44);
+    // vertical light fins across the tail
+    for (let i = -6; i <= 6; i++) if (Math.abs(i) > 1) tailBox(c, 0.03, 0.22, TAIL, i * 0.11, c.rearTop - 0.16);
+    diffuser(c, 1.5, 0.26, 0.3, 9);
+    for (const [x, y] of [[-0.14, 0.42], [0.14, 0.42], [-0.14, 0.3], [0.14, 0.3]]) roundTip(c, x, y, 0.058);
+    plateRear(c, 0.62); badgeRear(c, c.rearTop - 0.3);
+  };
+
+  // ================= Bringing the older generic models up to the same standard =================
+  // Tesla Roadster: aero channels, slim tail bar, diffuser
+  CAR_DETAILS['1307'] = (c) => {
+    splitter(c, 1.6, 0.14, DARKM); skirtOn(c, 0.8, -0.6, 0.16);
+    flushHandles(c, 0.72, [0.2]); mirrorOn(c, 0.5, 0.8, c.body);
+    c.side((sx) => bxm(c, 0.03, 0.08, 0.5, DARKM, sx * (hw(c, -1.4) - 0.005), 0.5, 1.4));
+    diffuser(c, 1.3, 0.14, 0.26, 7);
+  };
+  // Range Rover: the flattest roof, slim lamps, floating black pillars, vertical tail lamps joined by a black panel
+  defP('1105', {
+    glassW: 0.88, pillars: 2,
+    body: [[E, 0.26], [E, 0.82], [2.46, 0.92], [2.0, 1.0], [1.2, 1.06], [1.02, 1.08], [0, 1.1], [-1.6, 1.12], [-2.45, 1.12], [-2.5, 1.08], [-E, 0.98], [-E, 0.32]],
+    glass: [[1.06, 1.08], [0.66, 1.52], [0.36, 1.85], [-2.2, 1.87], [-2.42, 1.66], [-2.5, 1.12]],
+    plan: { wf: [[0.5, 0.9], [0.46, 0.96], [0.4, 1], [-0.42, 1], [-0.48, 0.98], [-0.5, 0.95]], tumble: 0.08, n: 3.6 },
+    spec: { wst: { n: 5, spoke: 0xc9ccd2, dish: 0x2a2b30 } },
+  });
+  CAR_DETAILS['1105'] = (c) => {
+    rrFace(c, 0.86, 0.38); faceBox(c, 1.3, 0.2, DARKM, 0, 0.48); c.hoodBadge(0.48);
+    shut(c, [1.0, -0.15, -1.35], 0.46, 1.08); flushHandles(c, 1.02, [0.7, -0.6]); sill(c, 0.4, 0.1, SILV);
+    mirrorOn(c, 1.08, 1.2, c.roofM);
+    c.side((sx) => tailBox(c, 0.1, 0.7, TAIL, sx * 0.88, 1.0)); tailBox(c, 1.5, 0.2, DARKM, 0, 1.06);
+    tipsSquare(c, [-0.64, 0.64], 0.4, 0.18, 0.06);
+    plateRear(c, 0.74); badgeRear(c, 1.2);
+  };
+  // Land Cruiser: square and upright with a heavy chrome face
+  defP('1106', {
+    glassW: 0.9, pillars: 2,
+    body: [[E, 0.28], [E, 0.92], [2.44, 1.02], [2.0, 1.08], [1.2, 1.1], [1.02, 1.11], [0, 1.12], [-2.35, 1.14], [-E, 1.06], [-E, 0.34]],
+    glass: [[1.06, 1.11], [0.76, 1.6], [0.52, 1.92], [-2.3, 1.93], [-2.44, 1.6], [-2.47, 1.14]],
+    plan: { wf: [[0.5, 0.92], [0.46, 0.98], [0.4, 1], [-0.44, 1], [-0.5, 0.97]], tumble: 0.07, n: 4.2 },
+    spec: { front: 'cruiser', tail: 'tall', rearCustom: false, noMirror: false },
+  });
+  CAR_DETAILS['1106'] = (c) => { roofRails(c, SILV); flares(c, 0.9, 0.06); sideSteps(c, c.cl + 0.14, c.s.wb * 0.6); handles(c, 1.04, [-0.8, 0.45]); shut(c, [1.0, -0.15, -1.3], 0.46, 1.1); bxm(c, c.W * 0.7, 0.08, 0.1, SILV, 0, 0.34, fzOf(c, 0.04)); };
+  // S-Class: long and elegant, chrome everywhere
+  defP('1202', {
+    glassW: 0.85, pillars: 2,
+    body: [[E, 0.17], [E, 0.62], [2.52, 0.74], [2.1, 0.82], [1.3, 0.9], [0.98, 0.93], [0, 0.96], [-1.4, 1.0], [-2.1, 1.01], [-2.5, 0.99], [-E, 0.86], [-E, 0.2]],
+    glass: [[1.02, 0.93], [0.52, 1.28], [0.1, 1.48], [-0.8, 1.503], [-1.45, 1.42], [-1.95, 1.16], [-2.16, 1.01]],
+    plan: { wf: [[0.5, 0.86], [0.47, 0.93], [0.4, 0.98], [0.3, 1], [-0.3, 1], [-0.42, 0.98], [-0.48, 0.94], [-0.5, 0.9]], tumble: 0.14, n: 2.9 },
+    spec: { front: 'merc', tail: 'thin', rearCustom: false, noMirror: false, wst: { n: 10, thin: true, spoke: 0xc9ccd2, dish: 0x2a2b30 } },
+  });
+  CAR_DETAILS['1202'] = (c) => { shut(c, [1.0, -0.15, -1.3], 0.38, 0.94); flushHandles(c, 0.92, [0.65, -0.6]); coachline(c, 0.66, CHROME); sill(c, 0.34, 0.04, CHROME); c.hoodBadge(0.47); tailBox(c, 0.9, 0.03, CHROME, 0, c.rearTop - 0.08); tipsSquare(c, [-0.6, 0.6], 0.3, 0.2, 0.06); };
+  // Audi A6: tauter sedan with the Singleframe, light bar and chrome window line
+  defP('1203', {
+    glassW: 0.84, pillars: 2,
+    body: [[E, 0.17], [E, 0.56], [2.4, 0.68], [2.0, 0.76], [1.3, 0.84], [0.92, 0.87], [0, 0.9], [-1.3, 0.94], [-2.0, 0.96], [-2.42, 0.94], [-E, 0.82], [-E, 0.2]],
+    glass: [[0.96, 0.87], [0.5, 1.2], [0.1, 1.42], [-0.7, 1.457], [-1.3, 1.37], [-1.8, 1.1], [-2.02, 0.96]],
+    plan: { wf: [[0.5, 0.86], [0.47, 0.93], [0.4, 0.98], [0.3, 1], [-0.3, 1], [-0.42, 0.98], [-0.48, 0.94], [-0.5, 0.9]], tumble: 0.15, n: 2.8 },
+    spec: { front: 'audi', tail: 'bar', rearCustom: false, noMirror: false },
+  });
+  CAR_DETAILS['1203'] = (c) => { shut(c, [0.96, -0.2, -1.3], 0.38, 0.88); handles(c, 0.86, [-0.75, 0.5]); coachline(c, 0.88, CHROME); tailBox(c, 0.9, 0.025, CHROME, 0, 0.4); };
+  // BMW X5: taller and squarer than the M5, roof rails, L-shaped lamps
+  CAR_DETAILS['1204'] = (c) => { roofRails(c, SILV); shut(c, [0.98, -0.15, -1.25], 0.44, 1.0); handles(c, 0.96, [-0.7, 0.45]); sill(c, 0.38, 0.12, DARKM); c.side((sx) => tailBox(c, 0.1, 0.2, TAIL, sx * 0.84, c.rearTop - 0.16)); tipsSquare(c, [-0.6, 0.6], 0.38, 0.16, 0.06); };
+  // BMW M5: aggressive sedan with gills, a boot spoiler and quad pipes
+  CAR_DETAILS['1201'] = (c) => { splitter(c, 1.5, 0.16); c.side((sx) => bxm(c, 0.03, 0.1, 0.3, DARKM, sx * (hw(c, 1.5) - 0.005), 0.6, -1.5)); shut(c, [0.95, -0.2, -1.3], 0.36, 0.84); handles(c, 0.84, [-0.7, 0.45]); skirtOn(c, 1.0, -1.0, 0.18); lipSpoiler(c, -2.35, 1.3, CARBON); tipsRound(c, [-0.62, -0.48, 0.48, 0.62], 0.28, 0.048); };
+  // Swift: a black floating roof, hidden rear door handle and a roof spoiler
+  CAR_DETAILS['1001'] = (c) => { roofSpoiler(c, 0.8, BLACK); shut(c, [0.6, -0.4], 0.32, 0.86); handles(c, 0.84, [-0.3]); c.side((sx) => bxm(c, 0.03, 0.04, 0.1, BLACK, sx * (hw(c, -1.0) + 0.004), 1.0, 1.0)); };
+  // Civic: a fastback roofline down to a short boot, wide tail bar
+  defP('1002', {
+    glassW: 0.84, pillars: 2,
+    body: [[E, 0.15], [E, 0.48], [2.26, 0.6], [1.9, 0.66], [1.2, 0.74], [0.88, 0.78], [0, 0.82], [-1.2, 0.88], [-1.95, 0.9], [-2.3, 0.88], [-E, 0.76], [-E, 0.18]],
+    glass: [[0.92, 0.78], [0.45, 1.1], [0.05, 1.38], [-0.55, 1.415], [-1.15, 1.3], [-1.75, 1.0], [-1.98, 0.9]],
+    plan: { wf: [[0.5, 0.84], [0.47, 0.92], [0.4, 0.97], [0.3, 1], [-0.3, 1], [-0.42, 0.97], [-0.48, 0.92], [-0.5, 0.88]], tumble: 0.16, n: 2.6 },
+    spec: { front: 'civic', tail: 'thin', rearCustom: false, noMirror: false },
+  });
+  CAR_DETAILS['1002'] = (c) => { shut(c, [0.9, -0.2, -1.2], 0.34, 0.8); handles(c, 0.78, [-0.65, 0.45]); tailBox(c, 1.0, 0.03, TAIL, 0, c.rearTop - 0.07); lipSpoiler(c, -2.25, 1.4); };
+  // Creta: roof rails, silver skid plates and the wide connected tail lamp
+  CAR_DETAILS['1003'] = (c) => { roofRails(c, SILV); faceBox(c, 0.7, 0.06, SILV, 0, 0.3, 0.03); shut(c, [0.85, -0.15, -1.15], 0.42, 0.98); handles(c, 0.96, [-0.6, 0.4]); sill(c, 0.38, 0.1, DARKM); tailBox(c, 1.3, 0.03, TAIL, 0, c.rearTop - 0.1); tailBox(c, 0.7, 0.06, SILV, 0, 0.36); };
+  // Nexon: its own coupe-SUV roofline, tri-arrow face and Y lamps
+  defP('1004', {
+    glassW: 0.86, pillars: 2,
+    body: [[E, 0.24], [E, 0.74], [1.94, 0.84], [1.6, 0.92], [1.05, 0.98], [0.8, 1.0], [0, 1.02], [-1.2, 1.04], [-1.9, 1.06], [-E, 0.98], [-E, 0.3]],
+    glass: [[0.84, 1.0], [0.46, 1.36], [0.1, 1.6], [-0.8, 1.62], [-1.45, 1.5], [-1.85, 1.16], [-1.94, 1.06]],
+    plan: { wf: [[0.5, 0.88], [0.46, 0.95], [0.38, 0.99], [0.24, 1], [-0.25, 1], [-0.42, 0.99], [-0.5, 0.93]], tumble: 0.12, n: 3 },
+    spec: { wst: { n: 5, spoke: 0x2a2b30, dish: 0xc9ccd2 } },
+  });
+  CAR_DETAILS['1004'] = (c) => {
+    c.side((sx) => { faceBox(c, 0.4, 0.04, DRL, sx * 0.55, 0.78, 0, 0.05, -sx * 0.08); faceBox(c, 0.22, 0.14, DARKM, sx * 0.68, 0.52); faceBox(c, 0.16, 0.06, HEAD, sx * 0.68, 0.53, 0.005); });
+    faceBox(c, 0.8, 0.18, DARKM, 0, 0.5); for (let i = -4; i <= 4; i++) faceBox(c, 0.04, 0.04, SILV, i * 0.08, 0.5 + (i % 2) * 0.04, 0.006);
+    c.hoodBadge(0.47); faceBox(c, 0.7, 0.06, SILV, 0, 0.32, 0.03);
+    shut(c, [0.8, -0.2, -1.1], 0.44, 0.98); handles(c, 0.96, [-0.55, 0.4]); sill(c, 0.4, 0.1, DARKM); mirrorOn(c, 0.82, 1.1, c.body);
+    c.side((sx) => { tailBox(c, 0.36, 0.05, TAIL, sx * 0.6, c.rearTop - 0.1, 0, 0.04, -sx * 0.2); tailBox(c, 0.2, 0.05, TAIL, sx * 0.72, c.rearTop - 0.18, 0, 0.04, sx * 0.6); });
+    tailBox(c, 0.9, 0.03, DARKM, 0, c.rearTop - 0.1); roofSpoiler(c, 0.8, BLACK);
+    plateRear(c, 0.62); badgeRear(c, c.rearTop - 0.24);
+  };
+  // Innova: tall MPV with a big chrome grille, sliding-glass look and a roof spoiler
+  // Innova Crysta: long bonnet, flat roof, raked tailgate glass (the template left the rear window open)
+  defP('1005', {
+    glassW: 0.9, pillars: 2,
+    body: [[E, 0.3], [E, 0.78], [2.2, 0.88], [1.9, 0.95], [1.3, 1.0], [1.12, 1.02], [0, 1.05], [-2.2, 1.08], [-E, 1.02], [-E, 0.34]],
+    glass: [[1.12, 1.02], [0.75, 1.42], [0.42, 1.78], [-2.1, 1.795], [-2.27, 1.55], [-2.33, 1.08]],
+    plan: { wf: [[0.5, 0.9], [0.45, 0.97], [0.38, 1], [-0.44, 1], [-0.5, 0.96]], tumble: 0.1, n: 3.6 },
+    spec: { front: 'innova', tail: 'tall', rearCustom: false, noMirror: false },
+  });
+  CAR_DETAILS['1005'] = (c) => { shut(c, [0.95, -0.1, -1.25], 0.44, 1.02); handles(c, 1.0, [-0.6, 0.45]); roofSpoiler(c, 0.8); sill(c, 0.4, 0.08, DARKM); faceBox(c, 0.9, 0.04, CHROME, 0, 0.32, 0.03); };
+  // Dzire: its own chrome-barred grille and a boot with a chrome strip
+  CAR_DETAILS['1006'] = (c) => { for (let i = -1; i <= 1; i++) faceBox(c, c.W * 0.34, 0.02, CHROME, 0, 0.46 + i * 0.05, 0.03); shut(c, [0.7, -0.35, -1.1], 0.34, 0.86); handles(c, 0.84, [-0.55, 0.35]); tailBox(c, 0.8, 0.03, CHROME, 0, c.rearTop - 0.1); };
+  // Scorpio-N: rugged flares, roof rails, steps and a skid plate
+  // Scorpio-N: upright and square, short overhangs
+  defP('1103', {
+    glassW: 0.9, pillars: 2,
+    body: [[E, 0.34], [E, 0.92], [2.2, 1.02], [1.8, 1.07], [1.12, 1.1], [0, 1.12], [-2.2, 1.14], [-E, 1.08], [-E, 0.38]],
+    glass: [[1.14, 1.1], [0.82, 1.56], [0.6, 1.84], [-2.12, 1.857], [-2.26, 1.6], [-2.3, 1.14]],
+    plan: { wf: [[0.5, 0.93], [0.46, 0.99], [0.4, 1], [-0.45, 1], [-0.5, 0.97]], tumble: 0.08, n: 4.0 },
+    spec: { front: 'scorpio', tail: 'tall', rearCustom: false, noMirror: false },
+  });
+  CAR_DETAILS['1103'] = (c) => { roofRails(c, DARKM); flares(c, 0.9, 0.06); sideSteps(c, c.cl + 0.14, c.s.wb * 0.55); handles(c, 1.0, [-0.75, 0.45]); shut(c, [0.95, -0.15, -1.25], 0.46, 1.08); faceBox(c, 0.8, 0.06, SILV, 0, 0.32, 0.03); };
+  // Fortuner: flares, chrome steps and a silver skid plate
+  CAR_DETAILS['1101'] = (c) => { roofRails(c, SILV); flares(c, 0.9, 0.06); sideSteps(c, c.cl + 0.14, c.s.wb * 0.55); handles(c, 1.0, [-0.75, 0.45]); shut(c, [0.95, -0.15, -1.25], 0.46, 1.08); faceBox(c, 0.8, 0.07, SILV, 0, 0.34, 0.03); };
+
+  // Dubai traffic gets a share of the showroom cars; foreign cities keep their own mix
+  const TRAFFIC_LUX = SPECS.filter((s) => s.lux2);
+  if (location.hash === '#debug') window.__cars = { PROF_BY_NUM, CAR_DETAILS, TRAFFIC_LUX };
   // </CARS>
 
   function buildVehicle(s, col) {
@@ -2822,7 +3718,7 @@
 
   // ================= Traffic =================
   const traffic = [];
-  const TRAFFIC_SPECS = SPECS.filter((s) => s.group !== 'Emergency' && s.kind !== 'heli' && s.num !== '1306' && s.num !== '1307'); // the Jesko and Roadster are yours alone
+  const TRAFFIC_SPECS = SPECS.filter((s) => s.group !== 'Emergency' && s.kind !== 'heli' && s.num !== '1306' && s.num !== '1307' && !s.lux2); // the Jesko and Roadster are yours alone
   const focus = () => (mode === 'drive' ? { x: current.x, z: current.z, h: current.h, y: current.y || 0 } : { x: P.x, z: P.z, h: P.h, y: 0 });
   function placeTraffic(t, near) {
     for (let tries = 0; tries < 8; tries++) { placeTrafficOnce(t, near); if (t.z > SEA_EDGE + 40) return; }
@@ -10120,7 +11016,7 @@
       else if (c.taxi && r < 0.4) s = citySpec('taxi', c);
       else if (c.auto && r > 0.72) s = citySpec('auto', c);
     }
-    return s || pick(TRAFFIC_SPECS);
+    return s || (WORLD.id === 'dubai' && Math.random() < 0.4 ? pick(TRAFFIC_LUX) : pick(TRAFFIC_SPECS));
   }
   function cityTrafficDecor(b, s) {
     if (!s.decker) return;
