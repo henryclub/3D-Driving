@@ -13469,7 +13469,7 @@
   }
   function engineKind(s) {
     if (s.heli) return 'heli';
-    if (s.num === '1307' || s.flyer) return 'electric';
+    if (s.num === '1307' || s.flyer || s.ev) return 'electric';
     if (s.kind === 'bike') return 'bike';
     if (s.kind === 'auto') return 'auto';
     if (/super|porsche|muscle|roadster/.test(s.tpl || '') || s.group === 'Supercars') return 'super';
