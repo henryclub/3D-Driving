@@ -2151,11 +2151,11 @@
     car('1491', 'Bugatti Veyron', 'Supercars', 'super', 0x1a2230, [4.462, 1.998, 1.204, 2.71, 0.36, 0.1], 'custom', { lux2: true, roof: 0x0f1012, max: 92, acc: 24, turn: 2.2 }),
     car('1492', 'Bugatti Divo', 'Supercars', 'super', 0x5c6470, [4.641, 2.018, 1.212, 2.711, 0.36, 0.1], 'custom', { lux2: true, roof: 0x111111, max: 92, acc: 25, turn: 2.35 }),
     { num: '6001', name: 'Helicopter', group: 'Aircraft', kind: 'heli', heli: true, color: 0xf4f4f4, len: 10, wid: 2.7, H: 3.8, max: 100, acc: 28, turn: 1.7, invincible: true, cam: [19, 6.5] },
-    { num: '6002', name: 'Airbus H125 Sky Tour', group: 'Aircraft', kind: 'heli', heli: true, color: 0xf2f2f2, stripe: 0xd62828, len: 10, wid: 2.7, H: 3.8, max: 105, acc: 29, turn: 1.8, invincible: true, cam: [19, 6.5] },
-    { num: '6003', name: 'Bell 407 Rescue', group: 'Aircraft', kind: 'heli', heli: true, color: 0xd62828, stripe: 0xffffff, len: 10, wid: 2.7, H: 3.8, max: 110, acc: 30, turn: 1.8, invincible: true, cam: [19, 6.5] },
-    { num: '6004', name: 'Sikorsky VIP Gold', group: 'Aircraft', kind: 'heli', heli: true, color: 0x14151a, stripe: 0xd8b24a, len: 10, wid: 2.7, H: 3.8, max: 125, acc: 32, turn: 1.9, invincible: true, cam: [19, 6.5] },
-    { num: '6005', name: 'Black Hawk Army', group: 'Aircraft', kind: 'heli', heli: true, color: 0x4b5a35, stripe: 0x2f3a22, pods: true, len: 10, wid: 2.7, H: 3.8, max: 150, acc: 38, turn: 2.0, invincible: true, cam: [19, 6.5] },
-    { num: '6006', name: 'Apache Attack', group: 'Aircraft', kind: 'heli', heli: true, color: 0x2c3036, stripe: 0x8a9a4a, pods: true, len: 10, wid: 2.7, H: 3.8, max: 170, acc: 42, turn: 2.2, invincible: true, cam: [19, 6.5] },
+    { num: '6002', style: 'h125', name: 'Airbus H125 Sky Tour', group: 'Aircraft', kind: 'heli', heli: true, color: 0xf2f2f2, stripe: 0xd62828, len: 10, wid: 2.7, H: 3.8, max: 105, acc: 29, turn: 1.8, invincible: true, cam: [19, 6.5] },
+    { num: '6003', style: 'rescue', name: 'Bell 407 Rescue', group: 'Aircraft', kind: 'heli', heli: true, color: 0xd62828, stripe: 0xffffff, len: 10, wid: 2.7, H: 3.8, max: 110, acc: 30, turn: 1.8, invincible: true, cam: [19, 6.5] },
+    { num: '6004', style: 'vip', name: 'Sikorsky VIP Gold', group: 'Aircraft', kind: 'heli', heli: true, color: 0x14151a, stripe: 0xd8b24a, len: 10, wid: 2.7, H: 3.8, max: 125, acc: 32, turn: 1.9, invincible: true, cam: [19, 6.5] },
+    { num: '6005', style: 'hawk', name: 'Black Hawk Army', group: 'Aircraft', kind: 'heli', heli: true, color: 0x4b5a35, stripe: 0x2f3a22, pods: true, len: 10, wid: 2.7, H: 3.8, max: 150, acc: 38, turn: 2.0, invincible: true, cam: [19, 6.5] },
+    { num: '6006', style: 'apache', name: 'Apache Attack', group: 'Aircraft', kind: 'heli', heli: true, color: 0x2c3036, stripe: 0x8a9a4a, pods: true, len: 10, wid: 2.7, H: 3.8, max: 170, acc: 42, turn: 2.2, invincible: true, cam: [19, 6.5] },
     bike('2001', 'Hero Splendor Plus', 'commuter', 0x1b1b1f, { max: 28, acc: 8 }),
     bike('2002', 'Honda Activa', 'scooter', 0xb5b9bf, { len: 1.83, max: 24, acc: 8, turn: 2.8 }),
     bike('2003', 'Royal Enfield Classic 350', 'cruiser', 0x6b1d1d, { len: 2.145, wid: 0.8, max: 36, acc: 9, turn: 2.3 }),
@@ -6443,8 +6443,8 @@
   // <LIFE>
   // ================= Dubai life: clock, prayers, food, level, panels, shops =================
   let mosqueDist = null;
-  const TEST_CASH = 10000000000000000000000; // testing money. Delete this line and the next one when the owner asks.
-  save.cash = Math.max(save.cash, TEST_CASH);
+  const TEST_CASH = 300000000; // testing money. Delete this line and the next one when the owner asks.
+  if (!save.cashV2) { save.cash = TEST_CASH; save.cashV2 = 1; }   // one sane test purse, so every purchase visibly takes money away (and it stays spent)
 
   // ---- The game clock: one real second is 1.5 game minutes, so a full day lasts 16 minutes ----
   const GC = { min: 450, total: 0, paused: false };
@@ -8361,7 +8361,85 @@
 
   // ---------- Helicopter ----------
   const HELIPADS = [{ x: BAA.x - 35, z: BAA.z - 1, r: 9, y: 209.5 }];
+  // five different helicopters: tourist (h125), rescue, VIP, army transport (hawk) and gunship (apache). Nose is -z, tail +z.
+  function buildHeliStyled(s, col) {
+    const g = new THREE.Group(), st = s.style;
+    const body = paint(col), dark = mat(0x23262c), trim = paint(s.stripe || 0xffffff), steel = mat(0x4a4f57);
+    const cyl = (r0, r1, len, m, x, y, z, ax) => { const geo = new THREE.CylinderGeometry(r0, r1, len, 10); if (ax === 'z') geo.rotateX(Math.PI / 2); if (ax === 'x') geo.rotateZ(Math.PI / 2); return put(g, geo, m, x, y, z); };
+    const ell = (m, x, y, z, sx, sy, sz) => { const o = put(g, new THREE.SphereGeometry(1, 18, 12), m, x, y, z); o.scale.set(sx, sy, sz); return o; };
+    const skids = (w, len, y, z0, legs) => { for (const sx of [-1, 1]) { box(0.13, 0.13, len, dark, sx * w, y, z0, g); for (const z of legs) box(0.1, 1.0, 0.1, dark, sx * (w - 0.05), y + 0.5, z0 + z, g); } };
+    const mastY = st === 'apache' ? 3.0 : st === 'hawk' ? 3.5 : 3.25;
+    const mz = st === 'apache' ? 0.2 : st === 'hawk' ? 0.4 : 0.6;
+    let seat = { y: 1.35, z: -0.75 }, blades = 2, rr = 5.1, tailZ = 6.4, tailY = 2.5, fan = false;
+    if (st === 'h125') {
+      ell(body, 0, 1.6, 0.0, 1.2, 1.1, 2.3);
+      ell(GLASS, 0, 1.85, -1.15, 1.05, 0.95, 1.4);
+      box(2.45, 0.14, 3.2, trim, 0, 1.1, 0.25, g);
+      ell(body, 0, 2.75, 0.8, 0.8, 0.5, 1.5);
+      cyl(0.32, 0.12, 5.2, body, 0, 1.9, 3.9, 'z');
+      box(0.12, 1.6, 1.0, trim, 0, 2.6, 6.3, g); box(2.0, 0.08, 0.6, body, 0, 2.0, 5.9, g);
+      skids(1.1, 3.9, 0.12, 0.1, [-0.9, 1.0]); box(2.2, 0.08, 0.1, dark, 0, 0.55, -0.8, g); box(2.2, 0.08, 0.1, dark, 0, 0.55, 1.0, g);
+      fan = true; tailY = 2.5; seat = { y: 1.4, z: -0.75 }; blades = 3; rr = 5.0;
+    } else if (st === 'rescue') {
+      ell(body, 0, 1.75, 0.0, 1.25, 1.2, 2.2);
+      box(2.4, 1.7, 2.2, body, 0, 1.9, 1.5, g);
+      ell(GLASS, 0, 1.95, -1.2, 1.1, 1.0, 1.35);
+      box(0.06, 1.0, 1.5, trim, 1.22, 1.9, 1.5, g); box(0.06, 1.0, 1.5, trim, -1.22, 1.9, 1.5, g);   // sliding doors
+      box(2.5, 0.2, 4.2, trim, 0, 1.05, 0.9, g);
+      box(1.6, 0.14, 0.4, paint(0xff2b2b), 0, 3.0, -0.1, g); box(0.5, 0.18, 0.4, paint(0x2b6bff), 0.5, 3.06, -0.1, g); box(0.5, 0.18, 0.4, paint(0xff2b2b), -0.5, 3.06, -0.1, g);   // light bar
+      cyl(0.3, 0.12, 4.4, body, 0, 2.0, 4.6, 'z');
+      box(0.12, 1.7, 1.0, trim, 0, 2.8, 6.3, g); box(1.9, 0.08, 0.6, body, 0, 2.1, 6.0, g);
+      for (const sx of [-1, 1]) { cyl(0.28, 0.28, 4.6, paint(0xffb703), sx * 1.4, 0.35, 0.4, 'z'); for (const z of [-0.8, 1.6]) box(0.1, 0.9, 0.1, dark, sx * 1.15, 0.8, z, g); }
+      seat = { y: 1.45, z: -0.8 }; blades = 4; rr = 5.2; tailY = 2.6;
+    } else if (st === 'vip') {
+      ell(body, 0, 1.6, 0.4, 1.1, 1.0, 3.0);
+      ell(GLASS, 0, 1.8, -1.5, 0.95, 0.85, 1.6);
+      box(2.12, 0.12, 5.2, trim, 0, 1.2, 0.4, g);
+      for (const sx of [-1, 1]) box(0.05, 0.5, 3.2, GLASS, sx * 1.12, 1.9, 0.6, g);
+      ell(body, 0, 2.6, 1.2, 0.8, 0.45, 1.6);
+      cyl(0.28, 0.1, 4.6, body, 0, 1.95, 4.3, 'z');
+      box(0.1, 1.9, 1.1, trim, 0, 2.8, 6.3, g); box(2.2, 0.07, 0.6, trim, 0, 2.0, 6.0, g);
+      for (const [x, z] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 1.7], [0.9, 1.7]]) { cyl(0.3, 0.3, 0.2, dark, x, 0.35, z, 'x'); box(0.08, 0.7, 0.08, dark, x * 0.9, 0.7, z, g); }
+      seat = { y: 1.4, z: -1.2 }; blades = 5; rr = 5.2; tailY = 2.7;
+    } else if (st === 'hawk') {
+      box(2.5, 1.9, 4.6, body, 0, 1.75, 0.5, g);
+      ell(body, 0, 1.7, -2.0, 1.25, 0.95, 1.3);
+      ell(GLASS, 0, 2.0, -2.0, 1.12, 0.6, 1.1);
+      for (const sx of [-1, 1]) { box(0.06, 0.6, 1.0, GLASS, sx * 1.26, 2.2, -0.2, g); box(0.06, 0.6, 1.0, GLASS, sx * 1.26, 2.2, 1.0, g); cyl(0.4, 0.4, 2.2, steel, sx * 0.75, 2.9, 1.0, 'z'); }
+      cyl(0.3, 0.18, 4.6, body, 0, 2.05, 4.1, 'z');
+      box(0.14, 2.0, 1.2, body, 0, 3.0, 6.0, g).rotation.x = -0.35;
+      box(2.4, 0.08, 0.6, body, 0, 2.2, 5.9, g);
+      for (const sx of [-1, 1]) { box(0.2, 0.2, 1.6, trim, sx * 1.6, 1.2, 0.3, g); box(0.1, 0.1, 1.4, dark, sx * 1.35, 1.2, 0.3, g); cyl(0.28, 0.28, 1.2, paint(0x3a4426), sx * 1.7, 0.95, 0.3, 'z'); cyl(0.3, 0.3, 0.3, dark, sx * 1.2, 0.3, 0.2, 'x'); box(0.07, 0.9, 0.07, dark, sx * 1.2, 0.8, 0.2, g); }
+      cyl(0.2, 0.2, 0.3, dark, 0, 0.3, 5.2, 'x'); box(0.07, 0.9, 0.07, dark, 0, 0.8, 4.4, g);
+      seat = { y: 1.5, z: -1.4 }; blades = 4; rr = 5.4; tailY = 3.0;
+    } else {   // apache
+      ell(body, 0, 1.5, 0.7, 0.85, 0.85, 3.0);
+      ell(GLASS, 0, 2.0, -1.9, 0.7, 0.55, 1.0); ell(GLASS, 0, 2.4, -0.55, 0.7, 0.6, 1.1);
+      ell(body, 0, 1.2, -2.6, 0.7, 0.55, 1.2);
+      cyl(0.09, 0.09, 1.2, dark, 0, 0.75, -3.4, 'z');
+      for (const sx of [-1, 1]) {
+        ell(steel, sx * 0.95, 2.35, 1.6, 0.45, 0.45, 1.4);
+        box(2.4, 0.12, 0.9, body, sx * 1.9, 1.55, 0.8, g);
+        for (const k of [0, 1]) cyl(0.18, 0.18, 1.7, paint(0x20241a), sx * (1.3 + k * 1.2), 1.35, 0.9, 'z');
+      }
+      cyl(0.22, 0.1, 4.6, body, 0, 2.0, 4.3, 'z');
+      box(0.12, 1.8, 1.0, body, 0, 2.9, 6.2, g); box(2.6, 0.08, 0.6, body, 0, 2.15, 5.9, g);
+      cyl(0.2, 0.2, 0.3, dark, 0, 0.35, 4.8, 'x'); box(0.08, 0.7, 0.08, dark, 0, 0.7, 4.8, g);
+      for (const sx of [-1, 1]) { cyl(0.28, 0.28, 0.3, dark, sx * 0.95, 0.3, -0.6, 'x'); box(0.08, 0.9, 0.08, dark, sx * 0.9, 0.8, -0.6, g); }
+      seat = { y: 1.55, z: -1.7 }; blades = 4; rr = 5.6; tailY = 2.9;
+    }
+    cyl(0.16, 0.2, 0.9, dark, 0, mastY - 0.5, mz, 'y');
+    const main = new THREE.Group(); main.position.set(0, mastY, mz); g.add(main);
+    for (let i = 0; i < blades; i++) { const b = box(rr * 2 / (blades > 2 ? 1.15 : 1), 0.05, 0.4, dark, 0, 0, 0, main); b.rotation.y = i * Math.PI / blades; }
+    box(0.6, 0.2, 0.6, dark, 0, 0, 0, main);
+    const tail = new THREE.Group(); tail.position.set(0.25, tailY, tailZ); g.add(tail);
+    if (fan) { const ring = put(tail, new THREE.TorusGeometry(0.75, 0.1, 6, 16).rotateY(Math.PI / 2), dark, 0, 0, 0); ring.position.x = -0.25; }
+    for (let i = 0; i < (fan ? 5 : 2); i++) { const b = box(0.04, fan ? 1.3 : 1.7, 0.2, dark, 0, 0, 0, tail); b.rotation.x = i * (fan ? Math.PI / 5 : Math.PI / 2); }
+    if (!st) badge(g, 1.18, 1.55, 0.6, 'side', true);
+    return { mesh: g, wheels: [], fronts: [], blink: [], seat, wr: 1, rotors: { main, tail } };
+  }
   function buildHeli(s, col) {
+    if (s.style) return buildHeliStyled(s, col);
     const g = new THREE.Group();
     const body = paint(col), dark = mat(0x23262c), stripe = paint(s.stripe || 0x1d4fa8);
     const fus = put(g, new THREE.SphereGeometry(1, 18, 12), body, 0, 1.55, 0.2); fus.scale.set(1.15, 1.05, 2.5);
