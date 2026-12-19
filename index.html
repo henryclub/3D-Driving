@@ -490,7 +490,7 @@
     <div class="notch"></div>
     <div class="status"><span id="clock">9:41</span><span id="phoneModel">AZARR 5G</span></div>
 
-    <div class="pane" id="pane-dialer">
+    <div class="pane" id="pane-dialer" hidden>
       <div class="display" id="dialDisplay"></div>
       <div class="dial-name" id="dialName">Find vehicle numbers in the Garage tab</div>
       <div class="keypad" id="keypad">
@@ -508,7 +508,7 @@
       <div class="scroll" id="codeList"></div>
     </div>
 
-    <div class="pane" id="pane-missions" hidden>
+    <div class="pane" id="pane-missions">
       <h2>Missions</h2>
       <p>Finish jobs around the city to earn cash. Beat the clock for a bonus.</p>
       <div class="scroll" id="missionList"></div>
@@ -516,7 +516,7 @@
 
     <div class="pane" id="pane-store" hidden>
       <h2>Phone Store</h2>
-      <p>Buy a new phone. Better phones get your vehicle to you faster.</p>
+      <p>Buy a new phone.</p>
       <div class="scroll" id="storeList"></div>
     </div>
 
@@ -542,7 +542,7 @@
       </div>
       <p id="homeInfo">Home is 0 m away.</p>
       <button class="big-btn" id="goHome">Take me home</button>
-      <button class="big-btn ghost" id="clearCars">Send called vehicles back</button>
+      <button class="big-btn ghost" id="clearCars" hidden>Send called vehicles back</button>
       <button class="toggle" id="nightToggle" aria-pressed="false">Night mode <span class="sw2"></span></button>
       <button class="toggle" id="soundToggle" aria-pressed="true">Sound <span class="sw2"></span></button>
       <h2 style="margin-top:10px">Outfit</h2>
@@ -578,12 +578,12 @@
           <p>Tap the minimap (or press <kbd>B</kbd>) to open the big map with every place named. Search a place and tap it to set your destination: a pink beam shows it in the world and the minimap points to it. The Tesla FLY map shows the names too.</p>
         </section>
         <section>
-          <h3>Calling a vehicle</h3>
-          <p>Open the <b>Garage</b> tab to see every vehicle and its number, such as 1101 for the Toyota Fortuner or 1301 for the Lamborghini Huracán. The fastest is the Koenigsegg Jesko (1306): 1990 km/h, over 2100 km/h on nitro. Like every car it now takes damage when it crashes or is shot: dents, broken lights, cracked glass, doors and bonnet that fly off. The mechanic next to your home repairs and modifies it. Tap a vehicle, or type its number in the <b>Dialer</b> and press <b>Call</b>. It drops in right beside you. You can have up to 8 called vehicles at once.</p>
+          <h3>Buying cars</h3>
+          <p>Cars are sold at <b>Dubai Motor City</b>, the showroom row west of your villa: Lamborghini, Ferrari, Bugatti and Koenigsegg, Rolls-Royce, Mercedes-Benz, BMW, Porsche, Tesla, Land Rover, Audi, Toyota and Ford, Indian Motors and a superbike showroom. Walk up to a car to see its name and price, then buy it. A car you buy waits outside the showroom and is parked at your villa from then on. At home, the <b>My garage</b> board by the drive lets you choose which of your cars wait on the drive.</p>
         </section>
         <section>
           <h3>Tesla Roadster (flying car)</h3>
-          <p>Call <b>1307</b>. On the ground it reaches <b>10,000 km/h</b>. It takes damage like any car when it crashes or is shot (never while it flies), and the mechanic next to your home repairs it.</p>
+          <p>Buy it at the Tesla showroom in Dubai Motor City. On the ground it reaches <b>10,000 km/h</b>. It takes damage like any car when it crashes or is shot (never while it flies), and the mechanic next to your home repairs it.</p>
           <dl>
             <dt>FLY</dt><dd>Tap <b>FLY</b> (or press <kbd>G</kbd>) to open the map. Put your finger on your car and drag a green dotted line to any spot, then let go. The Roadster lifts off on its thrusters, flies there at 2,000 km/h and lands on that exact spot. Drop the line on a building to land on its roof.</dd>
             <dt>CLIMB</dt><dd>Drive right up to a building wall and <b>CLIMB</b> appears (or press <kbd>V</kbd>). The car drives straight up the wall and onto the roof. You can drive around the roof, then use FLY to come down.</dd>
@@ -603,7 +603,7 @@
         </section>
         <section>
           <h3>Helicopter</h3>
-          <p>Call <b>6001</b>, or climb into the one on your garage roof. Hold <kbd>Space</kbd> to rise, <kbd>Shift</kbd> to go down, <kbd>W</kbd> to fly forward and <kbd>A</kbd> <kbd>D</kbd> to turn. You can land on roofs and on the helipad of the Burj Al Arab. Land on the street to get out.</p>
+          <p>Climb into the one on your garage roof. Hold <kbd>Space</kbd> to rise, <kbd>Shift</kbd> to go down, <kbd>W</kbd> to fly forward and <kbd>A</kbd> <kbd>D</kbd> to turn. You can land on roofs and on the helipad of the Burj Al Arab. Land on the street to get out.</p>
         </section>
         <section>
           <h3>Stealing a car</h3>
@@ -659,9 +659,7 @@
     </div>
 
     <nav class="tabs six" id="tabs">
-      <button data-tab="dialer" class="on">Dialer</button>
-      <button data-tab="garage">Garage</button>
-      <button data-tab="missions">Missions</button>
+      <button data-tab="missions" class="on">Missions</button>
       <button data-tab="store">Store</button>
       <button data-tab="travel">Travel</button>
       <button data-tab="bag">Bag</button>
@@ -4434,7 +4432,7 @@
     if (n === 'car') return current.spec.kind === 'car';
     return current.spec.num === n;
   }
-  const needText = (n) => n === 'car' ? 'Get in a car' : n === 'vehicle' ? 'Get on a vehicle' : 'You need the ' + byNum.get(n).name + ' (call ' + n + ')';
+  const needText = (n) => n === 'car' ? 'Get in a car' : n === 'vehicle' ? 'Get on a vehicle' : 'You need the ' + byNum.get(n).name;
 
   let mission = null;
   const marker = (() => {
@@ -4493,7 +4491,7 @@
       const v = createVehicle(byNum.get('1302'), p.x, p.z, p.alongZ ? 0 : Math.PI / 2, { called: true });
       v.mission = true;
       m.steps.push({ text: 'Find the Ferrari F8 and get in', vehicle: v, color: 0x3ccf7a, done: 'Nice ride. Now get it home in one piece.' });
-      m.steps.push({ text: 'Park it in your driveway', p: { x: -19, z: -15.5 }, stop: true, r: 4, color: 0xffc93c });
+      m.steps.push({ text: 'Park it in your driveway', p: { x: -15.5, z: -25 }, stop: true, r: 4, color: 0xffc93c });
       m.timed = false;
     }
     if (def.give && !meetsNeed(def.needs)) deliver(byNum.get(def.give));
@@ -5728,6 +5726,436 @@
   const phoneBigPicFront = phoneBigPic;
   phoneBigPic = (p) => phoneBigPicFront(p) + '<span class="ppb" style="width:32px;height:62px;border-radius:' + Math.max(5, Math.round(p.corner / 3.4)) + 'px;border-color:' + p.frame + ';background:' + backBg(p) + '">' + backHTML(p) + '</span>';
   // </PHONEBACK>
+  // <SHOWROOM>
+  // ================= Dubai Motor City: one glass showroom per brand, buying cars, the cars you own =================
+  // Showrooms line the road through the chunks at cz = 2, cx = -8 .. -5 (west of home). Each lot holds one brand.
+  // Cars are bought there; your villa only parks the cars you own (save.owned).
+  save.owned = Array.isArray(save.owned) ? save.owned : ['1101', '1306', '2003', '6001'];
+  const SR_CZ = 2, SR_CX0 = -8, SR_CX1 = -5;
+  const PRICE = {
+    1301: 1050000, 1401: 1100000, 1402: 1800000, 1403: 2300000, 1404: 650000,
+    1104: 950000, 1202: 650000, 1411: 700000, 1412: 230000,
+    1201: 520000, 1204: 380000, 1421: 420000, 1422: 550000, 1423: 500000,
+    1431: 2200000, 1432: 1500000, 1433: 1800000, 1434: 1400000,
+    1307: 900000, 1441: 380000, 1442: 420000, 1443: 400000,
+    1302: 1200000, 1451: 2000000, 1452: 900000, 1453: 1600000,
+    1303: 600000, 1461: 450000, 1462: 550000, 1463: 520000,
+    1105: 750000, 1471: 550000, 1472: 400000, 1473: 320000,
+    1203: 260000, 1481: 700000, 1482: 330000, 1483: 560000,
+    1305: 12500000, 1306: 13000000, 1491: 7000000, 1492: 22000000,
+    1101: 180000, 1106: 350000, 1005: 140000, 1304: 230000,
+    1102: 95000, 1103: 110000, 1004: 75000, 1001: 55000, 1003: 85000, 1002: 110000,
+    2001: 4500, 2002: 5500, 2003: 15000, 2004: 22000, 2005: 75000, 2006: 85000, 2007: 9000,
+  };
+  // brand boards: background, text colour, the name, a small line under it, and a simple mark drawn on a canvas
+  const BRANDS = [
+    { id: 'lambo', title: 'Lamborghini', name: 'LAMBORGHINI', sub: 'AUTOMOBILI · DUBAI', bg: '#0b0b0d', fg: '#d8b24a', mark: 'shield', wall: 0x1a1a1d, cars: ['1301', '1401', '1402', '1403', '1404'] },
+    { id: 'ferrari', title: 'Ferrari', name: 'Ferrari', sub: 'MARANELLO · DUBAI', bg: '#c8102e', fg: '#ffd51e', mark: 'horse', wall: 0xa50d25, cars: ['1302', '1451', '1452', '1453'] },
+    { id: 'hyper', title: 'Bugatti and Koenigsegg', name: 'BUGATTI · KOENIGSEGG', sub: 'HYPERCARS', bg: '#0f1d3a', fg: '#ffffff', mark: 'macaron', wall: 0x14244a, cars: ['1305', '1306', '1491', '1492'] },
+    { id: 'rolls', title: 'Rolls-Royce', name: 'ROLLS-ROYCE', sub: 'MOTOR CARS · DUBAI', bg: '#101014', fg: '#d9dbe0', mark: 'rr', wall: 0x2a1f3d, cars: ['1431', '1432', '1433', '1434'] },
+    { id: 'merc', title: 'Mercedes-Benz', name: 'MERCEDES-BENZ', sub: 'GARGASH · DUBAI', bg: '#0c0c0e', fg: '#e3e6ea', mark: 'star', wall: 0x1c1f24, cars: ['1104', '1202', '1411', '1412'] },
+    { id: 'bmw', title: 'BMW', name: 'BMW', sub: 'SHEER DRIVING PLEASURE', bg: '#f4f6f8', fg: '#1b1d22', mark: 'roundel', wall: 0x1d4fa8, cars: ['1201', '1204', '1421', '1422', '1423'] },
+    { id: 'porsche', title: 'Porsche', name: 'PORSCHE', sub: 'CENTRE DUBAI', bg: '#0e0e10', fg: '#e0b960', mark: 'crest', wall: 0x2a2a2e, cars: ['1303', '1461', '1462', '1463'] },
+    { id: 'tesla', title: 'Tesla', name: 'T E S L A', sub: 'SHOWROOM · CHARGING', bg: '#f6f6f6', fg: '#1b1b1f', mark: 'tesla', wall: 0xc81e2a, cars: ['1307', '1441', '1442', '1443'] },
+    { id: 'landrover', title: 'Land Rover', name: 'LAND ROVER', sub: 'RANGE ROVER · DEFENDER', bg: '#0b3b2a', fg: '#ffffff', mark: 'oval', wall: 0x0b3b2a, cars: ['1105', '1471', '1472', '1473'] },
+    { id: 'audi', title: 'Audi', name: 'AUDI', sub: 'VORSPRUNG DURCH TECHNIK', bg: '#0d0d0f', fg: '#e6e8ec', mark: 'rings', wall: 0xb3141d, cars: ['1203', '1481', '1482', '1483'] },
+    { id: 'toyota', title: 'Toyota and Ford', name: 'TOYOTA · FORD', sub: 'AL-FUTTAIM MOTORS', bg: '#eb0a1e', fg: '#ffffff', mark: 'toyota', wall: 0x1a3d8f, cars: ['1101', '1106', '1005', '1304'] },
+    { id: 'indian', title: 'Indian Motors', name: 'INDIAN MOTORS', sub: 'MAHINDRA · TATA · MARUTI · HYUNDAI · HONDA', bg: '#14213d', fg: '#ffffff', mark: 'tricolor', wall: 0xf29a2e, cars: ['1102', '1103', '1004', '1001', '1003', '1002'] },
+    { id: 'bikes', title: 'Superbike', name: 'SUPERBIKES', sub: 'BIKES AND SCOOTERS', bg: '#ff6a00', fg: '#111111', mark: 'wheel', wall: 0x1a1a1d, cars: ['2001', '2002', '2003', '2004', '2005', '2006', '2007'] },
+  ];
+  // which lot gets which showroom ([cx, sx, sz] in the cz = 2 row); the remaining lots are the Motor City plaza
+  const SR_LOTS = [
+    ['plaza', -5, 1, -1], ['lambo', -5, 1, 1], ['ferrari', -5, -1, -1], ['hyper', -5, -1, 1],
+    ['rolls', -6, 1, -1], ['merc', -6, 1, 1], ['bmw', -6, -1, -1], ['porsche', -6, -1, 1],
+    ['tesla', -7, 1, -1], ['landrover', -7, 1, 1], ['audi', -7, -1, -1], ['toyota', -7, -1, 1],
+    ['indian', -8, 1, -1], ['bikes', -8, 1, 1], ['park', -8, -1, -1], ['park', -8, -1, 1],
+  ];
+  const brandById = new Map(BRANDS.map((b) => [b.id, b]));
+  const SR_W = 26, SR_D = 20, SR_H = 8;
+  // a showroom's local frame: u along x, w toward the road (front); world = lot centre + (u, -sz * w)
+  const srFrame = (cx, sx, sz) => ({ wx: cx * CH + sx * 25.5, wz: SR_CZ * CH + sz * 25.5, sx, sz });
+  const srWorld = (f, u, w) => [f.wx + u, f.wz - f.sz * w];
+  const srLocal = (f, u, w) => [f.sx * 25.5 + u, f.sz * 25.5 - f.sz * w];
+  // display layout: positions (u, w) for n cars, and a turn so they face the glass at an angle
+  function srSlots(n, bikes) {
+    if (bikes) return [[-9, -5], [-3, -5], [3, -5], [9, -5], [-8, 3], [0, 3.5], [8, 3]].slice(0, n);
+    if (n <= 3) return [[-8, -1], [0, -2], [8, -1]].slice(0, n);
+    if (n === 4) return [[-7, -4.5], [7, -4.5], [-7, 4], [7, 4]];
+    if (n === 5) return [[-8.5, -4.5], [0, -5], [8.5, -4.5], [-6.5, 4], [6.5, 4]];
+    return [[-8.5, -4.5], [0, -5], [8.5, -4.5], [-8.5, 4], [8.5, 4], [0, 3]].slice(0, n);
+  }
+  // every car on display, in world coordinates, for the hint and the buy action
+  const SHOW_CARS = [], SHOWROOMS = [];
+  for (const [id, cx, sx, sz] of SR_LOTS) {
+    const b = brandById.get(id); if (!b) continue;
+    const f = srFrame(cx, sx, sz), nums = b.cars, bikes = id === 'bikes';
+    const [ex, ez] = srWorld(f, 0, 21.5);
+    const room = { brand: b, f, cx, sx, sz, exit: { x: ex, z: ez }, cars: [] };
+    srSlots(nums.length, bikes).forEach(([u, w], i) => {
+      const [x, z] = srWorld(f, u, w);
+      const c = { num: nums[i], brand: b, room, x, z, u, w, r: bikes ? 2.6 : 4.4 };
+      room.cars.push(c); SHOW_CARS.push(c);
+    });
+    const [px, pz] = srWorld(f, 0, 0);
+    room.x = px; room.z = pz;
+    SHOWROOMS.push(room);
+  }
+  const showSpec = (c) => byNum.get(c.num) || null;
+  const showPrice = (num) => PRICE[num] || 250000;
+
+  // ---- canvas boards ----
+  function drawMark(g, b, x, y, s) {
+    g.save(); g.translate(x, y);
+    const fg = b.fg;
+    switch (b.mark) {
+      case 'shield':
+        g.fillStyle = fg; g.beginPath(); g.moveTo(-s * 0.42, -s * 0.48); g.lineTo(s * 0.42, -s * 0.48); g.lineTo(s * 0.42, s * 0.05); g.quadraticCurveTo(s * 0.4, s * 0.38, 0, s * 0.52); g.quadraticCurveTo(-s * 0.4, s * 0.38, -s * 0.42, s * 0.05); g.closePath(); g.fill();
+        g.fillStyle = b.bg; g.font = 'bold ' + Math.round(s * 0.5) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('L', 0, 0); break;
+      case 'horse':
+        g.fillStyle = '#ffd51e'; g.fillRect(-s * 0.34, -s * 0.48, s * 0.68, s * 0.9);
+        g.fillStyle = '#009246'; g.fillRect(-s * 0.34, -s * 0.48, s * 0.23, s * 0.1); g.fillStyle = '#ffffff'; g.fillRect(-s * 0.11, -s * 0.48, s * 0.22, s * 0.1); g.fillStyle = '#ce2b37'; g.fillRect(s * 0.11, -s * 0.48, s * 0.23, s * 0.1);
+        g.fillStyle = '#111'; g.font = 'italic bold ' + Math.round(s * 0.5) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('F', 0, s * 0.08); break;
+      case 'macaron':
+        g.fillStyle = '#c8102e'; g.beginPath(); g.ellipse(0, 0, s * 0.5, s * 0.32, 0, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#ffffff'; g.lineWidth = s * 0.04; g.stroke();
+        g.fillStyle = '#fff'; g.font = 'bold ' + Math.round(s * 0.18) + 'px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('EB', 0, 0); break;
+      case 'rr':
+        g.fillStyle = '#d9dbe0'; g.fillRect(-s * 0.32, -s * 0.42, s * 0.64, s * 0.84); g.fillStyle = '#101014'; g.fillRect(-s * 0.26, -s * 0.36, s * 0.52, s * 0.72);
+        g.fillStyle = '#d9dbe0'; g.font = 'bold ' + Math.round(s * 0.38) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('R', -s * 0.06, -s * 0.07); g.fillText('R', s * 0.06, s * 0.12); break;
+      case 'star':
+        g.strokeStyle = fg; g.lineWidth = s * 0.06; g.beginPath(); g.arc(0, 0, s * 0.44, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = fg;
+        for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 3; g.beginPath(); g.moveTo(Math.cos(a) * s * 0.42, Math.sin(a) * s * 0.42); g.lineTo(Math.cos(a + 1.75) * s * 0.07, Math.sin(a + 1.75) * s * 0.07); g.lineTo(Math.cos(a - 1.75) * s * 0.07, Math.sin(a - 1.75) * s * 0.07); g.closePath(); g.fill(); }
+        break;
+      case 'roundel':
+        g.fillStyle = '#111'; g.beginPath(); g.arc(0, 0, s * 0.48, 0, Math.PI * 2); g.fill();
+        for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#1c69d4'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, s * 0.3, -Math.PI / 2 + i * Math.PI / 2, i * Math.PI / 2); g.closePath(); g.fill(); }
+        g.fillStyle = '#fff'; g.font = 'bold ' + Math.round(s * 0.12) + 'px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('B   M   W', 0, -s * 0.39); break;
+      case 'crest':
+        g.fillStyle = '#d8b24a'; g.beginPath(); g.moveTo(-s * 0.36, -s * 0.46); g.lineTo(s * 0.36, -s * 0.46); g.lineTo(s * 0.36, s * 0.1); g.quadraticCurveTo(s * 0.3, s * 0.42, 0, s * 0.5); g.quadraticCurveTo(-s * 0.3, s * 0.42, -s * 0.36, s * 0.1); g.closePath(); g.fill();
+        g.fillStyle = '#c8102e'; g.fillRect(-s * 0.3, -s * 0.2, s * 0.24, s * 0.08); g.fillRect(s * 0.06, s * 0.05, s * 0.24, s * 0.08);
+        g.fillStyle = '#111'; g.fillRect(-s * 0.3, s * 0.05, s * 0.24, s * 0.08); g.fillRect(s * 0.06, -s * 0.2, s * 0.24, s * 0.08); break;
+      case 'tesla':
+        g.fillStyle = '#e31937'; g.beginPath(); g.moveTo(-s * 0.42, -s * 0.36); g.quadraticCurveTo(0, -s * 0.5, s * 0.42, -s * 0.36); g.lineTo(s * 0.38, -s * 0.26); g.quadraticCurveTo(0, -s * 0.36, -s * 0.38, -s * 0.26); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(-s * 0.08, -s * 0.28); g.lineTo(s * 0.08, -s * 0.28); g.lineTo(s * 0.03, s * 0.5); g.lineTo(-s * 0.03, s * 0.5); g.closePath(); g.fill(); break;
+      case 'oval':
+        g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(0, 0, s * 0.5, s * 0.28, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#0b3b2a'; g.beginPath(); g.ellipse(0, 0, s * 0.45, s * 0.23, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#fff'; g.font = 'bold ' + Math.round(s * 0.13) + 'px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('LAND ROVER', 0, 0); break;
+      case 'rings':
+        g.strokeStyle = '#d9dce2'; g.lineWidth = s * 0.05;
+        for (let i = 0; i < 4; i++) { g.beginPath(); g.arc((i - 1.5) * s * 0.24, 0, s * 0.16, 0, Math.PI * 2); g.stroke(); }
+        break;
+      case 'toyota':
+        g.strokeStyle = '#ffffff'; g.lineWidth = s * 0.05;
+        g.beginPath(); g.ellipse(-s * 0.2, 0, s * 0.3, s * 0.2, 0, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.ellipse(-s * 0.2, -s * 0.06, s * 0.16, s * 0.08, 0, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = '#003478'; g.beginPath(); g.ellipse(s * 0.32, 0, s * 0.2, s * 0.12, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#fff'; g.font = 'italic bold ' + Math.round(s * 0.11) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Ford', s * 0.32, 0); break;
+      case 'tricolor':
+        g.fillStyle = '#ff9933'; g.fillRect(-s * 0.45, -s * 0.3, s * 0.9, s * 0.2);
+        g.fillStyle = '#ffffff'; g.fillRect(-s * 0.45, -s * 0.1, s * 0.9, s * 0.2);
+        g.fillStyle = '#138808'; g.fillRect(-s * 0.45, s * 0.1, s * 0.9, s * 0.2);
+        g.strokeStyle = '#000080'; g.lineWidth = s * 0.025; g.beginPath(); g.arc(0, 0, s * 0.08, 0, Math.PI * 2); g.stroke(); break;
+      case 'wheel':
+        g.strokeStyle = '#111'; g.lineWidth = s * 0.07; g.beginPath(); g.arc(0, 0, s * 0.4, 0, Math.PI * 2); g.stroke();
+        g.lineWidth = s * 0.03; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * s * 0.38, Math.sin(a) * s * 0.38); g.stroke(); }
+        break;
+    }
+    g.restore();
+  }
+  const boardCache = new Map();
+  function brandBoardMat(b) {
+    if (boardCache.has(b.id)) return boardCache.get(b.id);
+    const W = 1024, H = 200;
+    const t = canvasTex(W, H, (g) => {
+      g.fillStyle = b.bg; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(0, H - 14, W, 14);
+      drawMark(g, b, 110, H / 2, 160);
+      g.fillStyle = b.fg; g.textAlign = 'left'; g.textBaseline = 'middle';
+      const big = b.name.length > 14 ? 62 : 84;
+      g.font = (b.id === 'ferrari' ? 'italic bold ' : 'bold ') + big + 'px "Arial Black", Arial, sans-serif';
+      g.fillText(b.name, 220, H / 2 - 18, W - 250);
+      g.font = 'bold 26px Arial, sans-serif'; g.globalAlpha = 0.8; g.fillText(b.sub, 224, H / 2 + 48, W - 250); g.globalAlpha = 1;
+    });
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    const m = new THREE.MeshBasicMaterial({ map: t });
+    boardCache.set(b.id, m);
+    return m;
+  }
+  function priceBoardMat(num) {
+    const k = 'p' + num;
+    if (boardCache.has(k)) return boardCache.get(k);
+    const s = byNum.get(num), W = 512, H = 176;
+    const t = canvasTex(W, H, (g) => {
+      g.fillStyle = '#101318'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#e8c76a'; g.fillRect(0, 0, 10, H);
+      g.fillStyle = '#ffffff'; g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.font = 'bold 40px Arial, sans-serif'; g.fillText(s ? s.name : num, 30, 52, W - 50);
+      g.fillStyle = '#3ccf7a'; g.font = 'bold 46px "Arial Black", Arial, sans-serif'; g.fillText(fmtMoney(showPrice(num)), 30, 118, W - 50);
+    });
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    const m = new THREE.MeshBasicMaterial({ map: t });
+    boardCache.set(k, m);
+    return m;
+  }
+
+  // ---- the chunks of the showroom row ----
+  const SR_GLASS = new THREE.MeshPhongMaterial({ color: 0xbfe0f0, transparent: true, opacity: 0.22, shininess: 120, specular: 0xffffff, depthWrite: false });
+  const SR_FLOOR = new THREE.MeshPhongMaterial({ color: 0xe4e5e8, shininess: 110, specular: 0x9a9a9a });
+  const SR_FRAME = mat(0x2b2e34), SR_ROOF = mat(0xeeeeec), SR_LIGHT = new THREE.MeshBasicMaterial({ color: 0xfff8e6 });
+  const SR_POD = new THREE.MeshPhongMaterial({ color: 0x2b2e34, shininess: 100, specular: 0x888888 });
+  const srIsRow = (cx, cz) => WORLD.id === 'dubai' && cz === SR_CZ && cx >= SR_CX0 && cx <= SR_CX1;
+  function showroomLots(cx) {
+    const lots = [];
+    for (const [id, lcx, sx, sz] of SR_LOTS) {
+      if (lcx !== cx) continue;
+      const lot = { sx, sz, ground: 'plaza', park: false, trees: [], buildings: [], deco: [], cols: [] };
+      lots.push(lot);
+      const f = { sx, sz };
+      const L = (u, w) => srLocal(f, u, w);
+      if (id === 'plaza' || id === 'park') {
+        lot.ground = 'plaza';
+        lot.deco.push(['showroom', id, sx, sz]);
+        for (const [u, w] of [[-10, -10], [10, -10], [-10, 9], [10, 9]]) lot.trees.push(L(u, w));
+        if (id === 'plaza') { const [x, z] = L(0, -2); lot.cols.push({ x, z, w: 1.4, d: 1.4, h: 12 }); }
+        continue;
+      }
+      lot.deco.push(['showroom', id, sx, sz]);
+      // walls: back, sides, front either side of the doors
+      const wall = (u0, u1, w0, w1) => { const [x0, z0] = L(u0, w0), [x1, z1] = L(u1, w1); lot.cols.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: Math.abs(x1 - x0) || 0.4, d: Math.abs(z1 - z0) || 0.4, h: SR_H }); };
+      wall(-SR_W / 2, SR_W / 2, -SR_D / 2, -SR_D / 2);
+      wall(-SR_W / 2, -SR_W / 2, -SR_D / 2, SR_D / 2); wall(SR_W / 2, SR_W / 2, -SR_D / 2, SR_D / 2);
+      wall(-SR_W / 2, -2.6, SR_D / 2, SR_D / 2); wall(2.6, SR_W / 2, SR_D / 2, SR_D / 2);
+      // a car on its podium is solid
+      const b = brandById.get(id), bikes = id === 'bikes';
+      srSlots(b.cars.length, bikes).forEach(([u, w]) => { const [x, z] = L(u, w), r = bikes ? 1.3 : 2.2; lot.cols.push({ x, z, w: r * 2, d: r * 2, h: 1.6 }); });
+      // the totem by the road
+      const [tx, tz] = L(SR_W / 2 + 0.2, SR_D / 2 + 3); lot.cols.push({ x: tx, z: tz, w: 1.2, d: 1.2, h: 9 });
+    }
+    return lots;
+  }
+  const chunkLayout0 = chunkLayout;
+  chunkLayout = function (cx, cz) {
+    if (!srIsRow(cx, cz)) return chunkLayout0(cx, cz);
+    const k = key(cx, cz);
+    if (layoutCache.has(k)) return layoutCache.get(k);
+    const lots = showroomLots(cx);
+    layoutCache.set(k, lots);
+    return lots;
+  };
+  // a display car: the real model, merged into the chunk with everything else (no lights, no flames)
+  function displayCar(g, num, x, z, ry, y) {
+    const s = byNum.get(num); if (!s) return;
+    const b = buildVehicle(s, s.color);
+    for (const arr of [b.flames, b.blink]) if (arr) for (const o of arr) if (o.parent) o.parent.remove(o);
+    b.mesh.traverse((o) => { o.userData.keep = false; });
+    b.mesh.position.set(x, y, z); b.mesh.rotation.y = ry;
+    g.add(b.mesh);
+  }
+  function buildShowroom(g, d) {
+    const [, id, sx, sz] = d, f = { sx, sz };
+    const L = (u, w) => srLocal(f, u, w);
+    const face = sz < 0 ? 0 : Math.PI;                 // signs face the road
+    if (id === 'plaza' || id === 'park') {
+      if (id === 'plaza') {
+        const [x, z] = L(0, -2);
+        box(1.2, 12, 1.2, SR_FRAME, x, 6, z, g);
+        const mc = labelMat('DUBAI MOTOR CITY', '#ffffff', '#12161f', 1024, 160, 82);
+        for (const r of [face, face + Math.PI]) { const [sx2, sz2] = [x + Math.sin(r) * 0.65, z + Math.cos(r) * 0.65]; sign(g, 9, 1.5, mc, sx2, 10.6, sz2, r); }
+        const sub = labelMat('SHOWROOM ROW', '#e8c76a', '#12161f', 512, 96, 52);
+        for (const r of [face, face + Math.PI]) { const [sx2, sz2] = [x + Math.sin(r) * 0.65, z + Math.cos(r) * 0.65]; sign(g, 5, 0.9, sub, sx2, 9.3, sz2, r); }
+        const [fx, fz] = L(0, 6);
+        put(g, new THREE.CylinderGeometry(4.2, 4.4, 0.6, 24), MAT.concreteL, fx, 0.3, fz);
+        put(g, new THREE.CylinderGeometry(3.8, 3.8, 0.1, 24), new THREE.MeshPhongMaterial({ color: 0x2f8fb0, shininess: 120 }), fx, 0.62, fz, 0, false);
+      } else {
+        for (let i = 0; i < 4; i++) { const [x, z] = L(-9 + i * 6, 0); plane(g, 0.2, 9, MAT.white, x, 0.03, z); }
+      }
+      return;
+    }
+    const b = brandById.get(id), bikes = id === 'bikes';
+    // floor, roof and ceiling lights
+    { const [x, z] = L(0, 0); plane(g, SR_W - 0.4, SR_D - 0.4, SR_FLOOR, x, 0.05, z); box(SR_W + 0.8, 0.6, SR_D + 0.8, SR_ROOF, x, SR_H + 0.3, z, g).castShadow = false; }
+    for (let i = 0; i < 3; i++) { const [x, z] = L(0, -6 + i * 6); box(SR_W - 4, 0.06, 0.5, SR_LIGHT, x, SR_H - 0.05, z, g); }
+    // back wall in the brand colour with the brand board on it
+    { const [x, z] = L(0, -SR_D / 2); box(SR_W, SR_H, 0.4, mat(b.wall), x, SR_H / 2, z, g); const [bx, bz] = L(0, -SR_D / 2 + 0.25); sign(g, 12, 2.3, brandBoardMat(b), bx, 5.6, bz, face); }
+    // glass sides and front with dark frames, doors in the middle of the front
+    for (const s2 of [-1, 1]) {
+      const [x, z] = L(s2 * SR_W / 2, 0); box(0.15, SR_H, SR_D, SR_GLASS, x, SR_H / 2, z, g).castShadow = false;
+      const [fx, fz] = L(s2 * (SR_W / 4 + 1.3), SR_D / 2); box(SR_W / 2 - 2.6, SR_H, 0.15, SR_GLASS, fx, SR_H / 2, fz, g).castShadow = false;
+      const [dx, dz] = L(s2 * 2.6, SR_D / 2); box(0.3, SR_H, 0.3, SR_FRAME, dx, SR_H / 2, dz, g);
+    }
+    for (let i = -3; i <= 3; i++) { const [x, z] = L(i * (SR_W / 6), SR_D / 2); if (Math.abs(i) > 0) box(0.25, SR_H, 0.25, SR_FRAME, x, SR_H / 2, z, g); }
+    for (const s2 of [-1, 1]) for (let i = -2; i <= 2; i++) { const [x, z] = L(s2 * SR_W / 2, i * (SR_D / 4)); box(0.25, SR_H, 0.25, SR_FRAME, x, SR_H / 2, z, g); }
+    { const [x, z] = L(0, SR_D / 2); box(6, 0.4, 0.4, SR_FRAME, x, 3.6, z, g); }
+    // the big brand board over the glass front, and a totem by the road
+    { const [x, z] = L(0, SR_D / 2 + 0.45); sign(g, 18, 3.4, brandBoardMat(b), x, SR_H + 1.9, z, face); box(18.4, 3.8, 0.3, SR_FRAME, x, SR_H + 1.9, L(0, SR_D / 2 + 0.25)[1], g); }
+    {
+      const [tx, tz] = L(SR_W / 2 + 0.2, SR_D / 2 + 3);
+      box(1.2, 9, 1.2, SR_FRAME, tx, 4.5, tz, g);
+      for (const r of [face, face + Math.PI]) sign(g, 5.2, 1.0, brandBoardMat(b), tx + Math.sin(r) * 0.62, 7.6, tz + Math.cos(r) * 0.62, r);
+    }
+    // the cars, each on a podium with its name and price
+    srSlots(b.cars.length, bikes).forEach(([u, w], i) => {
+      const num = b.cars[i], s = byNum.get(num);
+      const [x, z] = L(u, w);
+      put(g, new THREE.CylinderGeometry(bikes ? 1.3 : 2.9, bikes ? 1.4 : 3.0, 0.24, 28), SR_POD, x, 0.12, z, 0, false);
+      if (!s) return;
+      const turn = (u < 0 ? 0.55 : u > 0 ? -0.55 : 0) + (sz < 0 ? Math.PI : 0);
+      displayCar(g, num, x, z, turn + Math.PI / 2, 0.24);
+      const [px, pz] = L(u + (u < 0 ? 2.6 : u > 0 ? -2.6 : 3.2), w + (bikes ? 1.6 : 3.1));
+      box(0.08, 1.0, 0.08, SR_FRAME, px, 0.5, pz, g);
+      sign(g, 2.4, 0.82, priceBoardMat(num), px, 1.3, pz + (sz < 0 ? 0.05 : -0.05), face);
+    });
+  }
+  const buildDeco0 = buildDeco;
+  buildDeco = function (g, d) { if (d[0] === 'showroom') { buildShowroom(g, d); return; } buildDeco0(g, d); };
+
+  // ---- walking up to a car: name, price, buy ----
+  function nearShowCar(x, z) {
+    if (WORLD.id !== 'dubai' || z < SR_CZ * CH - 40 || z > SR_CZ * CH + 40) return null;
+    let best = null, bd = Infinity;
+    for (const c of SHOW_CARS) {
+      if (!showSpec(c)) continue;
+      const d = Math.hypot(x - c.x, z - c.z);
+      if (d < c.r && d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+  const owns = (num) => save.owned.includes(num);
+  function showHint(c) {
+    const s = showSpec(c);
+    return s.name + ' · ' + fmtMoney(showPrice(c.num)) + (owns(c.num) ? ' · you own it' : ' · buy it');
+  }
+  function openBuy(c) {
+    const s = showSpec(c); if (!s) return;
+    const price = showPrice(c.num);
+    const kmh = Math.round((s.max || 40) * 3.6);
+    const kind = s.kind === 'bike' ? 'Bike' : s.group || 'Car';
+    const render = () => {
+      const have = owns(c.num);
+      let html = '<div class="row"><span class="sw" style="background:#' + (s.color || 0).toString(16).padStart(6, '0') + '"></span><div class="nm">' + s.name + '<small>' + c.brand.name + ' · ' + kind + ' · top speed ' + kmh.toLocaleString('en-US') + ' km/h</small></div><div class="pr">' + fmtMoney(price) + '</div></div>';
+      if (have) html += '<p class="note">You own this ' + (s.kind === 'bike' ? 'bike' : 'car') + '. It is parked at your villa. Take it to the mechanic next to your villa to change the paint, wheels, spoiler, neon and more.</p>';
+      else html += '<p class="note">Pay once and it is yours: it waits outside this showroom and is parked at your villa from now on.</p>'
+        + '<button class="b" data-act="buy" style="width:100%;font-size:22px;padding:18px 12px;margin-top:6px">BUY · ' + fmtMoney(price) + '</button>'
+        + '<p class="note" style="margin-top:8px">Your cash: ' + fmtMoney(save.cash) + '</p>';
+      setPanel(html);
+    };
+    openPanel(c.brand.title + ' showroom', '', (act) => {
+      if (act !== 'buy' || owns(c.num)) return;
+      if (save.cash < price) { toast('Not enough cash for the ' + s.name + '.', 'fail'); return; }
+      save.cash -= price; save.owned.unshift(c.num); persist();
+      if (typeof addXP === 'function') addXP(Math.min(500, Math.round(price / 20000) + 40));
+      const v = deliverBought(c.room, s);
+      closePanel();
+      toast('Mubarak ho! The ' + s.name + ' is yours. It is waiting outside the showroom, and it is parked at your villa from now on.', 'win', 5200);
+      beep([523, 659, 784, 1047], 0.8, 'sine', 0.1);
+    });
+    render();
+  }
+  function deliverBought(room, s) {
+    const f = room.f;
+    for (const u of [0, -6, 6, -12, 12]) {
+      const [x, z] = srWorld(f, u, 21.5);
+      if (resolve(x, z, Math.max(s.len, s.wid) / 2).hit) continue;
+      if (vehicles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + s.len / 2)) continue;
+      const v = createVehicle(s, x, z, Math.PI / 2, {});
+      v.owned = true;
+      return v;
+    }
+    return null;
+  }
+
+  // ---- the cars at home: only the ones you own, on the drive, plus "My garage" to choose which ----
+  // drive slots inside the villa walls (cars parked along z, away from the gate path, the fountain and the doors)
+  const HOME_SLOTS = [[-19.5, -17, Math.PI], [-22.5, -17, Math.PI], [-16.5, -17, Math.PI], [-25.5, -17, Math.PI], [-19.5, -35, 0], [-16.5, -35, 0], [-22.5, -35, 0]];
+  const GARAGE_BOARD = { x: -24.2, z: -29.8 };
+  const homeOrder = () => save.owned.filter((n) => n !== '6001' && byNum.get(n));
+  const inMechanic = (num) => !!(save.mechJob && save.mechJob.num === num);
+  spawnHomeVehicles = function () {
+    for (const v of vehicles.slice()) if (v.home && v !== current && !v.inShop) removeVehicle(v);
+    const taken = new Set(vehicles.filter((v) => v.home).map((v) => v.spec.num));
+    let i = 0;
+    for (const num of homeOrder()) {
+      if (i >= HOME_SLOTS.length) break;
+      if (taken.has(num) || inMechanic(num)) continue;
+      const [x, z, h] = HOME_SLOTS[i++];
+      const v = createVehicle(byNum.get(num), x, z, h, { home: true });
+      v.owned = true;
+    }
+    if (owns('6001') && !taken.has('6001')) {
+      const hv = createVehicle(byNum.get('6001'), -34, -35, Math.PI / 2, { home: true });
+      hv.y = 4.6; hv.floorY = 4.6; hv.mesh.position.y = 4.6; hv.owned = true;
+    }
+  };
+  function openMyGarage() {
+    const render = () => {
+      const order = homeOrder(), parked = new Set(order.slice(0, HOME_SLOTS.length));
+      let html = '<p class="note">These are the cars you own. The first ' + HOME_SLOTS.length + ' are parked on your drive; the rest wait in the garage. Buy more at Dubai Motor City.</p>';
+      for (const num of order) {
+        const s = byNum.get(num);
+        html += '<div class="row"><span class="sw" style="background:#' + (s.color || 0).toString(16).padStart(6, '0') + '"></span><div class="nm">' + s.name + '<small>' + (inMechanic(num) ? 'at the mechanic' : parked.has(num) ? 'on the drive' : 'in the garage') + '</small></div>'
+          + (parked.has(num) || inMechanic(num) ? '' : '<button class="b" data-act="out" data-n="' + num + '">Bring out</button>') + '</div>';
+      }
+      if (owns('6001')) html += '<div class="row"><div class="nm">Helicopter<small>on the garage roof helipad</small></div></div>';
+      setPanel(html);
+    };
+    openPanel('My garage', '', (act, d) => {
+      if (act !== 'out') return;
+      const i = save.owned.indexOf(d.n); if (i < 0) return;
+      save.owned.splice(i, 1); save.owned.unshift(d.n); persist();
+      spawnHomeVehicles();
+      toast('Your ' + byNum.get(d.n).name + ' is on the drive.', 'win');
+      render();
+    });
+    render();
+  }
+  // the board by the drive that opens "My garage"
+  {
+    const g = new THREE.Group(); g.position.set(GARAGE_BOARD.x, 0, GARAGE_BOARD.z); scene.add(g);
+    box(0.25, 1.6, 0.25, SR_FRAME, 0, 0.8, 0, g); box(1.6, 1.0, 0.12, SR_FRAME, 0, 1.9, 0, g);
+    const m = labelMat('MY GARAGE', '#ffc93c', '#12161f', 512, 160, 70);
+    sign(g, 1.5, 0.9, m, 0, 1.9, 0.07, 0); sign(g, 1.5, 0.9, m, 0, 1.9, -0.07, Math.PI);
+    g.traverse((o) => { o.userData.keep = true; });
+    dubai.roots.push(g);
+  }
+  const nearBoard = (x, z) => WORLD.id === 'dubai' && Math.hypot(x - GARAGE_BOARD.x, z - GARAGE_BOARD.z) < 2.2;
+
+  // ---- hooks: hints, doors, the map ----
+  const nearestDoor_sr = nearestDoor;
+  nearestDoor = function (x, z) {
+    if (WORLD.id === 'dubai' && !INT.active && mode === 'foot') {
+      const c = nearShowCar(x, z); if (c) return { kind: 'showcar', name: showSpec(c).name, car: c };
+      if (nearBoard(x, z)) return { kind: 'mygarage', name: 'My garage' };
+    }
+    return nearestDoor_sr(x, z);
+  };
+  const openDoor_sr = openDoor;
+  openDoor = function (d) {
+    if (d && d.kind === 'showcar') { openBuy(d.car); return; }
+    if (d && d.kind === 'mygarage') { openMyGarage(); return; }
+    openDoor_sr(d);
+  };
+  const lifeHint_sr = lifeHint;
+  lifeHint = function () {
+    if (started && !phoneOpen && !panelOpen && !uiBusy && !mapOpen && !INT.active && WORLD.id === 'dubai' && mode === 'foot') {
+      const c = nearShowCar(P.x, P.z); if (c) return showHint(c);
+      if (nearBoard(P.x, P.z)) return 'My garage: choose which of your cars wait on the drive';
+    }
+    return lifeHint_sr();
+  };
+  const staticPois_sr = staticPois;
+  staticPois = function () {
+    const L = staticPois_sr();
+    if (WORLD.id === 'dubai' && !L.some((p) => p.k === 'showroom')) {
+      try { POI_COL.showroom = '#e8c76a'; POI_ICON.showroom = 'C'; } catch (e) {}
+      L.push({ n: 'Dubai Motor City', x: -5 * CH + 25.5, z: SR_CZ * CH - 25.5, k: 'showroom', major: true });
+      for (const r of SHOWROOMS) L.push({ n: r.brand.title + ' showroom', x: r.x, z: r.z, k: 'showroom', major: false });
+    }
+    return L;
+  };
+  if (location.hash === '#debug') window.__show = { SHOWROOMS, SHOW_CARS, PRICE, openBuy, openMyGarage, nearShowCar, owns, deliverBought, HOME_SLOTS, GARAGE_BOARD };
+  // </SHOWROOM>
   applyPhone();
 
   // ---- Per-frame life: clock, hunger, HUD ----
