@@ -278,6 +278,9 @@
   .bm-row i { width: 20px; height: 20px; border-radius: 50%; flex: none; display: grid; place-items: center; color: #12161f; font-style: normal; font-size: 11px; font-weight: 800; }
   .bm-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bm-row b { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .bm-chips { display: flex; flex-wrap: wrap; gap: 5px; pointer-events: auto; }
+  .bm-chips button { background: var(--panel); border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 6px 11px; font: 700 12px var(--body); cursor: pointer; }
+  .bm-chips button:active { background: rgba(243,241,234,0.18); }
   .bm-none { padding: 10px; color: var(--muted); font-size: 12px; margin: 0; }
   #flightChip { cursor: pointer; pointer-events: auto; }
   .wpchip { border-color: #ff4fd8; cursor: pointer; pointer-events: auto; }
@@ -573,7 +576,7 @@
 <div class="flymap bigmap" id="bigMap" hidden>
   <canvas id="bmCanvas"></canvas>
   <div class="fm-top"><b id="bmHint">Tap a place to set your destination</b><span class="bm-btns"><button class="big-btn ghost" id="bmClear">Clear</button><button class="big-btn ghost" id="bmClose">Close</button></span></div>
-  <div class="bm-side"><input id="bmSearch" class="search" type="text" placeholder="Search a place" autocomplete="off"><div class="bm-list" id="bmList"></div></div>
+  <div class="bm-side"><div class="bm-chips" id="bmChips"></div><input id="bmSearch" class="search" type="text" placeholder="Search a place (military, airport, helicopter...)" autocomplete="off" enterkeyhint="search"><div class="bm-list" id="bmList"></div></div>
   <div class="fm-zoom"><button id="bmIn" aria-label="Zoom in">+</button><button id="bmOut" aria-label="Zoom out">&minus;</button><button id="bmMe" aria-label="My position" style="font-size:13px">ME</button></div>
 </div>
 <div class="flymap" id="flyMap" hidden>
@@ -2148,6 +2151,11 @@
     car('1491', 'Bugatti Veyron', 'Supercars', 'super', 0x1a2230, [4.462, 1.998, 1.204, 2.71, 0.36, 0.1], 'custom', { lux2: true, roof: 0x0f1012, max: 92, acc: 24, turn: 2.2 }),
     car('1492', 'Bugatti Divo', 'Supercars', 'super', 0x5c6470, [4.641, 2.018, 1.212, 2.711, 0.36, 0.1], 'custom', { lux2: true, roof: 0x111111, max: 92, acc: 25, turn: 2.35 }),
     { num: '6001', name: 'Helicopter', group: 'Aircraft', kind: 'heli', heli: true, color: 0xf4f4f4, len: 10, wid: 2.7, H: 3.8, max: 100, acc: 28, turn: 1.7, invincible: true, cam: [19, 6.5] },
+    { num: '6002', name: 'Airbus H125 Sky Tour', group: 'Aircraft', kind: 'heli', heli: true, color: 0xf2f2f2, stripe: 0xd62828, len: 10, wid: 2.7, H: 3.8, max: 105, acc: 29, turn: 1.8, invincible: true, cam: [19, 6.5] },
+    { num: '6003', name: 'Bell 407 Rescue', group: 'Aircraft', kind: 'heli', heli: true, color: 0xd62828, stripe: 0xffffff, len: 10, wid: 2.7, H: 3.8, max: 110, acc: 30, turn: 1.8, invincible: true, cam: [19, 6.5] },
+    { num: '6004', name: 'Sikorsky VIP Gold', group: 'Aircraft', kind: 'heli', heli: true, color: 0x14151a, stripe: 0xd8b24a, len: 10, wid: 2.7, H: 3.8, max: 125, acc: 32, turn: 1.9, invincible: true, cam: [19, 6.5] },
+    { num: '6005', name: 'Black Hawk Army', group: 'Aircraft', kind: 'heli', heli: true, color: 0x4b5a35, stripe: 0x2f3a22, pods: true, len: 10, wid: 2.7, H: 3.8, max: 150, acc: 38, turn: 2.0, invincible: true, cam: [19, 6.5] },
+    { num: '6006', name: 'Apache Attack', group: 'Aircraft', kind: 'heli', heli: true, color: 0x2c3036, stripe: 0x8a9a4a, pods: true, len: 10, wid: 2.7, H: 3.8, max: 170, acc: 42, turn: 2.2, invincible: true, cam: [19, 6.5] },
     bike('2001', 'Hero Splendor Plus', 'commuter', 0x1b1b1f, { max: 28, acc: 8 }),
     bike('2002', 'Honda Activa', 'scooter', 0xb5b9bf, { len: 1.83, max: 24, acc: 8, turn: 2.8 }),
     bike('2003', 'Royal Enfield Classic 350', 'cruiser', 0x6b1d1d, { len: 2.145, wid: 0.8, max: 36, acc: 9, turn: 2.3 }),
@@ -6087,15 +6095,25 @@
     trigger = false; setAim(false);
     renderBmList(); drawBigMap();
   }
-  function closeBigMap() { BM.open = false; $('bigMap').hidden = true; }
+  function closeBigMap() { BM.open = false; BM.sel = null; $('bigMap').hidden = true; }
+  // words people may type for a kind of place (so "army" finds the Military Base, "heli" the helicopter showroom)
+  const POI_WORDS = { military: 'army fauj base tank restricted military camp', airport: 'airport flight plane terminal', showroom: 'showroom car cars dealer buy shop', parking: 'parking park car', home: 'home villa house ghar my', hotel: 'hotel stay', mall: 'mall shopping market', mosque: 'mosque masjid namaz', station: 'metro train station', landmark: 'landmark tower', mechanic: 'mechanic garage workshop repair' };
+  const poiHay = (p) => (p.n + ' ' + (POI_WORDS[p.k] || p.k) + (/heli/i.test(p.n) ? ' helicopter chopper heli' : '')).toLowerCase();
+  const BM_CHIPS = [['Military Base', 'military'], ['Airport', 'airport'], ['Helicopter', 'helicopter'], ['Showrooms', 'showroom'], ['Home', 'villa'], ['Mall', 'mall']];
+  function bmMatches(q) {
+    const F = focus(), toks = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return allPoisSorted(F).filter((p) => !toks.length || toks.every((k) => poiHay(p).includes(k)));
+  }
+  function bmShow(p, wp = true) { BM.sel = p; BM.selT = performance.now(); BM.x = p.x; BM.z = p.z; BM.s = Math.max(BM.s, 0.5); if (wp) setWaypoint(p); drawBigMap(); }
   function renderBmList() {
-    const F = focus(), q = BM.q.trim().toLowerCase(), list = $('bmList'); list.innerHTML = '';
-    for (const p of allPoisSorted(F)) {
-      if (q && !p.n.toLowerCase().includes(q)) continue;
+    const F = focus(), q = BM.q.trim(), list = $('bmList'); list.innerHTML = '';
+    const chips = $('bmChips');
+    if (!chips.children.length) for (const [label, kw] of BM_CHIPS) { const c = document.createElement('button'); c.textContent = label; c.addEventListener('click', () => { $('bmSearch').value = kw; BM.q = kw; renderBmList(); const m = bmMatches(kw)[0]; if (m) bmShow(m); }); chips.appendChild(c); }
+    for (const p of bmMatches(q)) {
       const row = document.createElement('button'); row.className = 'bm-row';
       row.innerHTML = '<i style="background:' + (POI_COL[p.k] || '#fff') + '">' + (POI_ICON[p.k] || '') + '</i><span></span><b></b>';
       row.children[1].textContent = p.n; row.children[2].textContent = fmtDist(Math.hypot(p.x - F.x, p.z - F.z));
-      row.addEventListener('click', () => { BM.x = p.x; BM.z = p.z; BM.s = Math.max(BM.s, 0.6); setWaypoint(p); drawBigMap(); });
+      row.addEventListener('click', () => bmShow(p));
       list.appendChild(row);
       if (list.children.length > 60) break;
     }
@@ -6110,6 +6128,15 @@
     paintWorld(g, w, h, BM.x, BM.z, s);
     const ts = (x, z) => [w / 2 + (x - BM.x) * s, h / 2 + (z - BM.z) * s];
     BM.hits = drawPois(g, ts, s, w, h, { cx: BM.x, cz: BM.z, px: F.x, pz: F.z });
+    // the place that was searched: a pulsing ring and its name
+    if (BM.sel) {
+      const [sx, sy] = ts(BM.sel.x, BM.sel.z), ph = ((performance.now() - (BM.selT || 0)) % 1200) / 1200;
+      g.strokeStyle = 'rgba(255,60,120,' + (1 - ph).toFixed(2) + ')'; g.lineWidth = 4; g.beginPath(); g.arc(sx, sy, 16 + ph * 34, 0, 7); g.stroke();
+      g.fillStyle = '#ff3c78'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(sx, sy, 9, 0, 7); g.fill(); g.stroke();
+      g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; const tw = g.measureText(BM.sel.n).width + 16;
+      g.fillStyle = 'rgba(18,22,31,0.92)'; g.fillRect(sx - tw / 2, sy - 50, tw, 24); g.fillStyle = '#fff'; g.fillText(BM.sel.n, sx, sy - 33);
+      if (!BM.anim) BM.anim = setInterval(() => { if (!BM.open) { clearInterval(BM.anim); BM.anim = 0; } else drawBigMap(); }, 90);
+    }
     // you
     const [mx, my] = ts(F.x, F.z), f = fwd(F.h), ang = Math.atan2(f.z, f.x);
     g.save(); g.translate(mx, my); g.rotate(ang + Math.PI / 2);
@@ -6148,7 +6175,8 @@
   $('bmMe').addEventListener('click', () => { const F = focus(); BM.x = F.x; BM.z = F.z; drawBigMap(); });
   $('bmClose').addEventListener('click', closeBigMap);
   $('bmClear').addEventListener('click', () => { setWaypoint(null); drawBigMap(); });
-  $('bmSearch').addEventListener('input', (e) => { BM.q = e.target.value; renderBmList(); });
+  $('bmSearch').addEventListener('input', (e) => { BM.q = e.target.value; renderBmList(); if (BM.q.trim()) { const m = bmMatches(BM.q)[0]; if (m) bmShow(m, false); } else { BM.sel = null; drawBigMap(); } });
+  $('bmSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const m = bmMatches(BM.q)[0]; if (m) bmShow(m); e.target.blur(); } });
   document.querySelector('.map').addEventListener('click', openBigMap);
   window.addEventListener('resize', drawBigMap);
 
@@ -6917,6 +6945,7 @@
     1305: 12500000, 1306: 13000000, 1491: 7000000, 1492: 22000000,
     1101: 180000, 1106: 350000, 1005: 140000, 1304: 230000,
     1102: 95000, 1103: 110000, 1004: 75000, 1001: 55000, 1003: 85000, 1002: 110000,
+    6001: 1500000, 6002: 2200000, 6003: 2800000, 6004: 9500000, 6005: 14000000, 6006: 21000000,
     2001: 4500, 2002: 5500, 2003: 15000, 2004: 22000, 2005: 75000, 2006: 85000, 2007: 9000,
   };
   // brand boards: background, text colour, the name, a small line under it, and a simple mark drawn on a canvas
@@ -6933,6 +6962,7 @@
     { id: 'audi', title: 'Audi', name: 'AUDI', sub: 'VORSPRUNG DURCH TECHNIK', bg: '#0d0d0f', fg: '#e6e8ec', mark: 'rings', wall: 0xb3141d, cars: ['1203', '1481', '1482', '1483'] },
     { id: 'toyota', title: 'Toyota and Ford', name: 'TOYOTA · FORD', sub: 'AL-FUTTAIM MOTORS', bg: '#eb0a1e', fg: '#ffffff', mark: 'toyota', wall: 0x1a3d8f, cars: ['1101', '1106', '1005', '1304'] },
     { id: 'indian', title: 'Indian Motors', name: 'INDIAN MOTORS', sub: 'MAHINDRA · TATA · MARUTI · HYUNDAI · HONDA', bg: '#14213d', fg: '#ffffff', mark: 'tricolor', wall: 0xf29a2e, cars: ['1102', '1103', '1004', '1001', '1003', '1002'] },
+    { id: 'heli', title: 'Helicopter', name: 'SKY HELICOPTERS', sub: 'AIRBUS · BELL · SIKORSKY · ARMY', bg: '#0b1d33', fg: '#ffffff', mark: 'heli', wall: 0x123a63, cars: ['6001', '6002', '6003', '6004', '6005', '6006'] },
     { id: 'bikes', title: 'Superbike', name: 'SUPERBIKES', sub: 'BIKES AND SCOOTERS', bg: '#ff6a00', fg: '#111111', mark: 'wheel', wall: 0x1a1a1d, cars: ['2001', '2002', '2003', '2004', '2005', '2006', '2007'] },
   ];
   // which lot gets which showroom ([cx, sx, sz] in the cz = 2 row); the remaining lots are the Motor City plaza
@@ -6940,7 +6970,7 @@
     ['plaza', -5, 1, -1], ['lambo', -5, 1, 1], ['ferrari', -5, -1, -1], ['hyper', -5, -1, 1],
     ['rolls', -6, 1, -1], ['merc', -6, 1, 1], ['bmw', -6, -1, -1], ['porsche', -6, -1, 1],
     ['tesla', -7, 1, -1], ['landrover', -7, 1, 1], ['audi', -7, -1, -1], ['toyota', -7, -1, 1],
-    ['indian', -8, 1, -1], ['bikes', -8, 1, 1], ['park', -8, -1, -1], ['park', -8, -1, 1],
+    ['indian', -8, 1, -1], ['bikes', -8, 1, 1], ['heli', -8, -1, -1], ['park', -8, -1, 1],
   ];
   const brandById = new Map(BRANDS.map((b) => [b.id, b]));
   const SR_W = 26, SR_D = 20, SR_H = 8;
@@ -7029,6 +7059,11 @@
         g.fillStyle = '#ffffff'; g.fillRect(-s * 0.45, -s * 0.1, s * 0.9, s * 0.2);
         g.fillStyle = '#138808'; g.fillRect(-s * 0.45, s * 0.1, s * 0.9, s * 0.2);
         g.strokeStyle = '#000080'; g.lineWidth = s * 0.025; g.beginPath(); g.arc(0, 0, s * 0.08, 0, Math.PI * 2); g.stroke(); break;
+      case 'heli':
+        g.fillStyle = '#ffd23f'; g.beginPath(); g.ellipse(0, s * 0.05, s * 0.3, s * 0.2, 0, 0, Math.PI * 2); g.fill();
+        g.fillRect(s * 0.2, -s * 0.02, s * 0.28, s * 0.07); g.fillRect(s * 0.44, -s * 0.16, s * 0.05, s * 0.2);
+        g.fillStyle = '#fff'; g.fillRect(-s * 0.46, -s * 0.24, s * 0.92, s * 0.04); g.fillRect(-s * 0.02, -s * 0.24, s * 0.04, s * 0.1);
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.03; g.beginPath(); g.moveTo(-s * 0.26, s * 0.32); g.lineTo(s * 0.2, s * 0.32); g.stroke(); break;
       case 'wheel':
         g.strokeStyle = '#111'; g.lineWidth = s * 0.07; g.beginPath(); g.arc(0, 0, s * 0.4, 0, Math.PI * 2); g.stroke();
         g.lineWidth = s * 0.03; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * s * 0.38, Math.sin(a) * s * 0.38); g.stroke(); }
@@ -7123,6 +7158,7 @@
     for (const arr of [b.flames, b.blink]) if (arr) for (const o of arr) if (o.parent) o.parent.remove(o);
     b.mesh.traverse((o) => { o.userData.keep = false; });
     b.mesh.position.set(x, y, z); b.mesh.rotation.y = ry;
+    if (s.heli) { b.mesh.scale.setScalar(0.6); b.mesh.rotation.y = ry + Math.PI / 2; b.mesh.position.y = y + 0.05; }
     g.add(b.mesh);
   }
   function buildShowroom(g, d) {
@@ -7263,10 +7299,14 @@
   // drive slots inside the villa walls (cars parked along z, away from the gate path, the fountain and the doors)
   const HOME_SLOTS = [[-19.5, -17, Math.PI], [-22.5, -17, Math.PI], [-16.5, -17, Math.PI], [-25.5, -17, Math.PI], [-19.5, -35, 0], [-16.5, -35, 0], [-22.5, -35, 0]];
   const GARAGE_BOARD = { x: -24.2, z: -29.8 };
-  const homeOrder = () => save.owned.filter((n) => n !== '6001' && byNum.get(n));
+  const isHeliNum = (n) => !!(byNum.get(n) && byNum.get(n).heli);
+  const homeOrder = () => save.owned.filter((n) => byNum.get(n) && !isHeliNum(n));
+  const padHeli = () => save.owned.find(isHeliNum) || null;
   const inMechanic = (num) => !!(save.mechJob && save.mechJob.num === num);
   spawnHomeVehicles = function () {
     for (const v of vehicles.slice()) if (v.home && v !== current && !v.inShop) removeVehicle(v);
+    const pad = padHeli();
+    for (const v of vehicles.slice()) if (v.spec.heli && v.owned && !v.dead && v !== current && v.spec.num !== pad && Math.hypot(v.x + 34, v.z + 35) < 6) removeVehicle(v);
     const taken = new Set(vehicles.filter((v) => v.home).map((v) => v.spec.num));
     let i = 0;
     for (const num of homeOrder()) {
@@ -7276,8 +7316,8 @@
       const v = createVehicle(byNum.get(num), x, z, h, { home: true });
       v.owned = true;
     }
-    if (owns('6001') && !taken.has('6001')) {
-      const hv = createVehicle(byNum.get('6001'), -34, -35, Math.PI / 2, { home: true });
+    if (pad && !taken.has(pad) && !vehicles.some((v) => v.spec.num === pad && !v.dead)) {
+      const hv = createVehicle(byNum.get(pad), -34, -35, Math.PI / 2, { home: true });
       hv.y = 4.6; hv.floorY = 4.6; hv.mesh.position.y = 4.6; hv.owned = true;
     }
   };
@@ -7288,7 +7328,8 @@
     const F = focus();
     if (Math.hypot(F.x + 40, F.z + 25) > 80) return;
     const missing = homeOrder().filter((n) => !inMechanic(n) && !vehicles.some((v) => v.spec.num === n && !v.dead));
-    if (missing.length) spawnHomeVehicles();
+    const pad = padHeli();
+    if (missing.length || (pad && !vehicles.some((v) => v.spec.num === pad && !v.dead))) spawnHomeVehicles();
   }
   function openMyGarage() {
     const render = () => {
@@ -7299,15 +7340,20 @@
         html += '<div class="row"><span class="sw" style="background:#' + (s.color || 0).toString(16).padStart(6, '0') + '"></span><div class="nm">' + s.name + '<small>' + (inMechanic(num) ? 'at the mechanic' : parked.has(num) ? 'on the drive' : 'in the garage') + '</small></div>'
           + (parked.has(num) || inMechanic(num) ? '' : '<button class="b" data-act="out" data-n="' + num + '">Bring out</button>') + '</div>';
       }
-      if (owns('6001')) html += '<div class="row"><div class="nm">Helicopter<small>on the garage roof helipad</small></div></div>';
+      for (const num of save.owned.filter(isHeliNum)) {
+        const s = byNum.get(num), on = num === padHeli();
+        html += '<div class="row"><span class="sw" style="background:#' + (s.color || 0).toString(16).padStart(6, '0') + '"></span><div class="nm">' + s.name + '<small>' + (on ? 'on the garage roof helipad' : 'in the hangar') + '</small></div>'
+          + (on ? '' : '<button class="b" data-act="out" data-n="' + num + '">To helipad</button>') + '</div>';
+      }
       setPanel(html);
     };
     openPanel('My garage', '', (act, d) => {
       if (act !== 'out') return;
       const i = save.owned.indexOf(d.n); if (i < 0) return;
       save.owned.splice(i, 1); save.owned.unshift(d.n); persist();
+      if (isHeliNum(d.n)) for (const v of vehicles.slice()) if (v.spec.num === d.n && v !== current) removeVehicle(v);
       spawnHomeVehicles();
-      toast('Your ' + byNum.get(d.n).name + ' is on the drive.', 'win');
+      toast('Your ' + byNum.get(d.n).name + (isHeliNum(d.n) ? ' is on the helipad.' : ' is on the drive.'), 'win');
       render();
     });
     render();
@@ -8317,7 +8363,7 @@
   const HELIPADS = [{ x: BAA.x - 35, z: BAA.z - 1, r: 9, y: 209.5 }];
   function buildHeli(s, col) {
     const g = new THREE.Group();
-    const body = paint(col), dark = mat(0x23262c), stripe = paint(0x1d4fa8);
+    const body = paint(col), dark = mat(0x23262c), stripe = paint(s.stripe || 0x1d4fa8);
     const fus = put(g, new THREE.SphereGeometry(1, 18, 12), body, 0, 1.55, 0.2); fus.scale.set(1.15, 1.05, 2.5);
     const cock = put(g, new THREE.SphereGeometry(1, 16, 12), GLASS, 0, 1.75, -1.05); cock.scale.set(1.0, 0.85, 1.35);
     box(2.34, 0.18, 3.0, stripe, 0, 1.15, 0.3, g);
@@ -8326,6 +8372,7 @@
     box(0.12, 1.5, 0.95, stripe, 0, 2.5, 6.4, g);
     box(1.8, 0.08, 0.55, body, 0, 2.0, 6.0, g);
     for (const sx of [-1, 1]) { box(0.12, 0.12, 3.8, dark, sx * 1.05, 0.14, 0.2, g); for (const z of [-0.8, 1.1]) box(0.1, 0.95, 0.1, dark, sx * 1.0, 0.62, z, g); }
+    if (s.pods) for (const sx of [-1, 1]) { box(0.9, 0.12, 1.2, dark, sx * 1.55, 1.2, 0.2, g); for (let k = 0; k < 2; k++) { const rk = put(g, new THREE.CylinderGeometry(0.17, 0.17, 1.6, 10).rotateX(Math.PI / 2), stripe, sx * (1.3 + k * 0.5), 1.0, 0.2); } }
     const mast = put(g, new THREE.CylinderGeometry(0.16, 0.2, 0.9, 8), dark, 0, 3.15, 0.7);
     const main = new THREE.Group(); main.position.set(0, 3.65, 0.7); g.add(main);
     for (let i = 0; i < 2; i++) { const b = box(10.2, 0.05, 0.42, dark, 0, 0, 0, main); b.rotation.y = i * Math.PI / 2; }
