@@ -105,3 +105,11 @@ Add a line to the `SPECS` list in `index.html` with a new `num` (its phone numbe
 
 ## Note
 This is a fan-made game. Vehicle names belong to their respective manufacturers. The game is not affiliated with or endorsed by any of them, and it uses its own AZARR badge in place of real logos.
+
+## Big update (build 24)
+- Missions story, taxi/food jobs, heli jobs, treasure hunt; races, stunt jumps, drift, records and achievements
+- Police spike strips / army chase, new weapons and gun dealer, gang turf war, military base boss and infiltration
+- Weather, radio, photo mode and crash replay, graphics quality, better helicopter controls
+- NPC events, pets and falcon, mini-games, villa decorating, properties and business, fashion and decals
+- Boats and jet ski, hot air balloon, Burj parachute, desert safari and camel race, metro driver, car tuning
+- Tokyo, New York and Mumbai city rail, landmarks and street life
