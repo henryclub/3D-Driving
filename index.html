@@ -20420,6 +20420,891 @@
 
   if (location.hash === '#debug') window.__fx = { FXP, FXT, fxTrackerStart, fxTrackerTick, fxTrackerEnd, fxInPark, fxWpOpen, fxWpClose, fxParkedNear, staticPois, RC_PARK, rcRampMeshes, fxRampVis, get fxRampOn() { return fxRampOn; } };
   // </FIXES>
+  // <GLOBE>
+  // ================= The world map, long-range flights in any aircraft, foreign military bases and fighter jets =================
+  // Dubai is its own country (United Arab Emirates) on a world map. Pick any country, climb above cruising height in a helicopter,
+  // rocket, bomber or jet, and fly there yourself. Landing abroad in a stolen aircraft brings the police, every foreign country has a
+  // small army base, and stolen aircraft are hunted by fighter jets.
+  const GL = {
+    dest: null,                  // { cid, hub, name }
+    wf: null,                    // the long-range flight that is running
+    air: null,                   // the aircraft that came through a world flight and has not been parked yet
+    map: { open: false, q: '', sel: null, lon: 20, lat: 18, k: 2.3, ptrs: new Map(), moved: 0, hits: [] },
+    t: 0, hudT: 0,
+  };
+  const GL_RAD = { uae: 1.2, india: 6.5, pakistan: 4.2, saudi: 6.5, egypt: 4, turkey: 4.2, uk: 2.4, france: 3.4, usa: 14, japan: 4, china: 12, singapore: 0.8, australia: 11 };
+  const GL_CEN = { usa: [39, -98], china: [34, 104], australia: [-25, 134], uk: [54, -2], france: [46.6, 2.5], japan: [36.5, 138], turkey: [39, 35], egypt: [27, 30], saudi: [24, 45], pakistan: [30, 69.5], india: [23, 79], uae: [24, 54.5], singapore: [1.35, 103.8] };
+  const GL_LAND = [
+    [[-168, 66], [-140, 70], [-95, 72], [-62, 62], [-52, 47], [-70, 42], [-80, 30], [-97, 26], [-84, 12], [-105, 20], [-118, 32], [-125, 48], [-140, 60]],
+    [[-80, 10], [-60, 10], [-35, -6], [-40, -22], [-58, -38], [-68, -55], [-75, -45], [-72, -20], [-81, -5]],
+    [[-10, 36], [-9, 43], [-2, 48], [5, 53], [10, 58], [20, 70], [40, 68], [40, 45], [28, 41], [22, 36], [10, 38]],
+    [[-17, 21], [-6, 36], [10, 37], [32, 31], [43, 12], [51, 11], [40, -15], [33, -27], [20, -35], [12, -17], [9, 4], [-8, 5], [-17, 14]],
+    [[40, 45], [40, 68], [100, 78], [180, 68], [170, 60], [140, 50], [122, 40], [122, 28], [108, 18], [104, 1], [98, 8], [90, 22], [78, 8], [72, 20], [58, 24], [50, 30], [36, 36], [28, 41]],
+    [[35, 30], [43, 13], [52, 16], [58, 22], [56, 26], [48, 30]],
+    [[114, -22], [130, -12], [142, -11], [153, -27], [150, -38], [135, -35], [115, -34]],
+  ];
+  const glFlagFill = (d) => d.flag;
+  const glKm = (from, hub) => distKm(from, hub);
+  const glFmt = (n) => Math.round(n).toLocaleString('en-US');
+  function glBearing(a, b) {                // game heading from city a to city b (fwd(h) = (-sin h, -cos h); north is -z)
+    const A = WORLD_DEFS[a], B = WORLD_DEFS[b];
+    let dl = B.lon - A.lon; while (dl > 180) dl -= 360; while (dl < -180) dl += 360;
+    const east = dl * Math.cos(rad((A.lat + B.lat) / 2)), north = B.lat - A.lat;
+    return Math.atan2(-east, north);
+  }
+  const glCountries = () => Object.values(COUNTRIES);
+  const glCenter = (C) => { if (GL_CEN[C.id]) return GL_CEN[C.id]; let la = 0, lo = 0; for (const c of C.cities) { la += WORLD_DEFS[c].lat; lo += WORLD_DEFS[c].lon; } return [la / C.cities.length, lo / C.cities.length]; };
+
+  // ---- aircraft kinds and what they may do ----
+  const glIsAir = (v) => !!(v && v.spec && (v.spec.heli || v.spec.flyer || v.spec.air) && !v.spec.balloon && !v.spec.chute);
+  function glKind(v) {
+    const s = v.spec, nm = (s.name || '') + ' ' + (s.style || '');
+    if (s.flyer) return { k: 'flyer', label: 'Flying car', min: 120, kmps: 170 };
+    if (s.air && /rocket|missile/i.test(nm)) return { k: 'rocket', label: 'Rocket', min: 300, kmps: 380 };
+    if (s.air && /b-?2|bomber|stealth/i.test(nm)) return { k: 'bomber', label: 'B-2 bomber', min: 300, kmps: 230 };
+    if (s.air) return { k: 'jet', label: 'Fighter jet', min: 300, kmps: 280 };
+    return { k: 'heli', label: 'Helicopter', min: 120, kmps: 60 };
+  }
+  function glStolen(v) {
+    if (!v || !v.spec) return false;
+    if (v.glStolen) return true;
+    const s = v.spec;
+    if (s.air) return true;
+    if (s.heli && (s.num === '6005' || s.num === '6006' || /army|apache|hawk|military/i.test(s.name || ''))) return true;
+    try { if (window.MX_API && MX_API.isMilitaryAir && MX_API.isMilitaryAir(v)) return true; } catch (e) {}
+    return false;
+  }
+  const glAlt = (v) => (v.y || 0) - (v.floorY || 0);
+
+  // ---------------------------------------------------------------------------------------------
+  // 1. DOM and CSS
+  // ---------------------------------------------------------------------------------------------
+  (function glDom() {
+    const st = document.createElement('style');
+    st.textContent = [
+      '#glChip{position:fixed;left:16px;top:218px;z-index:7;display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid #ff3c78;color:var(--ink);border-radius:10px;padding:3px 9px 3px 6px;font:700 12px var(--body);cursor:pointer;max-width:200px}',
+      '#glChip i{display:inline-block;width:16px;height:16px;font-style:normal;color:#ff3c78;font-size:15px;line-height:16px;text-align:center;transition:transform .15s}',
+      '#glWF{position:fixed;left:50%;top:118px;transform:translateX(-50%);z-index:7;width:min(290px,50vw);background:rgba(14,20,32,0.88);border:1px solid #ff3c78;border-radius:12px;padding:7px 10px;color:var(--ink);font:700 12px var(--body);display:grid;gap:5px}',
+      '#glWF .t{display:flex;justify-content:space-between;gap:8px;font-size:13px}',
+      '#glWF .bar{height:9px;background:rgba(255,255,255,0.15);border-radius:6px;overflow:hidden}',
+      '#glWF .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff3c78,#ffb347)}',
+      '#glWF .r{display:flex;justify-content:space-between;align-items:center;gap:8px}',
+      '#glWF button{background:rgba(255,255,255,0.12);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:4px 10px;font:800 12px var(--body)}',
+      '#glWF .ok{color:#3dff86}#glWF .bad{color:#ffb347}',
+      '#glGo,#glGun,#glMsl,#glFlare{position:fixed;z-index:7;border:2px solid rgba(255,255,255,0.7);border-radius:14px;color:#fff;font:800 12px var(--body);padding:5px 8px;width:104px;text-align:center;line-height:1.15}',
+      '#glGo{right:178px;bottom:132px;background:#d6245c}',
+      '#glGun{right:178px;bottom:182px;background:#a66a00}',
+      '#glMsl{right:178px;bottom:216px;background:#8a2020}',
+      '#glFlare{right:178px;bottom:250px;background:#1d5fa8}',
+      '#glJet{position:fixed;left:50%;top:190px;transform:translateX(-50%);z-index:7;background:rgba(60,8,8,0.88);border:1px solid #ff4040;border-radius:10px;padding:4px 10px;color:#fff;font:800 12px var(--body);display:flex;gap:10px;align-items:center}',
+      '#glJet .hb{width:90px;height:8px;background:rgba(255,255,255,0.2);border-radius:5px;overflow:hidden}#glJet .hb i{display:block;height:100%;background:#3dff86}',
+      '#glWarn{position:fixed;left:50%;top:216px;transform:translateX(-50%);z-index:7;background:#e11d2a;color:#fff;border-radius:10px;padding:5px 16px;font:900 18px var(--body);letter-spacing:.08em;animation:glBlink .35s steps(2) infinite}',
+      '@keyframes glBlink{50%{opacity:.35}}',
+      '#glStreak{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .4s;background:repeating-linear-gradient(90deg,rgba(255,255,255,0) 0 38px,rgba(255,255,255,0.10) 38px 40px);animation:glSlide .25s linear infinite}',
+      '#glStreak.on{opacity:1}@keyframes glSlide{to{background-position:-40px 0}}',
+      '#glWorld .gl-top b{max-width:60%}',
+      '#glInfo{position:absolute;right:max(76px,env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(290px,42vw);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 11px;font:600 12px var(--body);color:var(--ink);display:grid;gap:4px}',
+      '#glInfo h3{margin:0;font:800 15px var(--body);display:flex;align-items:center;gap:8px}',
+      '#glInfo h3 s{display:inline-block;width:26px;height:17px;border-radius:3px;border:1px solid rgba(255,255,255,0.5)}',
+      '#glInfo small{color:var(--muted);font-size:11px;display:block}',
+      '#glInfo .pk{color:#ff7aa6;font-weight:800}',
+    ].join('');
+    document.head.appendChild(st);
+    document.body.insertAdjacentHTML('beforeend',
+      '<div id="glStreak"></div>'
+      + '<div id="glChip" hidden><i id="glArrow">&#9650;</i><span id="glChipT"></span></div>'
+      + '<div id="glWF" hidden><div class="t"><span id="glWFT">WORLD FLIGHT</span><span id="glWFD"></span></div><div class="bar"><i id="glWFB"></i></div><div class="r"><i id="glWFA" style="font-style:normal;color:#ff3c78;font-size:18px;display:inline-block;transition:transform .15s">&#9650;</i><span id="glWFS" style="flex:1"></span><span><button id="glWFX" aria-label="Speed">x1</button> <button id="glWFC" aria-label="Cancel">Stop</button></span></div></div>'
+      + '<button id="glGo" hidden></button><button id="glGun" hidden>GUN</button><button id="glMsl" hidden>MISSILE</button><button id="glFlare" hidden>FLARES</button>'
+      + '<div id="glJet" hidden><span id="glJetT"></span><span class="hb"><i id="glJetHp"></i></span></div><div id="glWarn" hidden>MISSILE!</div>'
+      + '<div class="flymap bigmap" id="glWorld" hidden style="z-index:11"><canvas id="glCv"></canvas>'
+      + '<div class="fm-top gl-top"><b id="glHint">World map. Tap a country to fly there.</b><span class="bm-btns"><button class="big-btn ghost" id="glClear">Clear</button><button class="big-btn ghost" id="glClose">Close</button></span></div>'
+      + '<div class="bm-side"><input id="glSearch" class="search" type="text" placeholder="Search a country or city (tokyo, india...)" autocomplete="off" enterkeyhint="search"><div class="bm-list" id="glList"></div></div>'
+      + '<div id="glInfo" hidden></div>'
+      + '<div class="fm-zoom"><button id="glIn" aria-label="Zoom in">+</button><button id="glOut" aria-label="Zoom out">&minus;</button><button id="glMe" aria-label="My position" style="font-size:13px">ME</button></div></div>');
+    const bt = document.createElement('button'); bt.className = 'big-btn ghost'; bt.id = 'glWorldBtn'; bt.textContent = 'World';
+    document.querySelector('#bigMap .bm-btns').prepend(bt);
+  })();
+  const glCv = $('glCv'), glCtx = glCv.getContext('2d');
+
+  // ---------------------------------------------------------------------------------------------
+  // 2. The world map
+  // ---------------------------------------------------------------------------------------------
+  const glCur = () => WORLD_DEFS[GL.wf ? GL.wf.o : WORLD.id];
+  function glYouLL() {
+    const d = glCur();
+    if (GL.wf && GL.wf.total > 0) { const p = 1 - GL.wf.left / GL.wf.total, B = WORLD_DEFS[GL.wf.to]; let dn = B.lon - d.lon; while (dn > 180) dn -= 360; while (dn < -180) dn += 360; return [d.lat + (B.lat - d.lat) * p, d.lon + dn * p]; }
+    return [d.lat, d.lon];
+  }
+  const glPx = (lat, lon) => [glCv.clientWidth / 2 + (lon - GL.map.lon) * GL.map.k, glCv.clientHeight / 2 - (lat - GL.map.lat) * GL.map.k];
+  function glBlob(cx, cy, r, seed) {
+    const pts = [];
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, n = 0.82 + 0.3 * Math.abs(Math.sin(seed * 7.1 + i * 2.3)) + 0.1 * Math.sin(seed + i * 5.1); pts.push([cx + Math.cos(a) * r * n * 1.12, cy + Math.sin(a) * r * n * 0.86]); }
+    return pts;
+  }
+  function glDrawMap() {
+    if (!GL.map.open) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = glCv.clientWidth, h = glCv.clientHeight;
+    if (glCv.width !== Math.round(w * dpr)) { glCv.width = Math.round(w * dpr); glCv.height = Math.round(h * dpr); }
+    const g = glCtx, M = GL.map;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const og = g.createLinearGradient(0, 0, 0, h); og.addColorStop(0, '#173b66'); og.addColorStop(1, '#0d2342'); g.fillStyle = og; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 1;
+    for (let lo = -180; lo <= 180; lo += 30) { const [x] = glPx(0, lo); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    for (let la = -60; la <= 80; la += 20) { const [, y] = glPx(la, 0); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    g.fillStyle = '#35553d';
+    for (const poly of GL_LAND) { g.beginPath(); poly.forEach(([lo, la], i) => { const [x, y] = glPx(la, lo); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath(); g.fill(); }
+    const me = glYouLL(), mp = glPx(me[0], me[1]);
+    const placed = [], hits = [];
+    const list = glCountries().map((C) => { const c = glCenter(C), [x, y] = glPx(c[0], c[1]); return { C, c, x, y, r: Math.max((GL_RAD[C.id] || 4) * M.k, 9) }; });
+    list.sort((a, b) => b.r - a.r);
+    for (const o of list) {
+      const { C, x, y, r } = o, d = WORLD_DEFS[C.hub], sel = GL.dest && GL.dest.cid === C.id, pts = glBlob(x, y, r, hashStr(C.id) % 97);
+      g.save(); g.beginPath(); pts.forEach(([px, py], i) => { if (i) g.lineTo(px, py); else g.moveTo(px, py); }); g.closePath(); g.clip();
+      const fl = glFlagFill(d), n = fl.length;
+      fl.forEach((col, i) => { g.fillStyle = col; g.globalAlpha = 0.82; g.fillRect(x - r * 1.4, y - r + i * (2 * r / n), r * 2.8, 2 * r / n + 1); });
+      g.restore(); g.globalAlpha = 1;
+      g.beginPath(); pts.forEach(([px, py], i) => { if (i) g.lineTo(px, py); else g.moveTo(px, py); }); g.closePath();
+      g.lineWidth = sel ? 4 : 2; g.strokeStyle = sel ? '#ff3c78' : 'rgba(255,255,255,0.85)'; g.stroke();
+      hits.push({ C, x, y, r: r + 6 });
+      for (const cid of C.cities) { const cd = WORLD_DEFS[cid], [cx, cy] = glPx(cd.lat, cd.lon); g.fillStyle = '#fff'; g.strokeStyle = '#111'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, 3.2, 0, 7); g.fill(); g.stroke(); if (M.k > 5) { g.fillStyle = '#fff'; g.font = '600 10px sans-serif'; g.textAlign = 'left'; g.fillText(cd.city, cx + 6, cy + 3); } }
+    }
+    // names, with simple collision avoidance (bigger or chosen countries win)
+    g.font = '800 12px sans-serif'; g.textAlign = 'center';
+    for (const o of list.sort((a, b) => (((GL.dest && GL.dest.cid === b.C.id) || b.C.id === glCur().cid) ? 1 : 0) - (((GL.dest && GL.dest.cid === a.C.id) || a.C.id === glCur().cid) ? 1 : 0) || b.r - a.r)) {
+      const t = o.C.name === 'United Arab Emirates' ? 'UAE' : o.C.name, tw = g.measureText(t).width + 8, bx = o.x - tw / 2, by = o.y + o.r * 0.25;
+      if (placed.some((p) => bx < p[0] + p[2] && bx + tw > p[0] && by < p[1] + p[3] && by + 16 > p[1])) continue;
+      placed.push([bx, by, tw, 16]);
+      g.fillStyle = 'rgba(8,12,20,0.78)'; g.fillRect(bx, by, tw, 16); g.fillStyle = '#fff'; g.fillText(t, o.x, by + 12);
+    }
+    GL.map.hits = hits;
+    // the destination line: pink and dashed
+    if (GL.dest) {
+      const d = WORLD_DEFS[GL.dest.hub], dp = glPx(d.lat, d.lon);
+      g.save(); g.strokeStyle = '#ff3c78'; g.lineWidth = 3; g.setLineDash([10, 7]); g.lineDashOffset = -(performance.now() / 40) % 17;
+      g.beginPath(); g.moveTo(mp[0], mp[1]); g.lineTo(dp[0], dp[1]); g.stroke(); g.restore();
+      const a = Math.atan2(dp[1] - mp[1], dp[0] - mp[0]), mx = (mp[0] + dp[0]) / 2, my = (mp[1] + dp[1]) / 2;
+      g.save(); g.translate(mx, my); g.rotate(a); g.fillStyle = '#ff3c78'; g.beginPath(); g.moveTo(11, 0); g.lineTo(-7, -8); g.lineTo(-7, 8); g.closePath(); g.fill(); g.restore();
+      g.fillStyle = '#ff3c78'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(dp[0], dp[1], 7, 0, 7); g.fill(); g.stroke();
+    }
+    // you
+    g.strokeStyle = 'rgba(61,255,134,0.95)'; g.lineWidth = 2.5; g.beginPath(); g.arc(mp[0], mp[1], 12, 0, 7); g.stroke();
+    g.fillStyle = '#3dff86'; g.beginPath(); g.arc(mp[0], mp[1], 5, 0, 7); g.fill();
+    g.font = '800 11px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#3dff86'; g.fillText(GL.wf ? 'YOU (IN FLIGHT)' : 'YOU', mp[0], mp[1] - 17);
+    if (!GL.map.anim) GL.map.anim = setInterval(() => { if (!GL.map.open) { clearInterval(GL.map.anim); GL.map.anim = 0; } else glDrawMap(); }, 120);
+  }
+  function glMatches(q) {
+    const toks = q.trim().toLowerCase().split(/\s+/).filter(Boolean), cur = glCur().id;
+    return glCountries().filter((C) => { const hay = (C.name + ' ' + C.id + ' ' + C.cities.map((c) => WORLD_DEFS[c].city + ' ' + WORLD_DEFS[c].code).join(' ')).toLowerCase(); return toks.every((k) => hay.includes(k)); })
+      .sort((a, b) => glKm(cur, a.hub) - glKm(cur, b.hub));
+  }
+  function glRenderList() {
+    const list = $('glList'); list.innerHTML = '';
+    const cur = glCur().id;
+    for (const C of glMatches(GL.map.q)) {
+      const d = WORLD_DEFS[C.hub], here = d.cid === WORLD_DEFS[cur].cid;
+      const row = document.createElement('button'); row.className = 'bm-row';
+      row.innerHTML = '<i style="background:' + flagCss(d) + ';border:1px solid rgba(255,255,255,0.4)"></i><span></span><b></b>';
+      row.children[1].textContent = C.name + (C.cities.length > 1 ? ' (' + C.cities.map((c) => WORLD_DEFS[c].city).join(', ') + ')' : ' (' + d.city + ')');
+      row.children[2].textContent = here ? 'HERE' : glFmt(glKm(cur, C.hub)) + ' km';
+      row.addEventListener('click', () => glSelect(C.id, true));
+      list.appendChild(row);
+    }
+    if (!list.children.length) list.innerHTML = '<p class="bm-none">No country found.</p>';
+  }
+  function glInfoCard(C) {
+    const d = WORLD_DEFS[C.hub], cur = glCur(), km = glKm(cur.id, C.hub), el = $('glInfo');
+    const t = (k) => { const s = km / k; return s < 90 ? Math.round(s) + ' sec' : Math.floor(s / 60) + ' min ' + Math.round(s % 60) + ' sec'; };
+    el.hidden = false;
+    el.innerHTML = '<h3><s style="background:' + flagCss(d) + '"></s><span></span></h3><span class="pk">' + (d.cid === cur.cid ? 'You are already in this country.' : 'Destination set. ' + glFmt(km) + ' km from ' + cur.city + '.') + '</span>'
+      + '<small>Cities: ' + C.cities.map((c) => WORLD_DEFS[c].city).join(', ') + ' (you land in ' + d.city + ')</small>'
+      + '<small>Flight time: rocket ' + t(380) + ' · jet ' + t(280) + ' · helicopter ' + t(60) + '</small>'
+      + '<small>To go: climb above 300 m (helicopter 120 m) in an aircraft, then tap the pink WORLD FLIGHT button. Land abroad and the police will come.</small>';
+    el.querySelector('span').textContent = C.name;
+  }
+  function glSelect(cid, centre) {
+    const C = COUNTRIES[cid]; if (!C) return null;
+    GL.map.sel = cid;
+    GL.dest = { cid, hub: C.hub, name: C.name, city: WORLD_DEFS[C.hub].city };
+    if (centre) { const c = glCenter(C); GL.map.lon = c[1]; GL.map.lat = c[0]; }
+    glInfoCard(C); $('glHint').textContent = 'Destination: ' + C.name + ' · ' + glFmt(glKm(glCur().id, C.hub)) + ' km';
+    glDrawMap(); return GL.dest;
+  }
+  function glClearDest() { GL.dest = null; GL.map.sel = null; $('glInfo').hidden = true; $('glHint').textContent = 'World map. Tap a country to fly there.'; if (GL.map.open) glDrawMap(); if (BM.open) drawBigMap(); }
+  function glOpenWorld() {
+    if (!started || wastedT >= 0 || INT.active) return;
+    for (const k in keys) keys[k] = 0; trigger = false; setAim(false);
+    GL.map.open = true; $('glWorld').hidden = false;
+    const me = glYouLL(); GL.map.lon = me[1] * 0.4 + 20 * 0.6; GL.map.lat = 18;
+    GL.map.k = Math.max(1.4, Math.min(glCv.clientWidth, 1000) / 360 * 1.1);
+    if (GL.dest) glInfoCard(COUNTRIES[GL.dest.cid]);
+    glRenderList(); glDrawMap();
+  }
+  function glCloseWorld() { GL.map.open = false; $('glWorld').hidden = true; if (BM.open) drawBigMap(); }
+  const glZoom = (f) => { GL.map.k = clamp(GL.map.k * f, 1.2, 40); glDrawMap(); };
+  glCv.addEventListener('pointerdown', (e) => { glCv.setPointerCapture(e.pointerId); GL.map.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); GL.map.moved = 0; });
+  glCv.addEventListener('pointermove', (e) => {
+    const p = GL.map.ptrs.get(e.pointerId); if (!p) return;
+    if (GL.map.ptrs.size === 2) { const [a, b] = [...GL.map.ptrs.values()], d0 = Math.hypot(a.x - b.x, a.y - b.y); p.x = e.clientX; p.y = e.clientY; const d1 = Math.hypot(a.x - b.x, a.y - b.y); if (d0 > 0) glZoom(d1 / d0); GL.map.moved = 99; return; }
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; GL.map.moved += Math.abs(dx) + Math.abs(dy);
+    GL.map.lon = clamp(GL.map.lon - dx / GL.map.k, -180, 180); GL.map.lat = clamp(GL.map.lat + dy / GL.map.k, -70, 85); glDrawMap();
+  });
+  glCv.addEventListener('pointerup', (e) => {
+    GL.map.ptrs.delete(e.pointerId);
+    if (GL.map.moved > 8) return;
+    const r = glCv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    let best = null, bd = 1e9;
+    for (const h of GL.map.hits) { const d = Math.hypot(h.x - x, h.y - y); if (d < h.r && d < bd) { bd = d; best = h.C; } }
+    if (best) glSelect(best.id, false);
+  });
+  glCv.addEventListener('pointercancel', (e) => GL.map.ptrs.delete(e.pointerId));
+  glCv.addEventListener('wheel', (e) => { e.preventDefault(); glZoom(e.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
+  $('glIn').addEventListener('click', () => glZoom(1.5)); $('glOut').addEventListener('click', () => glZoom(1 / 1.5));
+  $('glMe').addEventListener('click', () => { const me = glYouLL(); GL.map.lon = me[1]; GL.map.lat = me[0]; glDrawMap(); });
+  $('glClose').addEventListener('click', glCloseWorld); $('glClear').addEventListener('click', glClearDest);
+  $('glSearch').addEventListener('input', (e) => { GL.map.q = e.target.value; glRenderList(); if (GL.map.q.trim()) { const m = glMatches(GL.map.q)[0]; if (m) glSelect(m.id, true); } });
+  $('glSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const m = glMatches(GL.map.q)[0]; if (m) glSelect(m.id, true); e.target.blur(); } });
+  window.addEventListener('keydown', (e) => {
+    if (!GL.map.open) return;
+    const typing = e.target && e.target.id === 'glSearch', k = (e.key || '').toLowerCase();
+    if (k === 'escape' || (!typing && k === 'b')) { glCloseWorld(); e.stopImmediatePropagation(); e.preventDefault(); return; }
+    if (typing) { e.stopPropagation(); return; }
+    e.stopImmediatePropagation();
+  }, true);
+  window.addEventListener('resize', glDrawMap);
+  $('glWorldBtn').addEventListener('click', glOpenWorld);
+  // zooming the big map right out opens the world map
+  $('bmOut').addEventListener('click', () => { if (BM.s <= 0.065 && started) glOpenWorld(); });
+
+  // the big map: an arrow at the edge that points to the chosen country
+  const drawBigMapGl0 = drawBigMap;
+  drawBigMap = function () {
+    drawBigMapGl0();
+    if (!BM.open || !GL.dest || GL.dest.hub === WORLD.id) return;
+    const g = bmCtx, w = bmCv.clientWidth, h = bmCv.clientHeight, hb = glBearing(WORLD.id, GL.dest.hub), dx = -Math.sin(hb), dz = -Math.cos(hb);
+    const R = Math.min(w, h) / 2 - 46, ax = w / 2 + dx * R * 1.5, ay = h / 2 + dz * R, ex = clamp(ax, 40, w - 40), ey = clamp(ay, 70, h - 40);
+    g.save(); g.translate(ex, ey); g.rotate(Math.atan2(dz, dx));
+    g.fillStyle = '#ff3c78'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -13); g.lineTo(-4, 0); g.lineTo(-10, 13); g.closePath(); g.fill(); g.stroke(); g.restore();
+    const txt = GL.dest.name + ' · ' + glFmt(glKm(WORLD.id, GL.dest.hub)) + ' km';
+    g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; const tw = g.measureText(txt).width + 14;
+    const lx = clamp(ex, tw / 2 + 4, w - tw / 2 - 4), ly = clamp(ey + 28, 90, h - 14);
+    g.fillStyle = 'rgba(18,22,31,0.92)'; g.fillRect(lx - tw / 2, ly - 14, tw, 20); g.fillStyle = '#ff7aa6'; g.fillText(txt, lx, ly);
+  };
+
+  // ---------------------------------------------------------------------------------------------
+  // 3. Long-range flight
+  // ---------------------------------------------------------------------------------------------
+  function glCanStartWF() {
+    if (!GL.dest || GL.wf || !(mode === 'drive' && current) || !glIsAir(current) || INT.active || uiBusy) return false;
+    if (GL.dest.hub === WORLD.id) return false;
+    const K = glKind(current);
+    if (K.k === 'flyer') return !!(current.flight && (current.flight.phase === 'cruise' || current.flight.phase === 'gl') && current.y >= K.min);
+    return glAlt(current) >= K.min;
+  }
+  function glStartWF() {
+    if (!glCanStartWF()) return false;
+    const v = current, K = glKind(v), to = GL.dest.hub;
+    GL.wf = { v, K, o: WORLD.id, to, cid: GL.dest.cid, total: glKm(WORLD.id, to), left: glKm(WORLD.id, to), mul: 1, hb: glBearing(WORLD.id, to), ok: true };
+    if (K.k === 'flyer') { v.flight = { phase: 'gl', tx: v.x, tz: v.z, ty: 0, roof: null, kmh: 2000 }; }
+    $('glWFX').textContent = 'x1';
+    toast('World flight to ' + GL.dest.name + ' started. Steer toward the pink arrow.', 'win', 3600); beep([523, 659, 784], 0.5, 'sine', 0.08);
+    return true;
+  }
+  function glEndWF(msg) {
+    const w = GL.wf; if (!w) return;
+    GL.wf = null;
+    if (w.K.k === 'flyer' && w.v && w.v.flight && w.v.flight.phase === 'gl') w.v.flight = { phase: 'cruise', tx: w.v.x, tz: w.v.z, ty: 0, roof: null, kmh: 2000 };
+    if (msg) toast(msg, '', 2600);
+  }
+  // the flying car holds its height while the world flight runs
+  const updateFlightGl0 = updateFlight;
+  updateFlight = function (v, dt) {
+    const fl = v.flight;
+    if (fl && fl.phase === 'gl') {
+      v.h += (keys.left - keys.right) * 1.4 * dt; v.pitch = -0.1; fl.kmh = 2000;
+      const f = fwd(v.h), s = 150 * dt; v.x += f.x * s; v.z += f.z * s;
+      for (const fm of v.flames) { fm.visible = true; fm.scale.set(1, 0.8 + Math.random() * 0.5, 1); }
+      return;
+    }
+    updateFlightGl0(v, dt);
+  };
+  // helicopters on a world flight keep flying forward by themselves
+  const updateHeliGl0 = updateHeli;
+  updateHeli = function (v, dt, inp) {
+    if (GL.wf && GL.wf.v === v && GL.wf.ok) { inp.up = 1; inp.down = 0; }
+    updateHeliGl0(v, dt, inp);
+  };
+  function glWFTick(dt) {
+    const w = GL.wf; if (!w) return;
+    const v = w.v;
+    if (!(mode === 'drive' && current === v) || v.dead || wastedT >= 0) { glEndWF(''); return; }
+    const alt = w.K.k === 'flyer' ? v.y : glAlt(v);
+    w.ok = alt >= w.K.min * 0.92;
+    const diff = wrapAngle(w.hb - v.h), eff = w.ok ? clamp(0.18 + 0.82 * Math.cos(diff), 0.12, 1) : 0;
+    w.diff = diff; w.eff = eff;
+    w.left = Math.max(0, w.left - w.K.kmps * w.mul * eff * dt);
+    if (w.left <= 0.5) glArrive();
+  }
+  function glArrive() {
+    const w = GL.wf; if (!w) return;
+    const v = w.v, to = w.to, C = COUNTRIES[w.cid], K = w.K;
+    GL.wf = null;
+    const snap = { spec: v.spec, hp: v.hp, maxHp: v.maxHp, weapons: v.weapons, ammo: v.ammo, color: v.color, glHp: v.glHp, stolen: glStolen(v), flyer: K.k === 'flyer', mach: v.speed };
+    const sp = { x: 430, z: 360, h: -Math.PI / 2 };
+    glJetsClear(true);
+    fadeThen(() => {
+      switchWorld(to, { x: sp.x, z: sp.z, h: sp.h });
+      const nv = createVehicle(snap.spec, sp.x, sp.z, sp.h);
+      for (const k of ['hp', 'maxHp', 'weapons', 'ammo', 'glHp']) if (snap[k] !== undefined) nv[k] = snap[k];
+      nv.glStolen = snap.stolen;
+      nv.y = snap.flyer ? 140 : K.k === 'heli' ? 170 : 260; nv.vy = 0;
+      nv.speed = snap.flyer ? 0 : K.k === 'heli' ? 12 : Math.max(60, Math.abs(snap.mach));
+      enter(nv);
+      if (snap.flyer) nv.flight = { phase: 'descend', tx: nv.x, tz: nv.z, ty: 0, roof: null, kmh: 198 };
+      snapCam = true;
+      GL.air = { v: nv, up: false, cop: false, name: C.name, city: WORLD_DEFS[to].city, t: 0 };
+      addXP(250); save.gems += 3; persist();
+      toast('You are flying over ' + C.name + ' (' + WORLD_DEFS[to].city + '). Find a place to land.' + (snap.stolen ? ' The police will come when you land.' : ''), 'win', 6000);
+      beep([784, 988, 1175], 0.6, 'sine', 0.08);
+      GL.dest = null; $('glInfo').hidden = true;
+    }, 600);
+  }
+  function glLandTick(dt) {
+    const A = GL.air; if (!A) return;
+    if (!(mode === 'drive' && current === A.v) || A.v.dead) { if (mode === 'foot' || !current) GL.air = null; return; }
+    const v = A.v, alt = v.y - (v.floorY || 0);
+    if (alt > 12) A.up = true;
+    if (A.up && !A.cop && alt < 2.5) {
+      A.cop = true;
+      toast('You landed in ' + A.name + ' in an aircraft nobody here has cleared. The police are coming!', 'fail', 4800);
+      stars = Math.max(stars, 2); wantedT = WANTED_TIME; lastCrime = performance.now() / 1000; policeSpawnCool = 1.2;
+      beep([880, 660, 880, 660], 1.0, 'square', 0.06);
+    }
+  }
+  $('glGo').addEventListener('pointerdown', (e) => { e.preventDefault(); glStartWF(); });
+  $('glWFC').addEventListener('click', () => glEndWF('World flight stopped.'));
+  $('glWFX').addEventListener('click', () => { if (!GL.wf) return; GL.wf.mul = GL.wf.mul === 1 ? 2 : GL.wf.mul === 2 ? 4 : 1; $('glWFX').textContent = 'x' + GL.wf.mul; });
+  $('glChip').addEventListener('click', glOpenWorld);
+
+  // ---------------------------------------------------------------------------------------------
+  // 4. A small army base in every foreign country
+  // ---------------------------------------------------------------------------------------------
+  const GLR = { x0: 930, x1: 1070, z0: 290, z1: 430, gz0: 350, gz1: 370, cx: 1000, cz: 360 };
+  const GLR_GIN = { x: 944, z: 360 }, GLR_GOUT = { x: 914, z: 360 };
+  const glBaseChunk = (cx, cz) => WORLD.id !== 'dubai' && cx >= 12 && cx <= 13 && cz >= 4 && cz <= 5;
+  const glInBase = (x, z, m = 0) => WORLD.id !== 'dubai' && x > GLR.x0 - m && x < GLR.x1 + m && z > GLR.z0 - m && z < GLR.z1 + m;
+  const glFlagMats = {};
+  function glFlagMat(id) {
+    if (!glFlagMats[id]) { const fl = WORLD_DEFS[id].flag; glFlagMats[id] = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(64, 40, (g) => { fl.forEach((c, i) => { g.fillStyle = c; g.fillRect(0, i * 40 / fl.length, 64, 40 / fl.length + 1); }); }) }); }
+    return glFlagMats[id];
+  }
+  function glPlanBase(cx, cz, g, cols) {
+    const ox = cx * CH, oz = cz * CH, X0 = ox - CH / 2, X1 = ox + CH / 2, Z0 = oz - CH / 2, Z1 = oz + CH / 2;
+    const col = (wx, wz, w, d, h) => cols.push({ minX: wx - w / 2, maxX: wx + w / 2, minZ: wz - d / 2, maxZ: wz + d / 2, h });
+    const here = (x, z) => x >= X0 && x < X1 && z >= Z0 && z < Z1;
+    const B = (w, h, d, m, wx, y, wz, ry) => { if (!g) return null; const b = box(w, h, d, m, wx - ox, y, wz - oz, g); if (ry) b.rotation.y = ry; return b; };
+    const rect = (x0, x1, z0, z1, m, y) => { const a = Math.max(x0, X0), b = Math.min(x1, X1), c = Math.max(z0, Z0), d = Math.min(z1, Z1); if (g && a < b && c < d) plane(g, b - a, d - c, m, (a + b) / 2 - ox, y, (c + d) / 2 - oz); };
+    if (g) { const gr = new THREE.Mesh(G.ground, MB_GROUND); gr.receiveShadow = true; g.add(gr); }
+    rect(GLR.x0 - 6, 1050, 355, 365, ASPHALT, 0.02);                 // road from the gate
+    rect(965, 1015, 298, 350, MB_PARADE, 0.025);                   // apron
+    rect(945, 975, 322, 342, MB_PARADE, 0.025);                    // helipad
+    rect(990, 1030, 392, 410, MB_PARADE, 0.025);                   // tank park
+    const fenceRun = (ax, az, bx, bz, outward) => {
+      const horiz = az === bz, lo = horiz ? Math.max(Math.min(ax, bx), X0) : Math.max(Math.min(az, bz), Z0), hi = horiz ? Math.min(Math.max(ax, bx), X1) : Math.min(Math.max(az, bz), Z1);
+      if (hi - lo < 0.1) return;
+      if (horiz ? !(az >= Z0 - 0.5 && az <= Z1 + 0.5) : !(ax >= X0 - 0.5 && ax <= X1 + 0.5)) return;
+      const L = hi - lo, mid = (lo + hi) / 2, fx = horiz ? mid : ax, fz = horiz ? az : mid;
+      col(fx, fz, horiz ? L : 0.6, horiz ? 0.6 : L, 4.6);
+      if (!g) return;
+      const geo = new THREE.PlaneGeometry(L, 4); const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * L / 2, uv.getY(i) * 2);
+      const fm = put(g, geo, FENCE_M, fx - ox, 2.2, fz - oz, horiz ? 0 : Math.PI / 2); fm.castShadow = false;
+      const wgeo = new THREE.PlaneGeometry(L, 0.9); const wuv = wgeo.attributes.uv;
+      for (let i = 0; i < wuv.count; i++) wuv.setXY(i, wuv.getX(i) * L / 1.6, wuv.getY(i));
+      const wm = put(g, wgeo, WIRE_M, fx - ox + (horiz ? 0 : outward * 0.25), 4.55, fz - oz + (horiz ? outward * 0.25 : 0), horiz ? 0 : Math.PI / 2); wm.castShadow = false;
+      wm.rotation.order = 'YXZ'; wm.rotation.x = outward * 0.45;
+      for (let s = Math.ceil(lo / 6) * 6; s <= hi; s += 6) B(0.16, 4.9, 0.16, MB_METAL, horiz ? s : ax, 2.45, horiz ? az : s);
+    };
+    fenceRun(GLR.x0, GLR.z0, GLR.x1, GLR.z0, -1); fenceRun(GLR.x0, GLR.z1, GLR.x1, GLR.z1, 1);
+    fenceRun(GLR.x1, GLR.z0, GLR.x1, GLR.z1, 1);
+    fenceRun(GLR.x0, GLR.z0, GLR.x0, GLR.gz0, -1); fenceRun(GLR.x0, GLR.gz1, GLR.x0, GLR.z1, -1);
+    // gate: two posts, a sign and a barrier
+    if (here(GLR.x0, 360)) {
+      B(1.2, 5.4, 1.2, MB_METAL, GLR.x0, 2.7, GLR.gz0 - 0.4); B(1.2, 5.4, 1.2, MB_METAL, GLR.x0, 2.7, GLR.gz1 + 0.4); B(1.0, 0.8, 21, MB_METAL, GLR.x0, 5.4, 360);
+      col(GLR.x0, GLR.gz0 - 0.4, 1.2, 1.2, 5.4); col(GLR.x0, GLR.gz1 + 0.4, 1.2, 1.2, 5.4);
+      if (g) { const nm = (WORLD_DEFS[WORLD.id] || {}).country || 'ARMY'; sign(g, 14, 1.6, labelMat((nm.toUpperCase() + ' ARMY BASE').slice(0, 26), '#ffffff', '#2f3a22', 640, 72, 38), GLR.x0 - 1.1 - ox, 4.9, 360 - oz, -Math.PI / 2); sign(g, 9, 1.2, labelMat('RESTRICTED AREA', '#ffffff', '#b3141d', 480, 64, 34), GLR.x0 - 1.1 - ox, 3.6, 360 - oz, -Math.PI / 2); }
+    }
+    // guard hut, barracks, hangar, towers, fuel and crates
+    if (here(934, 340)) { B(5, 3.2, 4, MB_WALL, 934, 1.6, 340); B(5.4, 0.3, 4.4, MB_ROOF, 934, 3.3, 340); col(934, 340, 5, 4, 3.4); }
+    if (here(965, 410)) { B(34, 5, 20, MB_WALL, 965, 2.5, 410); B(35, 0.6, 21, MB_ROOF, 965, 5.3, 410); col(965, 410, 34, 20, 5.6); }
+    if (here(1042, 314)) {
+      B(44, 0.5, 36, MB_PARADE, 1042, 0.25, 314);
+      B(2, 14, 36, MB_HANGAR, 1063, 7, 314); B(44, 14, 2, MB_HANGAR, 1042, 7, 297); B(44, 14, 2, MB_HANGAR, 1042, 7, 331); B(46, 1.2, 38, MB_ROOF, 1042, 14.6, 314);
+      col(1063, 314, 2, 36, 14); col(1042, 297, 44, 2, 14); col(1042, 331, 44, 2, 14);
+      if (g) sign(g, 20, 2.4, labelMat('HANGAR 1', '#ffffff', '#2f3a22', 480, 64, 38), 1042 - ox, 11.4, 331.9 - oz, 0);
+    }
+    for (const [x, z] of [[934, 294], [1066, 294], [934, 426], [1066, 426]]) if (here(x, z)) { B(2.4, 9, 2.4, MB_METAL, x, 4.5, z); B(4.2, 2.4, 4.2, MB_OLIVE, x, 10, z); B(4.8, 0.4, 4.8, MB_ROOF, x, 11.4, z); col(x, z, 2.4, 2.4, 9); }
+    for (const [x, z] of [[1050, 420], [1054, 420], [1050, 424], [950, 380], [953, 380]]) if (here(x, z)) { B(2.4, 1.6, 1.6, MB_CRATE, x, 0.8, z); col(x, z, 2.4, 1.6, 1.6); }
+    if (here(960, 345) && g) { B(0.2, 10, 0.2, MB_METAL, 958, 5, 345); const f = sign(g, 3.2, 2, glFlagMat(WORLD.id) /* the flag of the country you are in */, 959.7 - ox, 9, 345 - oz, 0); f.material = glFlagMat(WORLD.id); }
+    if (here(955, 332) && g) { sign(g, 14, 14, labelMat('H', '#ffffff', '#4f5a34', 128, 128, 100), 960 - ox, 0.06, 332 - oz, 0).rotation.x = -Math.PI / 2; }
+  }
+  const GL_COLS = new Map();
+  function glColsFor(cx, cz) { const k = WORLD.id + key(cx, cz); if (!GL_COLS.has(k)) { const c = []; glPlanBase(cx, cz, null, c); GL_COLS.set(k, c); } return GL_COLS.get(k); }
+  const glZone0 = zoneOf; zoneOf = function (cx, cz) { return glBaseChunk(cx, cz) ? 'military' : glZone0(cx, cz); };
+  const glLayout0 = chunkLayout; chunkLayout = function (cx, cz) { return glBaseChunk(cx, cz) ? [] : glLayout0(cx, cz); };
+  const glCols0 = layoutCols; layoutCols = function (cx, cz) { return glBaseChunk(cx, cz) ? glColsFor(cx, cz) : glCols0(cx, cz); };
+  const glBuild0 = buildChunk;
+  buildChunk = function (cx, cz) {
+    if (!glBaseChunk(cx, cz)) return glBuild0(cx, cz);
+    const g = new THREE.Group(); g.position.set(cx * CH, 0, cz * CH);
+    const cols = []; glPlanBase(cx, cz, g, cols); mergeStatic(g); scene.add(g);
+    return { g, cols };
+  };
+  const glStreet0 = streetAt; streetAt = function (x, z) { return glInBase(x, z) ? 'Restricted Area' : glStreet0(x, z); };
+  const glPois0 = staticPois;
+  staticPois = function () {
+    const L = glPois0();
+    if (WORLD.id !== 'dubai' && !L.some((p) => p.k === 'military')) { POI_COL.military = POI_COL.military || '#8a9a4a'; POI_ICON.military = POI_ICON.military || 'A'; L.push({ n: 'Military Base', x: GLR.cx, z: GLR.cz, k: 'military', major: true }); }
+    return L;
+  };
+  // the city's own soldiers (Dubai) must not clear the soldiers of this base
+  const glDeact0 = deactivateBase;
+  deactivateBase = function (all) {
+    if (WORLD.id !== 'dubai' && GLR.on) { for (let i = army.length - 1; i >= 0; i--) if (!army[i].gl) dropSoldier(i); MILS.active = false; return; }
+    glDeact0(all);
+  };
+  const GLB = { on: false, alarm: false, alarmT: 0, tanks: [], air: [], warned: false, reinT: 0, spawned: 0, siren: 0, wid: '' };
+  const glNums = () => {
+    let big = [];
+    try { if (window.MX_API && MX_API.aircraftNums) big = [].concat(typeof MX_API.aircraftNums === 'function' ? MX_API.aircraftNums() : MX_API.aircraftNums).filter((n) => byNum.get(String(n))); } catch (e) {}
+    return big.length ? [String(big[Math.floor(Math.random() * big.length)]), '6005'] : ['6006', '6005'];
+  };
+  function glBaseOn() {
+    GLR.on = true; GLB.on = true; GLB.wid = WORLD.id; GLB.spawned = 0;
+    const mk = (x, z, h, o) => { const s = makeSoldier(x, z, h, o); s.gl = true; return s; };
+    mk(940, 346, Math.PI / 2); mk(940, 374, Math.PI / 2);
+    const route = [[940, 300], [1056, 300], [1056, 420], [940, 420]];
+    let s = mk(944, 300, 0, { state: 'patrol', route }); s.ri = 1; s = mk(1056, 420, 0, { state: 'patrol', route }); s.ri = 3;
+    mk(1020, 340, Math.PI / 2); mk(1066, 294, 0, { y: 9.3, tower: true });
+    for (const x of [1000, 1030]) { const t = createVehicle(TANK, x, 400, Math.PI / 2); t.hp = t.maxHp = 2400; t.turretYaw = 0; t.recoil = 0; t.tankHome = { x, z: 400, h: Math.PI / 2 }; t.glA = { spd: 0, fireT: rand(2, 4), stuck: 0, rev: 0, chase: false }; GLB.tanks.push(t); }
+    const nums = glNums();
+    const a1 = createVehicle(byNum.get(nums[0]), 990, 318, -Math.PI / 2); a1.glStolen = true; GLB.air.push(a1);
+    const a2 = createVehicle(byNum.get(nums[1]), 960, 332, Math.PI / 2); a2.glStolen = true; GLB.air.push(a2);
+  }
+  function glBaseOff(all) {
+    GLR.on = false; GLB.on = false; GLB.alarm = false;
+    for (let i = army.length - 1; i >= 0; i--) if (army[i].gl) dropSoldier(i);
+    for (const t of GLB.tanks) if (t !== current && vehicles.includes(t)) removeVehicle(t);
+    for (const a of GLB.air) if (a !== current && vehicles.includes(a) && (all || Math.hypot(a.x - GLR.cx, a.z - GLR.cz) < 100)) removeVehicle(a);
+    GLB.tanks.length = 0; GLB.air.length = 0;
+  }
+  function glAlarm() {
+    if (!GLB.alarm) { toast('RESTRICTED AREA! The army is attacking you.', 'fail', 4500); beep([880, 660, 880, 660], 1.2, 'square', 0.06); GLB.reinT = 3; }
+    GLB.alarm = true; GLB.alarmT = 25;
+    stars = Math.max(stars, 4); wantedT = Math.max(wantedT, 40); lastCrime = performance.now() / 1000;
+    for (const o of army) if (o.gl && !o.dead) o.state = 'engage';
+    for (const t of GLB.tanks) if (!t.dead && t !== current) t.glA.chase = true;
+  }
+  const glRoute = (x, z, T) => {
+    const a = glInBase(x, z, -0.5), b = glInBase(T.x, T.z, -0.5);
+    if (a === b) return T;
+    if (a) return Math.hypot(x - GLR_GIN.x, z - GLR_GIN.z) < 5 ? GLR_GOUT : GLR_GIN;
+    return Math.hypot(x - GLR_GOUT.x, z - GLR_GOUT.z) < 5 ? GLR_GIN : GLR_GOUT;
+  };
+  function glSoldiers(dt, combat) {
+    const T = focus(), ty = mode === 'drive' && current ? (current.spec.H || 1.2) * 0.6 : 1.3;
+    for (let i = army.length - 1; i >= 0; i--) {
+      const o = army[i]; if (!o.gl) continue;
+      if (o.dead) { o.deadT += dt; if (o.deadT > 25) dropSoldier(i); continue; }
+      let mx = 0, mz = 0, sp = 0;
+      const dx = T.x - o.x, dz = T.z - o.z, d = Math.hypot(dx, dz);
+      if (o.state === 'engage') {
+        if (!o.tower && d > 16) { const w = glRoute(o.x, o.z, T), wx = w.x - o.x, wz = w.z - o.z, wl = Math.hypot(wx, wz) || 1; mx = wx / wl; mz = wz / wl; sp = 5.2; }
+        o.h = sp ? Math.atan2(-mx, -mz) : Math.atan2(-dx, -dz);
+        o.hum.armR.rotation.x = sp ? 0.7 : Math.PI / 2; o.hum.armL.rotation.x = sp ? 0.5 : 1.25;
+        o.fireT -= dt;
+        if (combat && o.fireT <= 0 && d < (o.tower ? 95 : 65)) { o.fireT = rand(0.6, 1.0) + (sp ? 0.4 : 0); o.h = Math.atan2(-dx, -dz); soldierShoot(o, T, ty, d); }
+      } else if (o.state === 'patrol' && o.route) {
+        const [px, pz] = o.route[o.ri], wx = px - o.x, wz = pz - o.z, wl = Math.hypot(wx, wz);
+        if (wl < 1.5) o.ri = (o.ri + 1) % o.route.length; else { mx = wx / wl; mz = wz / wl; sp = 1.7; }
+        o.h = Math.atan2(-mx, -mz); o.hum.armR.rotation.x = 0.3;
+      } else if (o.state === 'return') {
+        const w = glRoute(o.x, o.z, o.post), wx = w.x - o.x, wz = w.z - o.z, wl = Math.hypot(wx, wz);
+        if (wl < 1.2 && w === o.post) { o.state = o.route ? 'patrol' : 'guard'; o.h = o.post.h; } else { mx = wx / (wl || 1); mz = wz / (wl || 1); sp = 3.2; o.h = Math.atan2(-mx, -mz); }
+      } else { o.h = o.post.h + Math.sin(GL.t * 0.4 + o.phase) * 0.5; o.hum.armR.rotation.x = 0.3; o.hum.armL.rotation.x = 0.5; }
+      if (sp > 0) { const r = resolve(o.x + mx * sp * dt, o.z + mz * sp * dt, 0.35); o.x = r.x; o.z = r.z; o.phase += dt * sp * 2.2; animWalk(o.hum, o.phase, sp > 3 ? 0.9 : 0.5); }
+      else o.hum.legL.rotation.x = o.hum.legR.rotation.x = 0;
+      o.hum.g.position.set(o.x, o.y, o.z); o.hum.g.rotation.y = o.h;
+      if (current && mode === 'drive' && !o.tower && Math.abs(current.speed) > 9 && !(current.y > 3) && Math.hypot(current.x - o.x, current.z - o.z) < current.r * 0.85) { killHuman(o); if (!GLB.alarm) glAlarm(); }
+    }
+  }
+  function glTankTick(t, dt, combat) {
+    const a = t.glA, T = focus(), dx = T.x - t.x, dz = T.z - t.z, d = Math.hypot(dx, dz), inp = { up: 0, down: 0, steer: 0, brake: 0 };
+    let goal = null;
+    if (a.chase) {
+      if (!GLB.alarm) a.chase = false;
+      else if (d > 34 || glInBase(t.x, t.z, -1) !== glInBase(T.x, T.z, -1)) goal = glRoute(t.x, t.z, T); else inp.brake = 1;
+    } else if (Math.hypot(t.tankHome.x - t.x, t.tankHome.z - t.z) > 4) goal = glRoute(t.x, t.z, t.tankHome);
+    if (goal) {
+      const hd = Math.atan2(-(goal.x - t.x), -(goal.z - t.z)), diff = wrapAngle(hd - t.h);
+      if (a.rev > 0) { a.rev -= dt; inp.down = 1; inp.steer = -Math.sign(diff); }
+      else { inp.steer = clamp(diff * 1.8, -1, 1); if (Math.abs(diff) < 0.9) inp.up = 1; if (inp.up && Math.abs(a.spd) < 0.7) { a.stuck += dt; if (a.stuck > 1.6) { a.stuck = 0; a.rev = 1.3; } } else a.stuck = 0; }
+    }
+    t.speed = a.spd; updateDrive(t, dt, inp, false); a.spd = t.speed;
+    const want = wrapAngle(Math.atan2(-dx, -dz) - t.h), delta = wrapAngle(want - t.turretYaw);
+    t.turretYaw = wrapAngle(t.turretYaw + clamp(delta, -1.3 * dt, 1.3 * dt));
+    a.fireT -= dt;
+    if (combat && a.chase && a.fireT <= 0 && d < 150 && Math.abs(delta) < 0.12) { fireShell(t, false, { x: T.x, y: mode === 'drive' ? Math.max(0.9, (T.y || 0)) : 1.0, z: T.z }); a.fireT = rand(3.4, 5.2); }
+    poseTank(t, dt); poseVehicle(t, dt);
+  }
+  function glBaseTick(dt) {
+    if (WORLD.id === 'dubai') { if (GLB.on) glBaseOff(true); return; }
+    if (INT.active || !started) return;
+    if (GLB.on && GLB.wid !== WORLD.id) glBaseOff(true);
+    const F = focus(), bd = Math.hypot(F.x - GLR.cx, F.z - GLR.cz), combat = !phoneOpen && !mapOpen && !panelOpen && !uiBusy && wastedT < 0;
+    if (!GLB.on && bd < 330) glBaseOn();
+    if (GLB.on && bd > 560 && !GLB.alarm) glBaseOff(false);
+    if (!GLB.on) return;
+    const onFoot = mode === 'foot' || (current && (current.y || 0) < 6 && !current.flight);
+    const inside = glInBase(F.x, F.z, -0.5) && onFoot;
+    if (inside && wastedT < 0 && !GLB.alarm) glAlarm();
+    else if (!inside && !GLB.alarm && !GLB.warned && bd < 110 && glInBase(F.x, F.z, 35)) { GLB.warned = true; toast('Restricted area: army base. Keep out!', 'fail', 3600); }
+    if (bd > 220) GLB.warned = false;
+    if (GLB.alarm) {
+      if (!glInBase(F.x, F.z, 60)) GLB.alarmT -= dt;
+      stars = Math.max(stars, 3); wantedT = Math.max(wantedT, 20);
+      if (GLB.alarmT <= 0 || wastedT >= 0) {
+        GLB.alarm = false;
+        for (const o of army) if (o.gl && !o.dead && o.state === 'engage') o.state = o.tower ? 'guard' : 'return';
+        for (const t of GLB.tanks) t.glA.chase = false;
+        if (wastedT < 0) toast('The army has stopped chasing you.', 'win');
+      }
+      GLB.siren -= dt; if (GLB.siren <= 0 && bd < 220) { GLB.siren = 1.5; beep([523, 392], 0.6, 'sawtooth', clamp(0.06 - bd / 5000, 0.015, 0.06)); }
+      let alive = 0; for (const o of army) if (o.gl && !o.dead) alive++;
+      GLB.reinT -= dt;
+      if (GLB.reinT <= 0 && alive < 8 && GLB.spawned < 6) { GLB.reinT = 4; GLB.spawned++; const s = makeSoldier(962 + rand(-4, 4), 396, 0, { state: 'engage' }); s.gl = true; }
+    }
+    glSoldiers(dt, combat);
+    for (let i = GLB.tanks.length - 1; i >= 0; i--) { const t = GLB.tanks[i]; if (!vehicles.includes(t)) { GLB.tanks.splice(i, 1); continue; } if (t === current || t.dead) continue; glTankTick(t, dt, combat); }
+  }
+  // a stolen foreign tank fires in every world
+  function glPlayerTank(dt) {
+    if (WORLD.id === 'dubai' || !(mode === 'drive' && current && current.spec.tank && !current.dead)) return;
+    $('fireBtn').hidden = false;
+    if ((trigger || triggerPressed) && !phoneOpen && !mapOpen && !panelOpen && !uiBusy) { tankTrigger(); triggerPressed = false; }
+    MILS.cool -= dt;
+    const tg = tankTarget(current), ty = current.turretYaw || 0, want = tg ? wrapAngle(Math.atan2(-(tg.x - current.x), -(tg.z - current.z)) - current.h) : 0;
+    current.turretYaw = wrapAngle(ty + clamp(wrapAngle(want - ty), -1.6 * dt, 1.6 * dt));
+    poseTank(current, dt);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // 5. Fighter jets, bullets, missiles and flares
+  // ---------------------------------------------------------------------------------------------
+  const GL_AIRHP = 150;
+  const GLJ = { list: [], bul: [], msl: [], t: 0, calm: 0, ground: 0, respawn: 0, count: 0, mslCd: 0, flareCd: 0, gun: false, gunT: 0, warnT: 0 };
+  const GL_JET_BODY = mat(0x5f666e), GL_JET_DK = mat(0x24272d), GL_JET_RED = mat(0xb3141d), GL_JET_GL = new THREE.MeshLambertMaterial({ color: 0x1b2a3a });
+  function glBuildJet() {
+    const g = new THREE.Group();
+    box(1.5, 1.3, 11, GL_JET_BODY, 0, 0, 0, g);
+    put(g, new THREE.ConeGeometry(0.75, 4.2, 8).rotateX(-Math.PI / 2), GL_JET_BODY, 0, 0, -7.6);
+    box(0.9, 0.55, 2.8, GL_JET_GL, 0, 0.85, -2.6, g);
+    box(8.4, 0.18, 4.2, GL_JET_BODY, 0, -0.1, 1.6, g);
+    for (const s of [-1, 1]) { box(4.6, 0.18, 3, GL_JET_BODY, s * 5.8, -0.1, 2.4, g).rotation.y = -s * 0.5; box(0.14, 2.3, 2.6, GL_JET_RED, s * 0.9, 1.5, 5, g).rotation.z = -s * 0.22; box(3.8, 0.14, 1.7, GL_JET_BODY, s * 2.4, 0.1, 5.6, g); box(0.9, 0.9, 3.4, GL_JET_DK, s * 0.55, -0.15, 4.8, g); }
+    g.traverse((o) => { o.castShadow = false; });
+    return g;
+  }
+  const GL_BUL_GEO = new THREE.BoxGeometry(0.35, 0.35, 12), GL_BUL_MAT = new THREE.MeshBasicMaterial({ color: 0xffd35a, fog: false });
+  for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(GL_BUL_GEO, GL_BUL_MAT); m.visible = false; scene.add(m); GLJ.bul.push({ m, on: false, vx: 0, vy: 0, vz: 0, t: 0, by: 'jet' }); }
+  const GL_MSL_GEO = (() => { const g = new THREE.CylinderGeometry(0.28, 0.28, 3.6, 8).rotateX(Math.PI / 2); return g; })(), GL_MSL_MAT = new THREE.MeshBasicMaterial({ color: 0xf4f4f0, fog: false });
+  for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(GL_MSL_GEO, GL_MSL_MAT); m.visible = false; scene.add(m); GLJ.msl.push({ m, on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, by: 'jet', tgt: null, decoy: null }); }
+  const glPlayerPos = () => ({ x: current.x, y: (current.y || 0) + 1.5, z: current.z });
+  function glFx(x, y, z, big) {
+    for (let i = 0; i < (big ? 22 : 8); i++) emit(x + rand(-1, 1), y + rand(-1, 1), z + rand(-1, 1), { color: pick([0xffb347, 0xff7a1a, 0xffd36e]), vx: rand(-9, 9), vy: rand(-4, 9), vz: rand(-9, 9), life: rand(0.5, 1.1), size: rand(2, big ? 6 : 3.4), grow: 3, g: 5, add: true });
+    for (let i = 0; i < (big ? 12 : 4); i++) emit(x + rand(-2, 2), y + rand(-1, 2), z + rand(-2, 2), { color: 0x333333, vx: rand(-3, 3), vy: rand(0, 4), vz: rand(-3, 3), life: rand(1.5, 2.6), size: rand(3, 6), grow: 3, op: 0.7 });
+    const F = focus(), dd = Math.hypot(F.x - x, F.z - z); boom(clamp(0.9 - dd / 700, 0.05, 0.9));
+  }
+  function glHurtAir(d) {
+    if (!(mode === 'drive' && current && glIsAir(current)) || wastedT >= 0) return;
+    const v = current; if (v.glHp === undefined) v.glHp = GL_AIRHP;
+    v.glHp -= d; $('hurt').style.opacity = 1; setTimeout(() => { $('hurt').style.opacity = 0; }, 120); shake = Math.max(shake, 0.4);
+    if (v.glHp <= 0) {
+      v.glHp = 0; glFx(v.x, v.y, v.z, true); toast('Your aircraft was shot down!', 'fail', 3500);
+      const x = v.x, z = v.z; v.y = 0; v.floorY = 0;
+      glJetsClear(false); GL.wf = null;
+      explodeVehicle(v, false); damagePlayer(9999);
+    }
+  }
+  function glSpawnJet(i, n) {
+    const v = current, f = fwd(v.h), side = (i - (n - 1) / 2) * 60, back = 460 + i * 40;
+    const x = v.x - f.x * back - f.z * side, z = v.z - f.z * back + f.x * side, y = Math.max((v.y || 0) + 50, 70);
+    const mesh = glBuildJet(); mesh.position.set(x, y, z); mesh.rotation.y = v.h; scene.add(mesh);
+    GLJ.list.push({ mesh, x, y, z, h: v.h, sp: 150, hp: 100, i, n, fireT: rand(3, 4.5), burst: 0, mslT: rand(9, 13), leave: false, dead: false, t: 0, stand: 0, fired: false });
+    beep([440, 330, 440, 330], 0.9, 'sawtooth', 0.05);
+  }
+  function glJetsClear(fast) {
+    for (const j of GLJ.list) { scene.remove(j.mesh); disposeTree(j.mesh); }
+    GLJ.list.length = 0; GLJ.calm = 0;
+    for (const b of GLJ.bul) { b.on = false; b.m.visible = false; }
+    for (const m of GLJ.msl) { m.on = false; m.m.visible = false; }
+    $('glJet').hidden = true; $('glWarn').hidden = true;
+  }
+  function glAirspace(F) {
+    if (WORLD.id === 'dubai') return typeof baseDist === 'function' && baseDist(F.x, F.z) < 150;
+    return glInBase(F.x, F.z, 120);
+  }
+  function glJetWanted() {
+    if (!(mode === 'drive' && current && glIsAir(current) && glStolen(current) && wastedT < 0 && !INT.active)) return 0;
+    const v = current, alt = glAlt(v);
+    if (alt < 20) return 0;
+    const F = focus(), zone = glAirspace(F);
+    if (zone) return 2;
+    return stars >= 5 ? 3 : stars >= 4 ? 2 : stars >= 2 ? 1 : 0;
+  }
+  function glFireBullet(j, P3, by) {
+    const b = GLJ.bul.find((x) => !x.on); if (!b) return;
+    const v = current, sp = 460, dx = P3.x - j.x, dy = P3.y - j.y, dz = P3.z - j.z, d = Math.hypot(dx, dy, dz) || 1, tt = d / sp;
+    const f = fwd(v.h), vs = Math.abs(v.speed || 0);
+    const tx = P3.x + f.x * vs * tt + rand(-11, 11), ty = P3.y + rand(-6, 6), tz = P3.z + f.z * vs * tt + rand(-11, 11);
+    const nx = tx - j.x, ny = ty - j.y, nz = tz - j.z, nl = Math.hypot(nx, ny, nz) || 1;
+    b.on = true; b.m.visible = true; b.t = 0; b.by = by; b.vx = nx / nl * sp; b.vy = ny / nl * sp; b.vz = nz / nl * sp;
+    b.m.position.set(j.x, j.y, j.z); b.m.lookAt(j.x + b.vx, j.y + b.vy, j.z + b.vz);
+  }
+  function glFireMissile(j) {
+    const m = GLJ.msl.find((x) => !x.on); if (!m) return false;
+    m.on = true; m.m.visible = true; m.by = 'jet'; m.t = 0; m.decoy = null; m.x = j.x; m.y = j.y - 1; m.z = j.z;
+    const f = fwd(j.h); m.vx = f.x * 160; m.vy = 0; m.vz = f.z * 160; m.tgt = 'player';
+    toast('MISSILE! Press FLARES to fool it.', 'fail', 2200); beep([1200, 1200, 1200], 0.6, 'square', 0.08);
+    return true;
+  }
+  // the player's guns and missiles (aim-assisted onto jets in front)
+  function glNearestJet(maxD, cone) {
+    const v = current, f = fwd(v.h); let best = null, bs = 1e9;
+    for (const j of GLJ.list) {
+      if (j.dead) continue;
+      const dx = j.x - v.x, dz = j.z - v.z, d = Math.hypot(dx, dz, j.y - (v.y || 0));
+      if (d > maxD) continue;
+      const ang = Math.acos(clamp((dx * f.x + dz * f.z) / (Math.hypot(dx, dz) || 1), -1, 1));
+      if (ang > cone) continue;
+      const sc = ang * 400 + d; if (sc < bs) { bs = sc; best = j; }
+    }
+    return best;
+  }
+  function glHurtJet(j, d, by) {
+    if (j.dead) return;
+    j.hp -= d;
+    glFx(j.x, j.y, j.z, false);
+    if (j.hp <= 0) {
+      j.dead = true; glFx(j.x, j.y, j.z, true); scene.remove(j.mesh); disposeTree(j.mesh);
+      if (by) { addXP(120); toast('Enemy jet shot down!', 'win', 2200); }
+    }
+  }
+  function glPlayerGun() {
+    if (!(mode === 'drive' && current && glIsAir(current))) return;
+    const v = current, o = glPlayerPos(), f = fwd(v.h), tgt = glNearestJet(700, 0.2);
+    const end = tgt ? new THREE.Vector3(tgt.x, tgt.y, tgt.z) : new THREE.Vector3(o.x + f.x * 500, o.y, o.z + f.z * 500);
+    const a = new THREE.Vector3(o.x + f.x * 6, o.y - 0.5, o.z + f.z * 6);
+    const b = GLJ.bul.find((x) => !x.on);
+    if (b) { const d = end.clone().sub(a), l = d.length() || 1; b.on = true; b.m.visible = true; b.t = 0; b.by = 'player'; b.vx = d.x / l * 520; b.vy = d.y / l * 520; b.vz = d.z / l * 520; b.m.position.copy(a); b.m.lookAt(end); }
+    shot(900, 0.05, 0.05);
+    if (tgt && Math.random() < 0.7) glHurtJet(tgt, 9, true);
+  }
+  function glPlayerMissile() {
+    if (!(mode === 'drive' && current && glIsAir(current)) || GLJ.mslCd > 0) return;
+    const tgt = glNearestJet(1200, 0.5), v = current, o = glPlayerPos(), f = fwd(v.h);
+    const m = GLJ.msl.find((x) => !x.on); if (!m) return;
+    GLJ.mslCd = 2.5;
+    m.on = true; m.m.visible = true; m.by = 'player'; m.t = 0; m.decoy = null; m.tgt = tgt || null; m.x = o.x + f.x * 5; m.y = o.y - 1; m.z = o.z + f.z * 5;
+    m.vx = f.x * 260; m.vy = 0; m.vz = f.z * 260;
+    beep([200, 120], 0.4, 'sawtooth', 0.08);
+  }
+  function glFlares() {
+    if (!(mode === 'drive' && current && glIsAir(current)) || GLJ.flareCd > 0) return;
+    GLJ.flareCd = 4; const o = glPlayerPos();
+    for (let i = 0; i < 12; i++) emit(o.x + rand(-2, 2), o.y - 1, o.z + rand(-2, 2), { color: 0xfff2b0, vx: rand(-8, 8), vy: rand(-2, 3), vz: rand(-8, 8), life: 1.6, size: 1.6, g: 4, add: true });
+    for (const m of GLJ.msl) if (m.on && m.by === 'jet' && Math.random() < 0.85) m.decoy = { x: o.x + rand(-30, 30), y: o.y - 25, z: o.z + rand(-30, 30) };
+    toast('Flares away!', 'win', 1200); beep([1500, 1800], 0.3, 'sine', 0.06);
+  }
+  function glJetsTick(dt) {
+    GLJ.t += dt; GLJ.mslCd -= dt; GLJ.flareCd -= dt;
+    const want = glJetWanted(), v = mode === 'drive' ? current : null;
+    // despawn rules
+    if (!want) GLJ.calm += dt; else GLJ.calm = 0;
+    if (!v || !glIsAir(v) || wastedT >= 0) { if (GLJ.list.length || GLJ.msl.some((m) => m.on)) { if (GLJ.calm > 4 || wastedT >= 0) glJetsClear(); } }
+    if (GLJ.calm > 7 && GLJ.list.length) { for (const j of GLJ.list) j.leave = true; }
+    // spawning
+    let alive = GLJ.list.filter((j) => !j.dead && !j.leave).length;
+    GLJ.respawn -= dt;
+    if (want && alive < want && GLJ.respawn <= 0 && GLJ.count < 14) {
+      if (alive === 0) toast(glAirspace(focus()) ? 'AIR DEFENCE! Fighter jets are coming for you.' : 'Fighter jets are chasing you!', 'fail', 3500);
+      glSpawnJet(alive, want); GLJ.count++; GLJ.respawn = alive === 0 ? 1.2 : 6;
+      if (glAirspace(focus())) { stars = Math.max(stars, 3); wantedT = Math.max(wantedT, 30); }
+    }
+    if (!want && !GLJ.list.length) GLJ.count = 0;
+    // jets
+    const T = v && glIsAir(v) ? glPlayerPos() : null;
+    for (let i = GLJ.list.length - 1; i >= 0; i--) {
+      const j = GLJ.list[i];
+      if (j.dead) { GLJ.list.splice(i, 1); continue; }
+      j.t += dt;
+      let tx, ty, tz, spd;
+      if (j.leave || !T) { const f = fwd(j.h); tx = j.x + f.x * 500; tz = j.z + f.z * 500; ty = j.y + 120; spd = 220;  }
+      else {
+        const f = fwd(v.h), side = (j.i - (j.n - 1) / 2) * 38, back = (j.stand > 0 ? 470 : 85) + j.i * 18 + Math.sin(j.t * 0.7 + j.i) * 14;
+        tx = T.x - f.x * back - f.z * side; tz = T.z - f.z * back + f.x * side; ty = Math.max(T.y + 6 + Math.sin(j.t * 0.9 + j.i * 2) * 10, 45);
+        const dd = Math.hypot(tx - j.x, tz - j.z); spd = clamp(Math.abs(v.speed || 0) * 1.05 + dd * 0.9, 55, 260);
+      }
+      const dx = tx - j.x, dz = tz - j.z, dy = ty - j.y, dist = Math.hypot(dx, dy, dz);
+      if (dist > 0.5) { const step = Math.min(dist, spd * dt); j.x += dx / dist * step; j.y += dy / dist * step; j.z += dz / dist * step; if (Math.hypot(dx, dz) > 6) j.h += wrapAngle(Math.atan2(-dx, -dz) - j.h) * Math.min(1, dt * 3); else if (T) j.h += wrapAngle(v.h - j.h) * Math.min(1, dt * 2); }
+      j.mesh.position.set(j.x, j.y, j.z); j.mesh.rotation.set(clamp(-dy / 150, -0.4, 0.4), j.h, clamp(-wrapAngle(Math.atan2(-dx, -dz) - j.h) * 0.8, -0.8, 0.8), 'YXZ');
+      emit(j.x + fwd(j.h).x * 6, j.y, j.z + fwd(j.h).z * 6, { color: 0xff9a3a, life: 0.18, size: 1.6, add: true, op: 0.8 });
+      if (j.leave && Math.hypot(j.x - (T ? T.x : j.x), j.z - (T ? T.z : j.z)) > 1400 || (j.leave && j.t > 25)) { scene.remove(j.mesh); disposeTree(j.mesh); j.dead = true; continue; }
+      // shooting
+      if (T && !j.leave && wastedT < 0) {
+        const dP = Math.hypot(T.x - j.x, T.y - j.y, T.z - j.z);
+        j.fireT -= dt;
+        if (j.burst > 0) { if (j.fireT <= 0) { glFireBullet(j, T, 'jet'); j.fireT = 0.09; j.burst--; } }
+        else if (j.fireT <= 0 && dP < 420) { j.burst = 9; j.fireT = 0.05; }
+        else if (j.fireT <= 0) j.fireT = 0.5;
+        if (j.burst === 0 && j.fireT <= 0) j.fireT = rand(1.8, 3.2);
+        j.mslT -= dt;
+        if (j.mslT <= 0 && !j.stand) { j.stand = 7; j.fired = false; j.mslT = rand(16, 22); }
+        if (j.stand > 0) {
+          j.stand -= dt;
+          if (!j.fired && dP > 300 && dP < 900) { j.fired = true; if (GLJ.msl.filter((m) => m.on && m.by === 'jet').length < 2) glFireMissile(j); }
+          if (j.stand <= 0) j.stand = 0;
+        }
+      }
+    }
+    // bullets
+    for (const b of GLJ.bul) {
+      if (!b.on) continue;
+      b.t += dt; const nx = b.m.position.x + b.vx * dt, ny = b.m.position.y + b.vy * dt, nz = b.m.position.z + b.vz * dt;
+      if (b.by === 'jet' && T) {
+        // closest point of the step to the aircraft
+        const px = b.m.position.x, py = b.m.position.y, pz = b.m.position.z, sx = nx - px, sy = ny - py, sz = nz - pz, sl = sx * sx + sy * sy + sz * sz || 1;
+        const k = clamp(((T.x - px) * sx + (T.y - py) * sy + (T.z - pz) * sz) / sl, 0, 1), cx = px + sx * k, cy = py + sy * k, cz = pz + sz * k;
+        if (Math.hypot(cx - T.x, cy - T.y, cz - T.z) < 5.5) { b.on = false; b.m.visible = false; glHurtAir(2.5); emit(T.x, T.y, T.z, { color: 0xffd27a, life: 0.2, size: 1.4, add: true }); continue; }
+      }
+      b.m.position.set(nx, ny, nz);
+      if (b.t > 1.4 || ny < 0) { b.on = false; b.m.visible = false; }
+    }
+    // missiles
+    let incoming = false;
+    for (const m of GLJ.msl) {
+      if (!m.on) continue;
+      m.t += dt;
+      let aim = null;
+      if (m.decoy) aim = m.decoy;
+      else if (m.by === 'jet') aim = T;
+      else if (m.tgt && !m.tgt.dead) aim = { x: m.tgt.x, y: m.tgt.y, z: m.tgt.z };
+      const spd = m.by === 'jet' ? 160 : 280;
+      if (aim) {
+        const ax = aim.x - m.x, ay = aim.y - m.y, az = aim.z - m.z, al = Math.hypot(ax, ay, az) || 1, cur = Math.hypot(m.vx, m.vy, m.vz) || 1;
+        const turn = Math.min(1, (m.by === 'jet' ? 1.25 : 2.2) * dt);
+        m.vx += (ax / al * spd - m.vx) * turn; m.vy += (ay / al * spd - m.vy) * turn; m.vz += (az / al * spd - m.vz) * turn;
+        const nl = Math.hypot(m.vx, m.vy, m.vz) || 1; m.vx *= spd / nl; m.vy *= spd / nl; m.vz *= spd / nl;
+        if (al < 9) {
+          m.on = false; m.m.visible = false;
+          if (m.decoy) glFx(m.x, m.y, m.z, false);
+          else if (m.by === 'jet') { glFx(m.x, m.y, m.z, true); glHurtAir(28); }
+          else if (m.tgt) { glHurtJet(m.tgt, 80, true); }
+          continue;
+        }
+      }
+      m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt;
+      m.m.position.set(m.x, m.y, m.z); m.m.lookAt(m.x + m.vx, m.y + m.vy, m.z + m.vz);
+      emit(m.x - m.vx * 0.012, m.y - m.vy * 0.012, m.z - m.vz * 0.012, { color: 0xdedede, life: 0.9, size: 1.1, grow: 1.2, op: 0.55 });
+      if (m.by === 'jet' && !m.decoy) incoming = true;
+      if (m.t > 11 || m.y < 0) { m.on = false; m.m.visible = false; if (m.y < 0) glFx(m.x, 1, m.z, false); }
+    }
+    GLJ.warnT = incoming ? GLJ.warnT : 0;
+    if (incoming) { GLJ.warnT -= dt; if (GLJ.warnT <= 0) { GLJ.warnT = 0.45; beep([1400], 0.12, 'square', 0.07); } }
+    GLJ.incoming = incoming;
+  }
+  window.addEventListener('keydown', (e) => { if (started && !GL.map.open && !panelOpen && !uiBusy && mode === 'drive' && current && glIsAir(current) && !e.repeat) { const k = (e.key || '').toLowerCase(); if (k === 'f' && GLJ.list.length) glPlayerGun(); else if (k === 'g' && GLJ.list.length) glPlayerMissile(); else if (k === 'v') glFlares(); } });
+  $('glGun').addEventListener('pointerdown', (e) => { e.preventDefault(); GLJ.gun = true; glPlayerGun(); GLJ.gunT = 0.12; });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('glGun').addEventListener(ev, () => { GLJ.gun = false; });
+  $('glMsl').addEventListener('pointerdown', (e) => { e.preventDefault(); glPlayerMissile(); });
+  $('glFlare').addEventListener('pointerdown', (e) => { e.preventDefault(); glFlares(); });
+  // missiles and bombs from the military aircraft also hurt the jets
+  const glExplode0 = explode;
+  explode = function (x, y, z, radius, dmg, byPlayer) {
+    glExplode0(x, y, z, radius, dmg, byPlayer);
+    if (byPlayer && y > 12) for (const j of GLJ.list) if (!j.dead && Math.hypot(j.x - x, j.y - y, j.z - z) < radius + 14) glHurtJet(j, 70, true);
+  };
+  if (window.MX_API && MX_API.fireMissile && !MX_API.glWrapped) {
+    const f0 = MX_API.fireMissile; MX_API.glWrapped = true;
+    MX_API.fireMissile = function (v) { const r = f0.apply(this, arguments); try { if (GLJ.list.length && v === current) glPlayerMissile(); } catch (e) {} return r; };
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // 6. HUD and the per-frame tick
+  // ---------------------------------------------------------------------------------------------
+  function glHud(dt) {
+    GL.hudT -= dt; if (GL.hudT > 0) return; GL.hudT = 0.1;
+    const live = started && !INT.active && wastedT < 0 && !uiBusy && !paused && !GL.map.open;
+    const drv = live && mode === 'drive' && current;
+    const chip = $('glChip'), wf = $('glWF');
+    // destination chip with an arrow that points the way
+    const showChip = live && GL.dest && !GL.wf && !phoneOpen;
+    chip.hidden = !showChip;
+    if (showChip) {
+      const F = focus(), hb = glBearing(GL.wf ? GL.wf.o : WORLD.id, GL.dest.hub), rot = -wrapAngle(hb - (F.h || 0));
+      $('glArrow').style.transform = 'rotate(' + rot.toFixed(2) + 'rad)';
+      const km = glKm(WORLD.id, GL.dest.hub);
+      $('glChipT').textContent = GL.dest.hub === WORLD.id ? 'You are in ' + GL.dest.city : GL.dest.name + ' ' + glFmt(km) + ' km';
+    }
+    $('glStreak').classList.toggle('on', !!(GL.wf && GL.wf.ok));
+    // world flight panel
+    const w = GL.wf; wf.hidden = !(live && w);
+    if (live && w) {
+      const p = 1 - w.left / w.total, dsp = WORLD_DEFS[w.to];
+      $('glWFT').textContent = 'WORLD FLIGHT to ' + dsp.country;
+      $('glWFD').textContent = glFmt(w.left) + ' km left';
+      $('glWFB').style.width = (p * 100).toFixed(1) + '%';
+      $('glWFA').style.transform = 'rotate(' + (-w.diff).toFixed(2) + 'rad)';
+      const st = $('glWFS');
+      if (!w.ok) { st.textContent = 'CLIMB above ' + w.K.min + ' m to keep going'; st.className = 'bad'; }
+      else if (Math.abs(w.diff) < 0.4) { st.textContent = w.K.label + ' · ON COURSE'; st.className = 'ok'; }
+      else { st.textContent = w.K.label + ' · TURN ' + (w.diff > 0 ? 'LEFT' : 'RIGHT'); st.className = 'bad'; }
+    }
+    // the big pink button to start
+    const go = $('glGo'), can = live && !phoneOpen && glCanStartWF();
+    go.hidden = !can;
+    if (can) go.innerHTML = 'WORLD FLIGHT<br>to ' + GL.dest.city;
+    // jets and weapons
+    const air = drv && glIsAir(current), jets = GLJ.list.some((j) => !j.dead);
+    $('glGun').hidden = !(air && jets); $('glMsl').hidden = !(air && jets);
+    $('glMsl').textContent = GLJ.mslCd > 0 ? 'RELOAD' : 'MISSILE';
+    $('glFlare').hidden = !(air && (GLJ.incoming || (jets && GLJ.flareCd <= 0)));
+    $('glFlare').textContent = GLJ.flareCd > 0 ? 'FLARES ' + Math.ceil(GLJ.flareCd) : 'FLARES';
+    $('glJet').hidden = !(air && jets);
+    if (air && jets) { $('glJetT').textContent = 'ENEMY JETS ' + GLJ.list.filter((j) => !j.dead).length; $('glJetHp').style.width = clamp((current.glHp === undefined ? GL_AIRHP : current.glHp) / GL_AIRHP * 100, 0, 100) + '%'; }
+    $('glWarn').hidden = !(air && GLJ.incoming);
+  }
+  const glUpd0 = updateDubai;
+  updateDubai = function (dt, now) {
+    glUpd0(dt, now);
+    GL.t += dt;
+    if (!started) return;
+    try {
+      glBaseTick(dt); glPlayerTank(dt);
+      if (!INT.active && !uiBusy && wastedT < 0) { glWFTick(dt); glLandTick(dt); }
+      glJetsTick(dt);
+      if (GLJ.gun && GLJ.list.length) { GLJ.gunT -= dt; if (GLJ.gunT <= 0) { GLJ.gunT = 0.12; glPlayerGun(); } }
+      glHud(dt);
+    } catch (e) { console.error(e); }
+  };
+  // leaving a world takes everything of the old one with it
+  const glSw0 = switchWorld;
+  switchWorld = function (id, spawn) {
+    if (GLB.on) glBaseOff(true);
+    if (!GL.wf) glJetsClear(true);
+    GL.air = null;
+    return glSw0.apply(this, arguments);
+  };
+  if (location.hash === '#debug') window.__gl = { GL, GLJ, GLB, GLR, glOpenWorld, glCloseWorld, glSelect, glStartWF, glCanStartWF, glArrive, glKind, glStolen, glBaseOn, glAlarm, glSpawnJet, glHurtAir, glBearing, glMatches, glPlayerGun, glPlayerMissile, glFlares, glJetWanted, glAirspace, glInBase };
+  // </GLOBE>
   // <MOBILE>
   // ================= Mobile controls: a joystick on the left, big buttons on the right =================
   // Every action has an on-screen button. Keyboard keys still work silently for the Windows build, but no text names them.
