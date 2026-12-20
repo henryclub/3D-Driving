@@ -18698,6 +18698,1420 @@
   lxStyleApply(); lxPropSigns();
   if (location.hash === '#debug') window.__lifex = { LXS, LXE, LXP, LXJ, LXN, LXG, LXSOL, LXBUB, LXD, lxPool, LX_PROPS, LX_TREAS, LXPOIS, LX_GAMES, LXJB, JTOP, lxHub, lxPetsPanel, lxBizPanel, lxPropPanel, lxStylePanel, lxDecalPanel, lxDecorPanel, lxFunPanel, lxJumpPanel, lxJumpStart, lxJumpAct, lxOpenGame, lxCloseGame, lxStep, lxSpawnEvent, lxEndEvent, lxPedTalk, lxSendFalcon, lxFeed, lxCollect, lxDecorBuild, lxVillaPrep, lxStyleApply, lxDecalApply, lxDecalTarget, lxPtr, lxSay, lxFunZone, jumpBooth, jumpBoard, lxPend, lxRate };
   // </LIFEX>
+  // <VEH>
+  // ================= More ways to travel: boats and jet skis, hot air balloon, Burj Khalifa parachute jump, desert safari, metro driver, car tuning =================
+  // Everything here hangs off the old code by wrapping functions (createVehicle, enter, updateDrive, updateHeli, nearestDoor, openDoor, lifeHint, staticPois, vehPerf ...).
+  save.vgBoats = Array.isArray(save.vgBoats) ? save.vgBoats : [];
+  save.vgStat = Object.assign({ alt: 0, jumps: 0, perfect: 0, runs: 0, stops: 0, races: 0, wins: 0, flags: 0 }, save.vgStat || {});
+  const VG = { t: 0, sec: 0, slow: 0, boats: [], foamI: 0, near: { dock: false, camp: false }, tr: null, jump: null, race: null, cfg: {}, enter: null };
+  const vgDist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+  const vgSmooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const vgOnDubai = () => WORLD.id === 'dubai' && !INT.active;
+  const vgRk = (n) => (n >= 1e6 ? (n / 1e6).toFixed(n % 1e6 ? 1 : 0) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n));
+  const VG_DARK = mat(0x20242b), VG_TEAK = mat(0xa87a4a), VG_RUBBER = mat(0x15161a), VG_SAND_M = mat(0xd9bf8a), VG_ROPE = mat(0x8a7350);
+  const VG_FLAME = new THREE.MeshBasicMaterial({ color: 0xffa03a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+  const vgKeep = (o) => { o.traverse((q) => { q.userData.keep = true; }); return o; };
+
+  // ---------------- catalogue: boats 7001-7004, balloon 7201, parachute 7301, desert 4x4 7101-7102 ----------------
+  const VG_SPECS = [], VG_BY = new Map();
+  const vgAdd = (s) => { VG_SPECS.push(s); VG_BY.set(s.num, s); return s; };
+  const vgBoat = (o) => vgAdd(Object.assign({ group: 'Boats', kind: 'boat', boat: true, vgNoEng: true, vgBake: true, invincible: true, turn: 2 }, o));
+  vgBoat({ num: '7001', name: 'Marina Jet Ski', style: 'jet', color: 0xe8452c, stripe: 0x14151a, len: 2.9, wid: 1.15, H: 1.25, max: 32, acc: 15, turn: 2.8, cam: [8, 3.4], rent: 400, price: 48000 });
+  vgBoat({ num: '7002', name: 'Gulf Speed Boat', style: 'sport', color: 0xf4f4f4, stripe: 0x1d4fa8, len: 7.2, wid: 2.5, H: 2.1, max: 42, acc: 12, turn: 1.7, cam: [13, 5], rent: 1200, price: 240000 });
+  vgBoat({ num: '7003', name: 'Offshore Racer', style: 'racer', color: 0x14151a, stripe: 0xf2c230, len: 10.5, wid: 2.7, H: 2.2, max: 62, acc: 17, turn: 1.45, cam: [16, 5.6], rent: 3000, price: 780000 });
+  vgBoat({ num: '7004', name: 'Marina Yacht', style: 'yacht', color: 0xf8f6ee, stripe: 0x14212e, len: 16, wid: 4.8, H: 5.2, max: 26, acc: 6, turn: 0.85, cam: [25, 9.5], rent: 7500, price: 3200000 });
+  // desert 4x4: real cars (so they can be tuned at the mechanic); the dune buggy is built by hand
+  vgAdd(Object.assign(car('7101', 'Desert Dune Buggy', 'Others', 'boxy', 0xff7a1a, [3.5, 1.95, 1.6, 2.1, 0.46, 0.3], 'thar', { max: 46, acc: 17, turn: 2.5 }), { vgBuild: 'buggy', vgBake: true, vgOff: true, rent: 700, price: 95000, cam: [8.5, 3.6], desert: true }));
+  vgAdd(Object.assign(car('7102', 'Safari Land Cruiser', 'SUVs', 'suv', 0xd8c9a0, [4.985, 1.98, 1.945, 2.85, 0.4, 0.23], 'cruiser', { tail: 'tall', max: 50, acc: 13, turn: 1.95 }), { vgOff: true, vgDecor: 'safari', rent: 1000, price: 230000, desert: true }));
+  vgAdd({ num: '7201', name: 'Hot Air Balloon', group: 'Aircraft', kind: 'balloon', heli: true, balloon: true, vgFly: true, vgNoEng: true, invincible: true, color: 0xe8452c, len: 3.4, wid: 3.4, H: 3.2, max: 6, acc: 4, turn: 0.55, cam: [20, 9] });
+  vgAdd({ num: '7301', name: 'Parachute', group: 'Aircraft', kind: 'chute', heli: true, chute: true, vgFly: true, vgNoEng: true, invincible: true, color: 0xd62828, len: 1.2, wid: 1.2, H: 1.8, max: 22, acc: 6, turn: 1.1, cam: [13, 11] });
+  for (const s of VG_SPECS) if (s.desert && save.owned && save.owned.includes(s.num)) byNum.set(s.num, s);   // owned desert cars can be called like any car
+
+  // ---------------- boat models ----------------
+  function vgHullGeo(L, W, H, bow) {
+    const sh = new THREE.Shape(), hw = W / 2, b = L * bow;
+    sh.moveTo(-hw, -L / 2); sh.lineTo(hw, -L / 2); sh.lineTo(hw, L / 2 - b);
+    sh.quadraticCurveTo(hw * 0.78, L / 2 - b * 0.3, 0, L / 2);
+    sh.quadraticCurveTo(-hw * 0.78, L / 2 - b * 0.3, -hw, L / 2 - b);
+    sh.lineTo(-hw, -L / 2);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: H, bevelEnabled: false, curveSegments: 5 });
+    g.rotateX(-Math.PI / 2);   // nose to -z, depth up
+    return g;
+  }
+  function vgBoatBuild(s, col) {
+    const g = new THREE.Group(), body = paint(col), trim = paint(s.stripe || 0x1d4fa8), L = s.len, W = s.wid, st = s.style;
+    const red = mat(0x7a1a1a), white = paint(0xf4f4f4);
+    const hull = (l, w, h, bow, m, x, y, z) => put(g, vgHullGeo(l, w, h, bow), m, x, y, z);
+    const cyl = (r0, r1, len, m, x, y, z, ax) => { const geo = new THREE.CylinderGeometry(r0, r1, len, 10); if (ax === 'z') geo.rotateX(Math.PI / 2); if (ax === 'x') geo.rotateZ(Math.PI / 2); return put(g, geo, m, x, y, z); };
+    let seat = { y: 0.9, z: 0.3 };
+    if (st === 'jet') {
+      hull(L * 0.96, W * 0.78, 0.2, 0.5, red, 0, -0.32, 0);
+      hull(L, W, 0.46, 0.55, body, 0, -0.14, 0);
+      hull(L * 0.7, W * 0.78, 0.07, 0.5, trim, 0, 0.32, 0.2);
+      box(0.5, 0.2, 1.1, VG_DARK, 0, 0.43, 0.55, g);   // seat
+      box(0.46, 0.16, 0.7, trim, 0, 0.55, 0.9, g);
+      box(0.7, 0.08, 0.1, VG_DARK, 0, 0.82, -0.52, g); box(0.1, 0.4, 0.12, VG_DARK, 0, 0.62, -0.5, g);   // handlebar
+      const ws = box(0.5, 0.36, 0.05, GLASS, 0, 0.7, -0.74, g); ws.rotation.x = -0.5;
+      cyl(0.17, 0.13, 0.3, METAL, 0, 0.0, L / 2 + 0.03, 'z');   // jet nozzle
+      seat = { y: 0.74, z: 0.55 };
+    } else if (st === 'sport') {
+      hull(L * 0.94, W * 0.78, 0.5, 0.45, red, 0, -0.5, 0);
+      hull(L, W, 0.95, 0.42, body, 0, -0.2, 0);
+      hull(L * 0.98, W * 1.01, 0.12, 0.42, trim, 0, 0.22, 0);
+      hull(L * 0.92, W * 0.9, 0.08, 0.4, VG_TEAK, 0, 0.77, 0.0);   // deck
+      box(W * 0.8, 0.08, 1.5, white, 0, 0.84, 2.45, g);              // sun pad
+      box(W * 0.62, 0.46, 0.7, VG_DARK, 0, 1.0, -0.2, g);            // console
+      const ws = box(W * 0.78, 0.7, 0.07, GLASS, 0, 1.45, -0.75, g); ws.rotation.x = -0.42;
+      for (const sx of [-1, 1]) box(0.07, 0.8, 0.07, CHROME, sx * W * 0.4, 1.2, -0.62, g).rotation.x = -0.35;
+      box(W * 0.7, 0.42, 0.55, white, 0, 1.0, 0.85, g);                // bench
+      box(W * 0.7, 0.5, 0.12, white, 0, 1.3, 1.1, g);
+      for (const sx of [-0.55, 0.55]) { cyl(0.15, 0.18, 0.9, VG_DARK, sx, 0.2, L / 2 + 0.35, 'y'); box(0.5, 0.5, 0.45, VG_DARK, sx, 0.8, L / 2 - 0.05, g); }
+      seat = { y: 1.12, z: 0.85 };
+    } else if (st === 'racer') {
+      hull(L * 0.95, W * 0.7, 0.55, 0.5, VG_DARK, 0, -0.55, 0);
+      hull(L, W, 0.85, 0.5, body, 0, -0.25, 0);
+      hull(L * 0.99, W * 1.01, 0.1, 0.5, trim, 0, 0.12, 0);
+      hull(L * 0.7, W * 0.84, 0.35, 0.5, body, 0, 0.6, 0.6);
+      const can = put(g, new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), GLASS, 0, 0.94, 0.4); can.scale.set(W * 0.34, 0.62, 1.7);
+      for (const sx of [-1, 1]) box(0.5, 0.1, 3.6, trim, sx * W * 0.38, 0.7, -2.3, g).rotation.z = sx * 0.12;
+      for (const sx of [-0.85, 0, 0.85]) { cyl(0.2, 0.22, 1.0, VG_DARK, sx, 0.15, L / 2 + 0.42, 'y'); box(0.5, 0.7, 0.8, VG_DARK, sx, 0.65, L / 2 - 0.1, g); }
+      box(W * 0.9, 0.08, 0.9, trim, 0, 1.55, L / 2 - 0.5, g); box(0.1, 0.8, 0.1, VG_DARK, -0.8, 1.15, L / 2 - 0.5, g); box(0.1, 0.8, 0.1, VG_DARK, 0.8, 1.15, L / 2 - 0.5, g);
+      seat = { y: 0.98, z: 0.8 };
+    } else {   // yacht
+      hull(L * 0.95, W * 0.78, 0.7, 0.4, red, 0, -0.7, 0);
+      hull(L, W, 1.5, 0.36, body, 0, -0.3, 0);
+      hull(L * 1.0, W * 1.01, 0.16, 0.36, trim, 0, 0.72, 0);
+      hull(L * 0.94, W * 0.94, 0.1, 0.36, VG_TEAK, 0, 1.2, 0);
+      // main cabin and its windows, then the fly-bridge
+      box(W * 0.78, 1.5, L * 0.46, white, 0, 2.0, 1.2, g);
+      for (const sx of [-1, 1]) box(0.05, 0.55, L * 0.4, GLASS, sx * W * 0.39, 2.2, 1.2, g);
+      box(W * 0.56, 0.55, 0.05, GLASS, 0, 2.2, -1.05, g);
+      box(W * 0.8, 0.14, L * 0.5, trim, 0, 2.8, 1.2, g);
+      box(W * 0.6, 0.9, L * 0.2, white, 0, 3.35, 2.3, g);
+      box(W * 0.56, 0.5, 0.06, GLASS, 0, 3.45, 1.18, g);
+      box(W * 0.64, 0.1, L * 0.24, trim, 0, 3.86, 2.3, g);
+      cyl(0.06, 0.06, 2.2, CHROME, 0, 4.95, 2.6, 'y'); box(1.1, 0.06, 0.06, CHROME, 0, 5.4, 2.6, g);
+      for (const sx of [-1, 1]) { box(0.05, 0.5, L * 0.78, CHROME, sx * (W / 2 - 0.1), 1.55, 0.2, g); }
+      box(W * 0.7, 0.35, 2.4, white, 0, 1.45, -L * 0.28, g);   // foredeck sofa
+      box(W * 0.7, 0.4, 1.6, VG_TEAK, 0, 1.45, L * 0.33, g);   // swim platform seating
+      for (const sx of [-1, 1]) box(0.9, 0.3, 0.7, VG_DARK, sx * 1.1, -0.1, L / 2 + 0.2, g);
+      seat = { y: 3.75, z: 2.3 };
+    }
+    return { mesh: g, wheels: [], fronts: [], blink: [], seat, wr: 1 };
+  }
+
+  // ---------------- dune buggy ----------------
+  function vgBuggyBuild(s, col) {
+    const g = new THREE.Group(), body = paint(col), tube = mat(0x2a2d33), L = s.len, W = s.wid;
+    const wheels = [], fronts = [];
+    const wheel = (r, w, x, y, z, front) => {
+      const spin = new THREE.Group();
+      const tyre = put(spin, new THREE.CylinderGeometry(r, r, w, 14).rotateZ(Math.PI / 2), TIRE, 0, 0, 0, 0, false);
+      put(spin, new THREE.CylinderGeometry(r * 0.55, r * 0.55, w + 0.02, 10).rotateZ(Math.PI / 2), METAL, 0, 0, 0, 0, false);
+      for (let i = 0; i < 3; i++) { const k = box(w + 0.03, r * 0.16, r * 1.5, mat(0xe8e8e8), 0, 0, 0, spin); k.rotation.x = i * Math.PI / 3; }
+      for (let i = 0; i < 8; i++) { const lug = box(w * 0.95, 0.06, 0.09, TIRE, 0, 0, 0, spin); lug.rotation.x = i * Math.PI / 4; lug.position.set(0, Math.sin(i * Math.PI / 4 + Math.PI / 2) * (r + 0.02), Math.cos(i * Math.PI / 4 + Math.PI / 2) * (r + 0.02)); }
+      wheels.push(spin);
+      if (front) { const piv = new THREE.Group(); piv.position.set(x, y, z); piv.add(spin); g.add(piv); fronts.push(piv); }
+      else { spin.position.set(x, y, z); g.add(spin); }
+    };
+    wheel(0.42, 0.34, -0.88, 0.42, -1.05, true); wheel(0.42, 0.34, 0.88, 0.42, -1.05, true);
+    wheel(0.52, 0.52, -0.95, 0.52, 1.0, false); wheel(0.52, 0.52, 0.95, 0.52, 1.0, false);
+    box(1.0, 0.18, 3.0, tube, 0, 0.55, 0.1, g);            // chassis
+    box(1.3, 0.3, 1.2, body, 0, 0.78, -1.15, g).rotation.x = 0.12;   // nose
+    for (const sx of [-1, 1]) box(0.12, 0.34, 1.6, body, sx * 0.62, 0.9, -0.2, g);   // side pods
+    box(1.2, 0.16, 0.9, body, 0, 0.88, 1.3, g);            // rear deck
+    box(0.8, 0.5, 0.7, tube, 0, 0.9, 1.35, g);             // engine
+    box(0.9, 0.08, 0.5, mat(0xc9ced6), 0, 1.18, 1.35, g);
+    for (const sx of [-0.4, 0.4]) { box(0.42, 0.14, 0.5, VG_DARK, sx, 0.78, 0.35, g); box(0.42, 0.55, 0.12, VG_DARK, sx, 1.05, 0.62, g).rotation.x = -0.15; }   // bucket seats
+    box(0.46, 0.04, 0.46, VG_DARK, 0, 1.02, -0.38, g);   // steering wheel
+    // roll cage
+    for (const sx of [-0.6, 0.6]) { box(0.07, 1.0, 0.07, tube, sx, 1.1, -0.25, g); box(0.07, 1.05, 0.07, tube, sx, 1.1, 0.9, g); box(0.07, 0.07, 1.2, tube, sx, 1.62, 0.32, g); }
+    box(1.26, 0.07, 0.07, tube, 0, 1.62, -0.25, g); box(1.26, 0.07, 0.07, tube, 0, 1.62, 0.9, g);
+    for (const sx of [-0.28, 0.28]) { const hl = box(0.24, 0.2, 0.1, mat(0xfff4c8), sx * 1.6, 0.9, -1.78, g); hl.userData.glow = true; }
+    box(1.3, 0.1, 0.06, mat(0xfff4c8), 0, 1.66, -0.28, g);   // roof light bar
+    box(W * 0.3, 0.05, 0.8, mat(0xe8e8e8), 0, 1.02, -1.3, g);
+    const flag = box(0.04, 0.34, 0.26, mat(0xff2a2a), 0.62, 2.3, 1.35, g); box(0.025, 1.5, 0.025, mat(0xaaaaaa), 0.62, 1.7, 1.35, g);
+    return { mesh: g, wheels, fronts, blink: [], seat: { y: 0.88, z: 0.35 }, wr: 0.46 };
+  }
+  // Safari Land Cruiser: roof rack, snorkel and light bar added to the normal Land Cruiser model
+  function vgSafariDecor(v) {
+    const g = v.mesh, s = v.spec, H = s.H, L = s.len;
+    box(1.5, 0.06, L * 0.5, VG_DARK, 0, H + 0.08, -0.1, g);
+    for (const sx of [-0.75, 0.75]) box(0.05, 0.22, L * 0.5, VG_DARK, sx, H + 0.2, -0.1, g);
+    box(1.5, 0.22, 0.05, VG_DARK, 0, H + 0.2, -0.1 - L * 0.25, g);
+    for (const x of [-0.45, 0.45]) { box(0.38, 0.5, 0.3, mat(0x5a6b3a), x, H + 0.4, 0.5, g); }
+    const tyre = put(g, new THREE.CylinderGeometry(0.4, 0.4, 0.28, 12).rotateX(Math.PI / 2), TIRE, 0, H + 0.45, -0.7, 0, false);
+    box(1.3, 0.08, 0.08, mat(0xfff4c8), 0, H + 0.12, -L * 0.34, g);
+    box(0.08, 1.2, 0.08, VG_DARK, 0.92, H * 0.62, -L * 0.2, g);   // snorkel
+    box(0.14, 0.14, 0.4, VG_DARK, 0.92, H * 0.62 + 0.62, -L * 0.2, g);
+    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  }
+
+  // ---------------- hot air balloon and parachute models ----------------
+  const BAL_PALS = [[0xe8452c, 0xf2c230, 0xf4f4f4], [0x1d4fa8, 0xf4f4f4, 0x2a9d5c], [0xd9467a, 0xf2c230, 0x6a3fb5], [0x2a9d5c, 0xf4f4f4, 0xe8452c]];
+  function vgLine(g, ax, ay, az, bx, by, bz, m) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az, len = Math.hypot(dx, dy, dz);
+    const geo = new THREE.CylinderGeometry(0.012, 0.012, len, 3);
+    const o = new THREE.Mesh(geo, m); o.userData.own = true; o.userData.keep = true;
+    o.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+    o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / len, dy / len, dz / len));
+    g.add(o); return o;
+  }
+  function vgBalloonBuild(s, col, pal) {
+    const g = new THREE.Group(), R = 4.9, P = BAL_PALS[pal || 0];
+    const env = new THREE.Group(); env.position.y = 9.6; g.add(env);
+    // 12 coloured panels round a shape that is wide in the middle and narrow at the top and the mouth
+    const prof = []; for (let i = 0; i <= 10; i++) { const t = i / 10, a = t * Math.PI; prof.push(new THREE.Vector2(Math.max(0.001, Math.sin(a)) * R * (1 - 0.16 * Math.abs(t - 0.4)), -Math.cos(a) * R * 1.12)); }
+    const seg = 12;
+    for (let k = 0; k < seg; k++) {
+      const m = new THREE.Mesh(new THREE.LatheGeometry(prof, 3, (k / seg) * Math.PI * 2, Math.PI * 2 / seg), new THREE.MeshLambertMaterial({ color: P[k % P.length], side: THREE.DoubleSide }));
+      m.userData.own = true; m.castShadow = true; env.add(m);
+    }
+    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.7, 0.8, 12, 1, true), new THREE.MeshLambertMaterial({ color: 0x2a2d33, side: THREE.DoubleSide })); mouth.position.y = -R * 1.12 + 0.2; mouth.userData.own = true; env.add(mouth);
+    // basket, poles and the burner
+    box(1.7, 0.95, 1.7, VG_TEAK, 0, 0.5, 0, g);
+    box(1.82, 0.08, 1.82, mat(0x7a5530), 0, 1.0, 0, g);
+    const steel = mat(0xb8bcc2);
+    for (const [x, z] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) vgLine(g, x, 1.0, z, x * 0.7, 5.4, z * 0.7, steel);
+    box(0.5, 0.18, 0.5, steel, 0, 5.4, 0, g);
+    for (const x of [-0.7, 0.7]) vgLine(g, x * 0.7, 5.4, 0, x * 1.4, 9.0, 0, mat(0x777777));
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.5, 8, 1, true), VG_FLAME); flame.position.y = 6.3; flame.userData.own = true; flame.visible = false; g.add(flame);
+    const flame2 = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.0, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })); flame2.position.y = 6.0; flame2.visible = false; flame2.userData.own = true; g.add(flame2);
+    vgKeep(g);
+    return { mesh: g, wheels: [], fronts: [], blink: [], seat: { y: 1.85, z: 0 }, wr: 1, vgFlame: [flame, flame2], vgEnv: env };
+  }
+  function vgChuteBuild(s, col) {
+    const g = new THREE.Group();
+    const canopy = new THREE.Group(); canopy.position.y = 7.4; g.add(canopy);
+    const seg = 10;
+    for (let k = 0; k < seg; k++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(5.2, 3, 6, (k / seg) * Math.PI * 2, Math.PI * 2 / seg, 0, Math.PI * 0.45), new THREE.MeshLambertMaterial({ color: k % 2 ? 0xf4f4f4 : 0xd62828, side: THREE.DoubleSide }));
+      m.scale.set(1.2, 0.6, 1.0); m.userData.own = true; canopy.add(m);
+    }
+    const lm = mat(0x222222);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; vgLine(canopy, Math.sin(a) * 5.4, 0.4, Math.cos(a) * 4.5, 0, -5.4, 0, lm); }
+    box(0.5, 0.7, 0.28, mat(0x3a3d44), 0, 0.75, 0.34, g);   // harness pack
+    vgKeep(g);
+    return { mesh: g, wheels: [], fronts: [], blink: [], seat: { y: 1.05, z: 0 }, wr: 1, vgCanopy: canopy };
+  }
+
+  // one wrapper builds all the models above; everything else goes to the old builders
+  const vgBuildVehicle0 = buildVehicle;
+  buildVehicle = function (s, col) {
+    if (!(s.boat || s.vgBuild || s.balloon || s.chute)) return vgBuildVehicle0(s, col);
+    LOGO_SPEC = s;
+    const b = s.boat ? vgBoatBuild(s, col) : s.vgBuild === 'buggy' ? vgBuggyBuild(s, col) : s.balloon ? vgBalloonBuild(s, col) : vgChuteBuild(s, col);
+    if (s.vgBake) bakeVehicle(b);
+    b.mesh.traverse((o) => { if (o.isMesh && o.material !== FLAME && !o.userData.keep) o.castShadow = true; });
+    return b;
+  };
+  const vgEngineKind0 = engineKind;
+  engineKind = function (s) { return s.vgNoEng ? 'none' : vgEngineKind0(s); };
+  const vgCreateVehicle0 = createVehicle;
+  createVehicle = function (s, x, z, h, opts = {}) {
+    const v = vgCreateVehicle0(s, x, z, h, opts);
+    if (s.vgDecor === 'safari') vgSafariDecor(v);
+    if (s.boat) { v.vgVx = 0; v.vgVz = 0; v.vgPh = Math.random() * 6; VG.boats.push(v); }
+    return v;
+  };
+  const vgRemoveVehicle0 = removeVehicle;
+  removeVehicle = function (v) {
+    const i = VG.boats.indexOf(v); if (i >= 0) VG.boats.splice(i, 1);
+    if (v.vgSlot && v.vgSlot.v === v) v.vgSlot.v = null;
+    vgRemoveVehicle0(v);
+  };
+  const vgDeliver0 = deliver;
+  deliver = function (s) {
+    if (s.desert && !(save.owned || []).includes(s.num)) { toast('Rent or buy this at the Desert Safari Camp.', 'fail'); return null; }
+    return vgDeliver0(s);
+  };
+
+  // ---------------- doors and hints for the new places ----------------
+  const VG_DOORS = [];
+  const vgDoorAdd = (d) => { VG_DOORS.push(d); return d; };
+  function vgNearDoor(x, z) {
+    if (WORLD.id !== 'dubai' || INT.active) return null;
+    let best = null, bd = 1e9;
+    for (const d of VG_DOORS) { const k = vgDist(x, z, d.x, d.z); if (k < d.r && k < bd) { bd = k; best = d; } }
+    return best;
+  }
+  const vgBusy = () => !!(VG.tr || VG.race || VG.jump);
+  const vgNearestDoor0 = nearestDoor;
+  nearestDoor = function (x, z) {
+    if (mode === 'foot' && !vgBusy()) { const d = vgNearDoor(x, z); if (d) return { kind: 'vg', name: d.name, d }; }
+    return vgNearestDoor0(x, z);
+  };
+  const vgOpenDoor0 = openDoor;
+  openDoor = function (d) { if (d && d.kind === 'vg') { d.d.open(); return; } vgOpenDoor0(d); };
+  const vgLifeHint0 = lifeHint;
+  lifeHint = function () {
+    if (started && !phoneOpen && !panelOpen && !uiBusy && !mapOpen && !INT.active && WORLD.id === 'dubai') {
+      if (vgBusy()) return null;
+      if (mode === 'foot') { const d = vgNearDoor(P.x, P.z); if (d) return '<kbd>E</kbd> ' + d.hint; }
+    }
+    return vgLifeHint0();
+  };
+  const vgLifeAction0 = lifeAction;
+  lifeAction = function () { if (vgBusy()) return true; return vgLifeAction0(); };
+  // map pins and the search words for them
+  const VG_POIS = [];
+  const vgPoi = (n, x, z, k, major, color, icon, words) => { VG_POIS.push({ n, x, z, k, major }); try { POI_COL[k] = color; POI_ICON[k] = icon; POI_WORDS[k] = words; } catch (e) {} };
+  const vgStaticPois0 = staticPois;
+  staticPois = function () {
+    const L = vgStaticPois0();
+    if (WORLD.id === 'dubai' && !L.some((p) => p.k === 'vgdock')) for (const p of VG_POIS) L.push(Object.assign({}, p));
+    return L;
+  };
+
+  // ================= 1. Boats and jet skis =================
+  const VG_DOCK = { x: -640, z: -520 };
+  const VG_SLOTS = [
+    { num: '7001', x: -647.2, z: -540, v: null }, { num: '7002', x: -631.8, z: -542, v: null },
+    { num: '7003', x: -648.2, z: -566, v: null }, { num: '7004', x: -630.6, z: -578, v: null },
+  ];
+  const VG_OBST = [{ x: -430, z: -840, hw: 46, hd: 31 }];   // Ain Dubai's island: boats keep off it
+  addSeaOk(VG_DOCK.x, -560, 5.5, 41);                       // the pier (players and cars may use it)
+  function vgWater(x, z, r) {
+    if (z > SEA_EDGE - r * 0.6) return false;
+    for (const o of SEA_OK) {
+      const dx = x - o.x, dz = z - o.z, lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c, m = r * 0.8;
+      if (Math.abs(lx) < o.hw + m && Math.abs(lz) < o.hd + m) return false;
+    }
+    for (const o of VG_OBST) if (Math.abs(x - o.x) < o.hw + r && Math.abs(z - o.z) < o.hd + r) return false;
+    return true;
+  }
+  const vgOwnsBoat = (num) => save.vgBoats.includes(num);
+  const vgCss = (c) => '#' + c.toString(16).padStart(6, '0');
+
+  // ---- the pier, the rental hut and the channel buoys ----
+  const vgDockG = new THREE.Group(); scene.add(vgDockG);
+  (function buildDock() {
+    const g = vgDockG, X = VG_DOCK.x;
+    const wood = mat(0x9a6e3f), woodD = mat(0x6b4a2b), white = mat(0xf4f1ea), blue = mat(0x1d4fa8), rail = mat(0xdfe3e8);
+    box(11.4, 0.5, 82, woodD, X, -0.2, -561, g);
+    plane(g, 11, 80, wood, X, 0.07, -560);
+    for (let z = -522; z > -600; z -= 4) plane(g, 11, 0.12, woodD, X, 0.08, z);
+    for (const sx of [-1, 1]) for (let z = -526; z > -600; z -= 8) {
+      box(0.3, 2.0, 0.3, woodD, X + sx * 5.5, -0.6, z, g);                       // piles
+      box(0.12, 0.9, 0.12, rail, X + sx * 5.5, 0.6, z, g);                       // rail posts
+      if (Math.abs(z + 560) > 3) box(0.06, 0.06, 8, rail, X + sx * 5.5, 1.0, z - 4, g);
+      box(0.4, 0.4, 0.4, VG_DARK, X + sx * 5.2, 0.3, z - 4, g);                  // bollards
+    }
+    for (const z of [-535, -555, -575, -595]) for (const sx of [-1, 1]) {
+      box(0.1, 3.4, 0.1, VG_DARK, X + sx * 5.5, 1.7, z, g);
+      put(g, new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff2c0 }), X + sx * 5.2, 3.4, z, 0, false);
+    }
+    box(11.6, 0.4, 0.5, white, X, 1.0, -600.5, g);
+    sign(g, 9, 1.1, labelMat('MARINA · BOATS · JET SKIS', '#ffffff', '#1d4fa8', 640, 80, 38), X, 3.2, -601, 0);
+    // rental hut on the beach
+    const hx = -624, hz = -505;
+    box(7, 3.1, 4, white, hx, 1.55, hz, g); box(7.6, 0.25, 4.6, blue, hx, 3.2, hz, g);
+    box(7.4, 0.2, 2.2, blue, hx, 3.0, hz - 3.0, g).rotation.x = 0.35;
+    box(4.4, 1.2, 0.6, VG_TEAK, hx, 0.6, hz - 2.4, g);   // counter
+    sign(g, 6.4, 1.1, labelMat('MARINA BOAT RENTAL', '#ffffff', '#14212e', 640, 100, 44), hx, 2.35, hz - 2.06, Math.PI);
+    sign(g, 4.6, 0.7, labelMat('JET SKI · SPEED BOAT · YACHT', '#14212e', '#f2c230', 640, 90, 36), hx, 0.9, hz - 2.72, Math.PI);
+    for (const sx of [-1, 1]) { put(g, new THREE.TorusGeometry(0.42, 0.14, 6, 14), mat(0xe8452c), hx + sx * 3.1, 1.6, hz - 2.05, 0, false); }
+    PALM_COLS.push({ minX: hx - 3.7, maxX: hx + 3.7, minZ: hz - 2.3, maxZ: hz + 2.3, h: 3.4 });
+    // channel buoys out to sea
+    for (let i = 0; i < 14; i++) {
+      const z = -640 - i * 36, sx = i % 2 ? 1 : -1;
+      put(g, new THREE.CylinderGeometry(0.5, 0.7, 1.1, 8), mat(sx > 0 ? 0xd62828 : 0x2a9d5c), X + sx * 26, -0.05, z, 0, false);
+      put(g, new THREE.ConeGeometry(0.4, 0.9, 8), mat(0xf4f1ea), X + sx * 26, 0.95, z, 0, false);
+    }
+    mergeStatic(g);
+  })();
+  vgDoorAdd({ kind: 'vgdock', name: 'the boat rental', hint: 'rent or buy a boat or jet ski', x: -624, z: -510.6, r: 3.6, open: () => vgOpenDock() });
+  vgPoi('Marina Boat Rental', -624, -508, 'vgdock', true, '#3fc1ff', 'S', 'boat boats jet ski jetski yacht speed marina dock sea water ship');
+  VG.dockG = vgDockG;
+
+  // ---- foam and wake ----
+  const VG_FOAM_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), VG_FOAMS = [];
+  for (let i = 0; i < 56; i++) {
+    const m = new THREE.Mesh(VG_FOAM_GEO, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+    m.visible = false; m.renderOrder = 2; scene.add(m);
+    VG_FOAMS.push({ m, life: 0, max: 1, size: 1, op: 0, grow: 1 });
+  }
+  function vgFoam(x, z, size, life, op, h) {
+    const f = VG_FOAMS[VG.foamI = (VG.foamI + 1) % VG_FOAMS.length];
+    f.life = 0; f.max = life; f.size = size; f.op = op; f.grow = 2.2;
+    f.m.position.set(x, -0.27, z); f.m.rotation.y = h || 0; f.m.visible = true; f.m.material.opacity = op;
+  }
+  function vgFoamTick(dt) {
+    for (const f of VG_FOAMS) {
+      if (!f.m.visible) continue;
+      f.life += dt;
+      if (f.life >= f.max) { f.m.visible = false; continue; }
+      const k = f.life / f.max, s = f.size * (1 + f.grow * k);
+      f.m.scale.set(s, 1, s * 1.5); f.m.material.opacity = f.op * (1 - k) * (1 - k * 0.3);
+    }
+  }
+
+  // ---- driving a boat: gas, brake and steering, with a drifting hull, and water only ----
+  function vgBoatStep(v, dt, inp, isPlayer) {
+    const s = v.spec, max0 = s.max;
+    const boost = isPlayer && inp.boost && nitro > 0 && inp.up;
+    if (isPlayer) nitro = boost ? Math.max(0, nitro - dt * 0.3) : Math.min(1, nitro + dt * 0.08);
+    const max = max0 * (boost ? 1.3 : 1) * (inp.maxF || 1), acc = s.acc * (boost ? 1.8 : 1);
+    if (inp.up) v.speed += acc * dt * (1 - clamp(v.speed / max, 0, 1) * 0.72) * (v.speed < 0 ? 2.5 : 1);
+    if (inp.down) v.speed -= (v.speed > 0.5 ? acc * 1.9 : acc * 0.45) * dt;
+    if (!inp.up && !inp.down) v.speed *= 1 - 0.3 * dt;
+    if (inp.brake) v.speed *= Math.max(0, 1 - 2.4 * dt);
+    if (v.speed > max) v.speed = Math.max(max, v.speed - acc * 1.2 * dt);
+    v.speed = Math.max(v.speed, -max0 * 0.22);
+    v.steer += (inp.steer - v.steer) * Math.min(1, dt * 5);
+    const sp = Math.abs(v.speed), turnF = Math.max(0.2, clamp(sp / 4, 0, 1)) / (1 + sp / 80);
+    v.h += v.steer * s.turn * turnF * dt * (v.speed < -0.3 ? -1 : 1);
+    const f = fwd(v.h), k = Math.min(1, dt * (s.style === 'jet' ? 2.4 : s.style === 'yacht' ? 3.6 : 3));
+    v.vgVx += (f.x * v.speed - v.vgVx) * k; v.vgVz += (f.z * v.speed - v.vgVz) * k;
+    const r = s.wid * 0.55;
+    let nx = v.x + v.vgVx * dt, nz = v.z + v.vgVz * dt;
+    if (!vgWater(nx, nz, r)) {
+      if (vgWater(nx, v.z, r)) { nz = v.z; v.vgVz *= -0.2; }
+      else if (vgWater(v.x, nz, r)) { nx = v.x; v.vgVx *= -0.2; }
+      else { nx = v.x; nz = v.z; v.vgVx *= -0.2; v.vgVz *= -0.2; }
+      if (sp > 8 && (v.vgHit || 0) <= 0 && isPlayer) { v.vgHit = 1; crashSound(0.25); shake = Math.max(shake, Math.min(0.5, sp / 40)); toast('You hit the shore. Boats only drive on water.', 'fail', 1800); }
+      v.speed *= 0.55;
+    }
+    v.vgHit = (v.vgHit || 0) - dt;
+    for (const o of VG.boats) {
+      if (o === v) continue;
+      const dx = nx - o.x, dz = nz - o.z, d = Math.hypot(dx, dz), min = r + o.spec.wid * 0.55 + 0.6;
+      if (d < min && d > 1e-4) { nx = o.x + dx / d * min; nz = o.z + dz / d * min; v.speed *= 0.9; }
+    }
+    v.x = nx; v.z = nz;
+  }
+  const vgUpdateDrive0 = updateDrive;
+  updateDrive = function (v, dt, inp, isPlayer) {
+    if (v.spec.boat) { if (!v.dead) vgBoatStep(v, dt, inp, isPlayer); return; }
+    const g = v.vgGrip, sp0 = v.speed;
+    vgUpdateDrive0(v, dt, inp, isPlayer);
+    if (!isPlayer || v.dead || v.flight || v.climb || v.roof) return;
+    const s = v.spec;
+    if (g > 1) {   // suspension and tyres: sharper steering and more grip
+      const turnF = clamp(v.speed / 6, -1, 1) / (1 + Math.abs(v.speed) / 45) * (inp.brake ? 1.5 : 1);
+      v.h += v.steer * s.turn * turnF * dt * (g - 1);
+    }
+    if (v.vgBrk > 1 && v.speed > 0.4 && (inp.down || inp.brake)) v.speed = Math.max(0, v.speed - (v.vgBrk - 1) * s.acc * (inp.brake ? 3 : 2.2) * dt);
+    if (VGD.on && vgInDesert(v.x, v.z)) vgSandDrive(v, dt);
+  };
+
+  // ---- the water engine sound ----
+  let vgSnd = null;
+  function vgSoundTick(on, t) {
+    if (!audio) return;
+    if (!vgSnd) {
+      try {
+        const out = audio.createGain(); out.gain.value = 0; out.connect(audio.destination);
+        const lp = audio.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500; lp.Q.value = 1.5; lp.connect(out);
+        const o1 = audio.createOscillator(), o2 = audio.createOscillator(); o1.type = 'sawtooth'; o2.type = 'square'; o1.frequency.value = 50; o2.frequency.value = 25;
+        const g1 = audio.createGain(), g2 = audio.createGain(); g1.gain.value = 0.6; g2.gain.value = 0.35; o1.connect(g1); o2.connect(g2); g1.connect(lp); g2.connect(lp);
+        const bp = audio.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.6; const wg = audio.createGain(); wg.gain.value = 0;
+        loopNoise().connect(bp); bp.connect(wg); wg.connect(audio.destination);
+        o1.start(); o2.start();
+        vgSnd = { out, lp, o1, o2, wg, bp };
+      } catch (e) { return; }
+    }
+    const v = on && current && current.spec.boat ? current : null;
+    if (!v) { vgSnd.out.gain.setTargetAtTime(0, t, 0.15); vgSnd.wg.gain.setTargetAtTime(0, t, 0.15); return; }
+    const r = clamp(Math.abs(v.speed) / v.spec.max, 0, 1.2), thr = keys.up ? 1 : 0, jet = v.spec.style === 'jet' ? 1.6 : v.spec.style === 'yacht' ? 0.6 : 1;
+    vgSnd.o1.frequency.setTargetAtTime((38 + r * 70 + thr * 14) * jet, t, 0.08); vgSnd.o2.frequency.setTargetAtTime((19 + r * 35 + thr * 7) * jet, t, 0.08);
+    vgSnd.lp.frequency.setTargetAtTime(260 + r * 900 + thr * 250, t, 0.1);
+    vgSnd.out.gain.setTargetAtTime(save.sound ? 0.03 + r * 0.035 + thr * 0.02 : 0, t, 0.1);
+    vgSnd.bp.frequency.setTargetAtTime(500 + r * 1800, t, 0.1);
+    vgSnd.wg.gain.setTargetAtTime(save.sound ? r * r * 0.05 : 0, t, 0.1);   // rushing water
+  }
+  const vgPolishSound0 = polishSound;
+  polishSound = function (on, t, now) { vgPolishSound0(on, t, now); try { vgSoundTick(on, t); } catch (e) {} };
+
+  // ---- dock slots: the boats wait at the pier; rented and owned boats can be driven away ----
+  function vgBoatFor(num) { return VG_BY.get(num); }
+  function vgDockTick() {
+    const F = focus(), dd = vgDist(F.x, F.z, VG_DOCK.x, -560);
+    vgDockG.visible = dd < 1100;
+    vgSlotsTick(VG_SLOTS, VG_DOCK.x, -560, 260, 520, F);
+    // boats that were taken away go back to the marina when you leave them far behind
+    for (const v of VG.boats.slice()) {
+      if (v === current || v.vgSlot && v.vgSlot.v === v) continue;
+      if (vgDist(v.x, v.z, F.x, F.z) > 90 && vgDist(v.x, v.z, VG_DOCK.x, VG_DOCK.z) > 300) removeVehicle(v);
+    }
+  }
+  const vgEnter0 = enter;
+  enter = function (v) {
+    if (v && v.spec.boat && !v.vgRented && !vgOwnsBoat(v.spec.num)) { toast('Rent or buy this boat at the Marina Boat Rental hut first.', 'fail', 3200); return; }
+    if (v && v.spec.desert && !v.vgRented && !(save.owned || []).includes(v.spec.num) && !v.vgOwned) { toast('Rent or buy this at the Desert Safari Camp first.', 'fail', 3200); return; }
+    vgEnter0(v);
+    if (v && v.spec.balloon) { sitPose(false); toast('Hot air balloon! Hold UP for the burner, DOWN to cool and sink. Push the joystick to steer gently.', 'win', 4500); }
+    else if (v && v.spec.boat) toast('Hold GAS to go. Push the joystick to steer. To get out, stop near the dock or the beach.', '', 3600);
+    snapCam = true;
+  };
+  const vgExit0 = exit;
+  exit = function (force) {
+    const v = current;
+    if (v && !force) {
+      if (v.spec.boat) {
+        if (Math.abs(v.speed) > 3) { toast('Stop the boat first (hold BRAKE).'); return; }
+        const sf = seaFix(v.x, v.z, 0.5);
+        if (sf && vgDist(sf.x, sf.z, v.x, v.z) > 16) { toast('Too far from land. Drive to the dock or the beach to get out.', 'fail'); return; }
+      } else if (v.spec.vgFly) { vgFlyExit(v); return; }
+    }
+    vgExit0(force);
+    if (v) { for (const a of [legL, legR, armL, armR]) a.rotation.z = 0; }
+  };
+
+  // ---- the rental hut ----
+  function vgSwatch(c) { return '<span class="sw" style="background:' + vgCss(c) + '"></span>'; }
+  function vgOpenDock() {
+    const render = () => {
+      let h = '<p class="note">Rent a boat for one trip, or buy it and it waits for you at the pier. Boats only drive on water. Use the joystick to steer, GAS to go, NITRO for a burst.</p>';
+      for (const s of VG_SPECS.filter((x) => x.boat)) {
+        const own = vgOwnsBoat(s.num);
+        h += '<div class="row">' + vgSwatch(s.color) + '<div class="nm">' + s.name + '<small>Top speed ' + Math.round(s.max * 3.6) + ' km/h' + (own ? ' · you own it' : '') + '</small></div>'
+          + (own ? '<button class="b" data-act="take" data-n="' + s.num + '">Take out</button>'
+            : '<button class="b alt" data-act="rent" data-n="' + s.num + '">Rent ' + vgRk(s.rent) + '</button><button class="b" data-act="buy" data-n="' + s.num + '">Buy ' + vgRk(s.price) + '</button>') + '</div>';
+      }
+      h += '<p class="note">Your cash: ' + fmtMoney(save.cash) + '. The boats are tied up along the pier next to this hut.</p>';
+      setPanel(h);
+    };
+    openPanel('Marina boat rental', '', (act, d) => {
+      const s = VG_BY.get(d.n); if (!s) return;
+      if (act === 'rent') { if (save.cash < s.rent) { toast('Not enough cash to rent the ' + s.name + '.', 'fail'); return; } save.cash -= s.rent; persist(); vgTakeBoat(s, true); }
+      else if (act === 'buy') {
+        if (save.cash < s.price) { toast('Not enough cash for the ' + s.name + '.', 'fail'); return; }
+        save.cash -= s.price; save.vgBoats.push(s.num); persist(); addXP(Math.round(s.price / 3000) + 20); partyPopper();
+        toast('The ' + s.name + ' is yours! It waits at the pier.', 'win', 4200); render();
+      } else if (act === 'take') vgTakeBoat(s, false);
+    });
+    render();
+  }
+  function vgTakeBoat(s, rented) {
+    closePanel();
+    let sl = VG_SLOTS.find((q) => q.num === s.num), v = sl && sl.v;
+    if (!v || !vehicles.includes(v)) { v = createVehicle(s, sl.x, sl.z, 0, {}); v.vgSlot = sl; sl.v = v; }
+    if (rented) v.vgRented = true;
+    fadeThen(() => { enter(v); }, 350);
+  }
+
+  // ================= 3. Desert safari: dunes you can drive over, a camp, camels, a balloon field =================
+  // The desert fills Dubai chunks cx 24..31, cz -3..2 (world x 1880..2520, z -280..200), east of the city; Sheikh Zayed Road runs straight into it.
+  const VGD = { cx0: 24, cx1: 31, cz0: -3, cz1: 2, on: true };
+  VGD.x0 = VGD.cx0 * CH - CH / 2; VGD.x1 = VGD.cx1 * CH + CH / 2; VGD.z0 = VGD.cz0 * CH - CH / 2; VGD.z1 = VGD.cz1 * CH + CH / 2;
+  const VG_CAMP = { x: 2285, z: 0 }, VG_BALF = { x: 2250, z: -175 }, VG_TRACK = { x: 2390, z: 124 };
+  const vgInDesertChunk = (cx, cz) => WORLD.id === 'dubai' && cx >= VGD.cx0 && cx <= VGD.cx1 && cz >= VGD.cz0 && cz <= VGD.cz1;
+  const vgInDesert = (x, z, m = 0) => WORLD.id === 'dubai' && x > VGD.x0 - m && x < VGD.x1 + m && z > VGD.z0 - m && z < VGD.z1 + m;
+  const vgRidge = (a) => 1 - Math.abs(Math.sin(a));
+  function vgFlatMask(x, z) {
+    let m = vgSmooth(0, 45, Math.min(x - VGD.x0, VGD.x1 - x, z - VGD.z0, VGD.z1 - z));
+    m = Math.min(m, 1 - (1 - vgSmooth(12, 34, Math.abs(z))) * (1 - vgSmooth(2236, 2272, x)));   // the road in
+    m = Math.min(m, vgSmooth(54, 84, Math.hypot(x - VG_CAMP.x, z - VG_CAMP.z)));
+    m = Math.min(m, vgSmooth(56, 86, Math.hypot(x - VG_BALF.x, z - VG_BALF.z)));
+    const dx = Math.max(0, Math.abs(x - VG_TRACK.x) - 128), dz = Math.max(0, Math.abs(z - VG_TRACK.z) - 34);
+    return Math.min(m, vgSmooth(0, 30, Math.hypot(dx, dz)));
+  }
+  function vgDune(x, z) {
+    const m = vgFlatMask(x, z);
+    if (m <= 0) return 0;
+    const a1 = x * 0.047 + 2.6 * Math.sin(z * 0.019 + 0.7), a2 = z * 0.061 + 2.1 * Math.sin(x * 0.027 + 1.9), a3 = (x + z) * 0.065;
+    return (2.8 * vgRidge(a1) + 2.2 * vgRidge(a2) + 0.55 * Math.sin(a3 + 0.4) + 0.55) * m;
+  }
+  const VG_SAND_MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const VG_ROCK_GEO = new THREE.IcosahedronGeometry(1, 0), VG_BUSH_GEO = new THREE.ConeGeometry(0.5, 0.9, 5), VG_TRUNK_GEO = new THREE.CylinderGeometry(0.12, 0.2, 3, 5), VG_CROWN_GEO = new THREE.SphereGeometry(1, 7, 5);
+  const VG_ROCK_M = mat(0x8a7a62), VG_ROCK_M2 = mat(0x756650), VG_BUSH_M = mat(0x6b6a3a), VG_GHAF_M = mat(0x4f7a38);
+  function vgBuildDesertChunk(cx, cz) {
+    const g = new THREE.Group(), ox = cx * CH, oz = cz * CH;
+    g.position.set(ox, 0, oz);
+    const N = 16, geo = new THREE.PlaneGeometry(CH, CH, N, N).rotateX(-Math.PI / 2);
+    const p = geo.attributes.position, col = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i), h = vgDune(ox + x, oz + z);
+      p.setY(i, h + 0.03);
+      const k = clamp(h / 6.2, 0, 1), n = 0.5 + 0.5 * Math.sin((ox + x) * 0.31 + (oz + z) * 0.23) * Math.sin((oz + z) * 0.17);
+      col[i * 3] = 0.78 + 0.16 * k - 0.04 * n; col[i * 3 + 1] = 0.63 + 0.16 * k - 0.05 * n; col[i * 3 + 2] = 0.42 + 0.14 * k - 0.05 * n;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
+    const sand = new THREE.Mesh(geo, VG_SAND_MAT); sand.receiveShadow = true; sand.userData.keep = true; sand.userData.own = true; g.add(sand);
+    const cols = [];
+    if (cz === 0 && cx <= 28) {   // Sheikh Zayed Road carries on into the desert, then stops at the camp
+      plane(g, CH, 12, mat(0x3b3e45), 0, 0.07, 0);
+      for (let i = -3; i <= 3; i++) plane(g, 4, 0.22, mat(0xe8e2c8), i * 11, 0.09, 0);
+    }
+    const rnd = mulberry(cx * 7919 + cz * 104729 + 77);
+    for (let i = 0; i < 16; i++) {
+      const x = (rnd() - 0.5) * 76, z = (rnd() - 0.5) * 76, wx = ox + x, wz = oz + z, kind = rnd(), sz = rnd();
+      if (vgFlatMask(wx, wz) < 0.99) continue;
+      const h = vgDune(wx, wz);
+      if (kind < 0.3) { const r = put(g, VG_ROCK_GEO, sz < 0.5 ? VG_ROCK_M : VG_ROCK_M2, x, h + 0.15, z, rnd() * 6); r.scale.set(0.6 + sz * 1.4, 0.4 + sz * 0.8, 0.5 + rnd() * 1.2); }
+      else if (kind < 0.85) { put(g, VG_BUSH_GEO, VG_BUSH_M, x, h + 0.3, z, rnd() * 6, false); put(g, VG_BUSH_GEO, VG_BUSH_M, x + 0.5, h + 0.2, z + 0.3, rnd() * 6, false); }
+      else if (kind < 0.95) { put(g, VG_TRUNK_GEO, MAT.trunk, x, h + 1.4, z); const c = put(g, VG_CROWN_GEO, VG_GHAF_M, x, h + 3.2, z); c.scale.set(2.2, 0.8, 2.2); }
+      else { const w = 3 + sz * 3, d = 3 + rnd() * 3, r = put(g, VG_ROCK_GEO, VG_ROCK_M2, x, h + 1.2, z, 0.3); r.scale.set(w, 2.2 + sz, d); cols.push({ minX: wx - w * 0.7, maxX: wx + w * 0.7, minZ: wz - d * 0.7, maxZ: wz + d * 0.7, h: 3 }); }
+    }
+    mergeStatic(g);
+    scene.add(g);
+    return { g, cols: layoutCols(cx, cz).concat(cols) };
+  }
+  const vgZoneOf0 = zoneOf;
+  zoneOf = function (cx, cz) { return vgInDesertChunk(cx, cz) ? 'desert' : vgZoneOf0(cx, cz); };
+  const vgChunkLayout0 = chunkLayout;
+  chunkLayout = function (cx, cz) { return vgInDesertChunk(cx, cz) ? [] : vgChunkLayout0(cx, cz); };
+  const vgBuildChunk0 = buildChunk;
+  buildChunk = function (cx, cz) { return vgInDesertChunk(cx, cz) ? vgBuildDesertChunk(cx, cz) : vgBuildChunk0(cx, cz); };
+  const vgStreetAt0 = streetAt;
+  streetAt = function (x, z) { return vgInDesert(x, z) ? 'Desert Safari Track' : vgStreetAt0(x, z); };
+  const vgPlaceTraffic0 = placeTraffic;
+  placeTraffic = function (t, near) {
+    for (let i = 0; i < 6; i++) { vgPlaceTraffic0(t, near); if (!vgInDesert(t.x, t.z, 20)) return; }
+    t.x = VGD.x0 - 60; t.z = 3.5; t.f = { x: -1, z: 0 }; t.h = Math.atan2(1, 0);
+  };
+  const vgPlacePed0 = placePed;
+  placePed = function (p, near) {
+    for (let i = 0; i < 6; i++) { vgPlacePed0(p, near); if (!vgInDesert(p.x, p.z, 10)) return; }
+    p.x = VGD.x0 - 40; p.z = 12; p.hum.g.position.set(p.x, 0, p.z);
+  };
+  // sand and slopes: uphill slows you, downhill pushes you, and an ordinary car is slow in the sand
+  function vgSandDrive(v, dt) {
+    const s = v.spec, f = fwd(v.h), L = s.len * 0.45;
+    const grade = (vgDune(v.x + f.x * L, v.z + f.z * L) - vgDune(v.x - f.x * L, v.z - f.z * L)) / (2 * L);
+    v.speed -= grade * 9.8 * 0.8 * dt * (s.vgOff ? 0.7 : 1);
+    const cap = s.max * (v.pfMax || 1) * (s.vgOff ? 0.95 : 0.6);
+    if (v.speed > cap) v.speed = Math.max(cap, v.speed - 26 * dt);
+  }
+
+  // ---- the camp: fire, tents, carpets, camels, lanterns ----
+  const vgCampG = new THREE.Group(); scene.add(vgCampG);
+  const VG_FIRE = { flames: [], light: new THREE.PointLight(0xff9a50, 0, 44, 1.6), t: 0 };
+  function vgTent(g, x, z, r, h, m, ry, door) {
+    const cone = put(g, new THREE.ConeGeometry(r, h, 4, 1, false).translate(0, h / 2, 0), m, x, 0, z, Math.PI / 4 + (ry || 0));
+    box(r * 1.42, 0.12, r * 1.42, mat(0x6b4a2f), x, 0.06, z, g);
+    if (door) { const d = box(1.6, 2.2, 0.12, mat(0x2a1a14), x, 1.1, z + r * 0.71 + 0.03, g); }
+    PALM_COLS.push({ minX: x - r * 0.62, maxX: x + r * 0.62, minZ: z - r * 0.62, maxZ: z + r * 0.62, h: h * 0.7 });
+    return cone;
+  }
+  function vgCarpet(g, x, z, w, d, c1, c2, ry) {
+    const tex = canvasTex(64, 96, (c) => { c.fillStyle = c1; c.fillRect(0, 0, 64, 96); c.strokeStyle = c2; c.lineWidth = 4; c.strokeRect(5, 5, 54, 86); c.strokeRect(14, 14, 36, 68); c.fillStyle = c2; c.beginPath(); c.moveTo(32, 26); c.lineTo(44, 48); c.lineTo(32, 70); c.lineTo(20, 48); c.fill(); });
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    plane(g, w, d, new THREE.MeshLambertMaterial({ map: tex }), x, 0.075, z, ry || 0);
+  }
+  function vgCamel(silk) {
+    const g = new THREE.Group(), cm = MAT.camel, cd = MAT.camelD, legs = [];
+    box(0.9, 1.0, 2.1, cm, 0, 1.55, 0, g);
+    const hump = put(g, new THREE.SphereGeometry(1, 8, 6), cm, 0, 2.15, -0.15); hump.scale.set(0.42, 0.5, 0.55);
+    const neck = box(0.34, 1.35, 0.36, cm, 0, 2.1, -1.25, g); neck.rotation.x = -0.5;
+    box(0.32, 0.4, 0.7, cd, 0, 2.7, -1.75, g); box(0.2, 0.22, 0.25, cd, 0, 2.62, -2.15, g);
+    box(0.1, 0.5, 0.1, cd, 0, 1.6, 1.15, g).rotation.x = 0.3;
+    for (const [x, z] of [[-0.3, -0.8], [0.3, -0.8], [-0.3, 0.8], [0.3, 0.8]]) {
+      const piv = new THREE.Group(); piv.position.set(x, 1.1, z); g.add(piv);
+      box(0.18, 1.1, 0.2, cd, 0, -0.55, 0, piv); legs.push(piv);
+    }
+    if (silk != null) { const j = box(0.34, 0.55, 0.3, mat(silk), 0, 2.55, 0.45, g); put(g, new THREE.SphereGeometry(0.17, 8, 6), mat(0xc68863), 0, 2.98, 0.45); box(0.38, 0.12, 0.36, mat(silk), 0, 3.12, 0.45, g); }
+    return { g, legs };
+  }
+  (function buildCamp() {
+    const g = vgCampG, C = VG_CAMP;
+    const redW = new THREE.MeshLambertMaterial({ color: 0x8e2f24 }), cream = mat(0xe9dcc0), blk = mat(0x3a2f2a), stone = mat(0x6e665a);
+    // fire pit
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; box(0.6, 0.4, 0.5, stone, C.x + Math.cos(a) * 1.9, 0.2, C.z + Math.sin(a) * 1.9, g).rotation.y = a; }
+    for (let i = 0; i < 4; i++) { const l = box(0.22, 0.22, 2.2, mat(0x4a3220), C.x, 0.4 + (i % 2) * 0.2, C.z, g); l.rotation.y = i * 0.8; l.rotation.z = 0.15; }
+    PALM_COLS.push({ minX: C.x - 2.2, maxX: C.x + 2.2, minZ: C.z - 2.2, maxZ: C.z + 2.2, h: 0.6 });
+    // carpets and cushions round the fire
+    for (let i = 0; i < 4; i++) {
+      const a = i / 4 * 6.28 + 0.8, x = C.x + Math.cos(a) * 7, z = C.z + Math.sin(a) * 7;
+      vgCarpet(g, x, z, 5, 3.2, i % 2 ? '#7a1a1a' : '#14385a', '#e8c76a', -a + Math.PI / 2);
+      for (const k of [-1, 1]) box(1.1, 0.35, 0.8, mat(i % 2 ? 0xd9b24a : 0xc8402a), x + Math.cos(a + 1.57) * k * 1.4 - Math.cos(a) * 0.9, 0.25, z + Math.sin(a + 1.57) * k * 1.4 - Math.sin(a) * 0.9, g).rotation.y = -a;
+    }
+    // the big majlis tent, open at the sides
+    const mx = C.x + 26, mz = C.z - 6;
+    for (const [dx, dz] of [[-6, -5], [6, -5], [-6, 5], [6, 5]]) box(0.25, 3.6, 0.25, mat(0x6b4a2f), mx + dx, 1.8, mz + dz, g);
+    put(g, new THREE.ConeGeometry(9.5, 3, 4, 1, false).translate(0, 1.5, 0), redW, mx, 3.6, mz, Math.PI / 4);
+    vgCarpet(g, mx, mz, 10, 7, '#5a1620', '#e8c76a', 0);
+    for (const dz of [-1, 1]) for (let i = -2; i <= 2; i++) box(1.4, 0.4, 0.9, mat([0xd9b24a, 0x2a6a9a, 0xc8402a][(i + 3) % 3]), mx + i * 1.7, 0.3, mz + dz * 2.9, g);
+    box(2.2, 0.5, 1.3, VG_TEAK, mx, 0.3, mz, g);
+    PALM_COLS.push({ minX: mx - 6.4, maxX: mx - 5.6, minZ: mz - 5.4, maxZ: mz - 4.6, h: 3.6 }, { minX: mx + 5.6, maxX: mx + 6.4, minZ: mz - 5.4, maxZ: mz - 4.6, h: 3.6 }, { minX: mx - 6.4, maxX: mx - 5.6, minZ: mz + 4.6, maxZ: mz + 5.4, h: 3.6 }, { minX: mx + 5.6, maxX: mx + 6.4, minZ: mz + 4.6, maxZ: mz + 5.4, h: 3.6 });
+    // sleeping tents
+    vgTent(g, C.x + 12, C.z + 28, 4.4, 3.4, cream, 0, true); vgTent(g, C.x - 10, C.z + 31, 4.4, 3.4, redW, 0, true);
+    vgTent(g, C.x + 36, C.z + 20, 4.4, 3.4, blk, 0, true); vgTent(g, C.x + 40, C.z - 28, 4.4, 3.4, cream, 0, true);
+    // rental tent
+    const sx = C.x - 34, sz = C.z - 30;
+    vgTent(g, sx, sz, 6.6, 4.6, cream, 0, false);
+    box(5, 1.1, 1, VG_TEAK, sx, 0.55, sz + 5.6, g);
+    sign(g, 6.4, 1.1, labelMat('SAFARI RENTAL · 4x4', '#ffffff', '#7a2f22', 640, 100, 44), sx, 3.0, sz + 6.2, 0);
+    sign(g, 4.4, 0.7, labelMat('DUNE BUGGY · LAND CRUISER', '#7a2f22', '#f2e2b0', 640, 90, 36), sx, 1.5, sz + 6.18, 0);
+    // lanterns
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * 6.28 + 0.3, x = C.x + Math.cos(a) * 21, z = C.z + Math.sin(a) * 21;
+      box(0.12, 2.6, 0.12, mat(0x3a2f2a), x, 1.3, z, g);
+      put(g, new THREE.SphereGeometry(0.26, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd27a }), x, 2.75, z, 0, false);
+    }
+    // gate over the road
+    const gx = VGD.x0 + 30;
+    for (const s of [-1, 1]) { box(1.6, 7, 1.6, mat(0xc9a97a), gx, 3.5, s * 9, g); PALM_COLS.push({ minX: gx - 0.9, maxX: gx + 0.9, minZ: s * 9 - 0.9, maxZ: s * 9 + 0.9, h: 7 }); }
+    box(2.2, 1.8, 20.4, mat(0xc9a97a), gx, 7.6, 0, g);
+    sign(g, 14, 1.4, labelMat('DESERT SAFARI · BEDOUIN CAMP', '#ffffff', '#7a2f22', 800, 90, 40), gx - 1.15, 7.6, 0, -Math.PI / 2);
+    sign(g, 14, 1.4, labelMat('WELCOME BACK TO DUBAI', '#ffffff', '#14212e', 800, 90, 40), gx + 1.15, 7.6, 0, Math.PI / 2);
+    // palm trees at the camp
+    for (const [dx, dz] of [[-8, 38], [20, 42], [-30, 8], [48, 6], [-4, -42]]) { box(0.4, 7, 0.4, MAT.trunk, C.x + dx, 3.5, C.z + dz, g); for (let i = 0; i < 6; i++) { const l = put(g, new THREE.BoxGeometry(0.5, 0.1, 4.6), mat(0x3f8236), C.x + dx + Math.cos(i * 1.05) * 1.9, 7.2, C.z + dz + Math.sin(i * 1.05) * 1.9, -i * 1.05 + 1.57); l.rotation.x = 0.35; } }
+    mergeStatic(g);
+    // fire flames and the camels live outside the merge
+    for (let i = 0; i < 3; i++) {
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.5 - i * 0.12, 1.8 - i * 0.35, 7, 1, true), i === 2 ? new THREE.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }) : VG_FLAME);
+      f.position.set(C.x + (i - 1) * 0.25, 0.9, C.z + (i % 2) * 0.2); f.userData.own = true; g.add(f); VG_FIRE.flames.push(f);
+    }
+    VG_FIRE.light.position.set(C.x, 2.2, C.z); g.add(VG_FIRE.light);
+    for (const [dx, dz, ry] of [[-16, 34, 0.6], [-20, 29, 1.2], [6, -38, 2.6]]) { const c = vgCamel(null); c.g.position.set(C.x + dx, 0, C.z + dz); c.g.rotation.y = ry; c.g.scale.y = 0.72; c.legs.forEach((l) => { l.rotation.x = 1.2; }); g.add(c.g); }
+    // camp pins
+    VG.campDoor = vgDoorAdd({ kind: 'vgcamp', name: 'the safari rental', hint: 'rent or buy a dune buggy or Land Cruiser', x: sx, z: sz + 8.2, r: 3.8, open: () => vgOpenCamp() });
+    vgPoi('Desert Safari Camp', C.x, C.z, 'vgcamp', true, '#e6b35a', 'D', 'desert safari camp bedouin dune buggy land cruiser rent 4x4 sand fire tent');
+  })();
+  const VG_CSLOTS = [{ num: '7101', x: VG_CAMP.x - 46, z: VG_CAMP.z - 16, h: -Math.PI / 2, v: null }, { num: '7102', x: VG_CAMP.x - 46, z: VG_CAMP.z + 16, h: -Math.PI / 2, v: null }];
+
+  // ---- rental and purchase of the 4x4s ----
+  function vgOpenCamp() {
+    const render = () => {
+      let h = '<p class="note">Rent a 4x4 for one trip, or buy it and it is parked at your villa (the mechanic can tune it). Dunes slow ordinary cars down, but a 4x4 climbs them well.</p>';
+      for (const s of VG_SPECS.filter((x) => x.desert)) {
+        const own = (save.owned || []).includes(s.num);
+        h += '<div class="row">' + vgSwatch(s.color) + '<div class="nm">' + s.name + '<small>Top speed ' + Math.round(s.max * 3.6) + ' km/h' + (own ? ' · you own it' : '') + '</small></div>'
+          + (own ? '<button class="b" data-act="take" data-n="' + s.num + '">Take out</button>'
+            : '<button class="b alt" data-act="rent" data-n="' + s.num + '">Rent ' + vgRk(s.rent) + '</button><button class="b" data-act="buy" data-n="' + s.num + '">Buy ' + vgRk(s.price) + '</button>') + '</div>';
+      }
+      h += '<p class="note">Your cash: ' + fmtMoney(save.cash) + '. The cars wait on the road next to the camp.</p>';
+      setPanel(h);
+    };
+    openPanel('Desert Safari rental', '', (act, d) => {
+      const s = VG_BY.get(d.n); if (!s) return;
+      if (act === 'rent') { if (save.cash < s.rent) { toast('Not enough cash to rent the ' + s.name + '.', 'fail'); return; } save.cash -= s.rent; persist(); vgTakeCar(s, true); }
+      else if (act === 'buy') {
+        if (save.cash < s.price) { toast('Not enough cash for the ' + s.name + '.', 'fail'); return; }
+        save.cash -= s.price; save.owned.unshift(s.num); byNum.set(s.num, s); persist(); addXP(Math.round(s.price / 4000) + 25); partyPopper();
+        toast('The ' + s.name + ' is yours! Take it for a drive. It is also parked at your villa.', 'win', 4800); render();
+      } else if (act === 'take') vgTakeCar(s, false);
+    });
+    render();
+  }
+  function vgTakeCar(s, rented) {
+    closePanel();
+    const sl = VG_CSLOTS.find((q) => q.num === s.num);
+    let v = sl.v;
+    if (!v || !vehicles.includes(v)) { v = createVehicle(s, sl.x, sl.z, sl.h, {}); v.vgSlot = sl; sl.v = v; v.vgTemp = true; }
+    if (rented) v.vgRented = true; else v.vgOwned = true;
+    fadeThen(() => { enter(v); }, 350);
+  }
+  function vgSlotsTick(slots, cx, cz, near, far, F) {
+    const dd = vgDist(F.x, F.z, cx, cz);
+    for (const sl of slots) {
+      if (sl.v && !vehicles.includes(sl.v)) sl.v = null;
+      if (sl.v && vgDist(sl.v.x, sl.v.z, sl.x, sl.z) > 12) sl.v = null;
+      if (!sl.v && dd < near && !INT.active && WORLD.id === 'dubai') {
+        const v = createVehicle(VG_BY.get(sl.num), sl.x, sl.z, sl.h || 0, {}); v.vgSlot = sl; v.vgTemp = true; sl.v = v;
+      } else if (sl.v && dd > far && sl.v !== current) removeVehicle(sl.v);
+    }
+  }
+
+  // ---- desert effects every frame: dunes under the cars, camera, dust ----
+  const vgTmpV = new THREE.Vector3(), vgTmpV2 = new THREE.Vector3();
+  function vgDesertTick(dt) {
+    if (WORLD.id !== 'dubai') return;
+    const F = focus();
+    const near = vgInDesert(F.x, F.z, 60);
+    vgCampG.visible = near || vgDist(F.x, F.z, VG_CAMP.x, VG_CAMP.z) < 600;
+    if (VG.fieldG) VG.fieldG.visible = vgCampG.visible;
+    if (VG.trackG) VG.trackG.visible = vgCampG.visible;
+    for (const v of vehicles) {
+      const s = v.spec;
+      if (s.boat || s.heli || s.flyer || v.flight || v.climb || v.roof || v.dead) continue;
+      if (vgInDesert(v.x, v.z, 6)) {
+        const f = fwd(v.h), L = s.len * 0.45, W = s.wid * 0.45, h0 = vgDune(v.x, v.z);
+        const hF = vgDune(v.x + f.x * L, v.z + f.z * L), hB = vgDune(v.x - f.x * L, v.z - f.z * L);
+        const hR = vgDune(v.x - f.z * W, v.z + f.x * W), hL = vgDune(v.x + f.z * W, v.z - f.x * W);
+        v.mesh.position.y = Math.max(h0, (hF + hB) * 0.5, (hR + hL) * 0.5) - 0.02 + (v.drop ? v.mesh.position.y : 0);
+        v.mesh.rotation.x = Math.atan2(hF - hB, 2 * L); v.mesh.rotation.z = (v.lean || 0) + Math.atan2(hR - hL, 2 * W);
+        v.vgInD = true;
+        if (v === current && Math.abs(v.speed) > 7 && v.mesh.position.y < 8) {
+          v.vgDust = (v.vgDust || 0) - dt;
+          if (v.vgDust <= 0) { v.vgDust = 0.06; emit(v.x - f.x * s.len * 0.45 + (Math.random() - 0.5) * s.wid, v.mesh.position.y + 0.3, v.z - f.z * s.len * 0.45 + (Math.random() - 0.5) * s.wid, { color: 0xd9bf8a, vx: -f.x * v.speed * 0.15 + (Math.random() - 0.5), vy: 0.8 + Math.random(), vz: -f.z * v.speed * 0.15 + (Math.random() - 0.5), life: 0.9, size: 1.1, grow: 2.2, op: 0.55 }); }
+          if (Math.abs(hF - hB) > 0.5 && Math.abs(v.speed) > 14) shake = Math.max(shake, 0.05 * Math.abs(v.speed) / 20);
+        }
+      } else if (v.vgInD) { v.vgInD = false; v.mesh.position.y = 0; v.mesh.rotation.x = 0; }
+    }
+    if (mode === 'foot' && !INT.active && vgInDesert(P.x, P.z, 6) && !vgBusy()) player.position.y = vgDune(P.x, P.z) + (typeof MS !== 'undefined' ? MS.jumpY || 0 : 0);
+    // the fire
+    VG_FIRE.t += dt;
+    const nightK = save.night ? 1 : 0.35, fl = VG_FIRE.flames;
+    if (vgCampG.visible) {
+      for (let i = 0; i < fl.length; i++) { const k = 0.85 + 0.25 * Math.sin(VG_FIRE.t * (11 + i * 4) + i * 2) + Math.random() * 0.12; fl[i].scale.set(0.9 + 0.12 * Math.sin(VG_FIRE.t * 17 + i), k, 0.9 + 0.12 * Math.cos(VG_FIRE.t * 13 + i)); }
+      VG_FIRE.light.intensity = (0.9 + 0.35 * Math.sin(VG_FIRE.t * 9) + Math.random() * 0.15) * (save.night ? 2.2 : 0.4);
+      if (vgDist(F.x, F.z, VG_CAMP.x, VG_CAMP.z) < 70 && Math.random() < dt * 5) emit(VG_CAMP.x + (Math.random() - 0.5) * 0.8, 1.6, VG_CAMP.z + (Math.random() - 0.5) * 0.8, { color: 0x555555, vx: 0.4, vy: 1.6, vz: 0.2, life: 2.2, size: 0.6, grow: 1.4, op: 0.35 });
+    }
+  }
+  const vgUpdateCamera0 = updateCamera;
+  updateCamera = function (dt) {
+    vgUpdateCamera0(dt);
+    try { vgCameraHook(dt); } catch (e) { console.error(e); }
+  };
+  function vgCameraHook(dt) {
+    const F = focus();
+    if (INT.camFn || WORLD.id !== 'dubai') { VG.camH = 0; return; }
+    const j = VG.jump;
+    if (j && j.v === current && (j.state === 'fall' || j.state === 'deploy')) {   // free-fall camera: above and behind, looking down at the jumper
+      const v = current, f = fwd(v.h), k = 1 - Math.exp(-dt * 5);
+      vgTmpV.set(v.x - f.x * 9, v.y + 5.5, v.z - f.z * 9);
+      camera.position.lerp(vgTmpV, k); camera.lookAt(v.x + f.x * 2, v.y - 3, v.z + f.z * 2);
+      const want = 82 + Math.min(10, -v.vy * 0.12);
+      if (Math.abs(camera.fov - want) > 0.2) { camera.fov += (want - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
+      sky.position.copy(camera.position);
+      return;
+    }
+    if (!vgInDesert(F.x, F.z, 30)) { VG.camH = 0; return; }
+    VG.camH = (VG.camH || 0) + (vgDune(F.x, F.z) - (VG.camH || 0)) * Math.min(1, dt * 4);
+    camera.getWorldDirection(vgTmpV2);
+    camera.position.y += VG.camH;
+    camera.position.y = Math.max(camera.position.y, vgDune(camera.position.x, camera.position.z) + 1.3);
+    camera.lookAt(camera.position.x + vgTmpV2.x, camera.position.y + vgTmpV2.y, camera.position.z + vgTmpV2.z);
+    sky.position.copy(camera.position);
+  }
+
+  // ---- balloon field and camel track (built once, always in the scene, hidden when far away) ----
+  const vgFieldG = new THREE.Group(); scene.add(vgFieldG); VG.fieldG = vgFieldG; VG.tether = [];
+  (function buildField() {
+    const g = vgFieldG, B = VG_BALF, cream = mat(0xe9dcc0);
+    plane(g, 22, 22, mat(0x6b5b45), B.x + 6, 0.08, B.z + 34);
+    for (const [dx, dz] of [[-9, -9], [9, -9], [-9, 9], [9, 9]]) box(0.3, 0.3, 0.3, VG_DARK, B.x + 6 + dx, 0.2, B.z + 34 + dz, g);
+    vgTent(g, B.x - 30, B.z + 30, 5.8, 4.2, cream, 0, false);
+    box(4.4, 1.0, 1, VG_TEAK, B.x - 30, 0.5, B.z + 35.2, g);
+    sign(g, 6.2, 1.1, labelMat('SUNRISE BALLOON RIDES', '#ffffff', '#c8402a', 640, 100, 42), B.x - 30, 3.0, B.z + 35.9, 0);
+    box(0.15, 8, 0.15, mat(0xb8bcc2), B.x + 24, 4, B.z + 40, g); box(0.1, 0.9, 2.2, mat(0xe8452c), B.x + 24, 7.6, B.z + 41.1, g);
+    for (const [dx, dz] of [[34, 14], [42, 46], [-14, -30]]) for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(0.3, 0.5, 0.3, VG_DARK, B.x + dx + px * 2, 0.25, B.z + dz + pz * 2, g);
+    mergeStatic(g);
+    [[34, 14, 1], [42, 46, 2], [-14, -30, 3]].forEach(([dx, dz, pal], i) => {
+      const b = vgBalloonBuild(null, null, pal).mesh; b.position.set(B.x + dx, 8, B.z + dz); b.rotation.y = i * 1.7; g.add(b); VG.tether.push(b);
+      for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) vgLine(g, B.x + dx + px * 2, 0.3, B.z + dz + pz * 2, B.x + dx + px * 0.8, 8.9, B.z + dz + pz * 0.8, mat(0x8a7350));
+    });
+    PALM_COLS.push({ minX: B.x - 35.8, maxX: B.x - 24.2, minZ: B.z + 25, maxZ: B.z + 35, h: 3 });
+    vgDoorAdd({ kind: 'vgballoon', name: 'the balloon rides', hint: 'take a hot air balloon ride', x: B.x - 30, z: B.z + 38.4, r: 3.6, open: () => vgOpenBalloon() });
+    vgPoi('Hot Air Balloon Field', B.x + 6, B.z + 34, 'vgballoon', true, '#ff8a5c', 'O', 'balloon hot air ride sunrise dawn fly sky field');
+  })();
+  const vgTrackG = new THREE.Group(); scene.add(vgTrackG); VG.trackG = vgTrackG;
+  const VG_TX0 = 2290, VG_TX1 = 2490, VG_LANES = [0, 1, 2, 3, 4].map((i) => VG_TRACK.z + (i - 2) * 8);
+  const VG_CAMELS = [{ name: 'Sandstorm', c: 0xd62828 }, { name: 'Desert Rose', c: 0x1d4fa8 }, { name: 'Falcon', c: 0xf2c230 }, { name: 'Mirage', c: 0x2a9d5c }, { name: 'Oasis', c: 0x8a4fd1 }];
+  (function buildTrack() {
+    const g = vgTrackG, T = VG_TRACK;
+    plane(g, 236, 46, mat(0xc7a76e), (VG_TX0 + VG_TX1) / 2, 0.06, T.z);
+    for (const z of [T.z - 20, T.z - 12, T.z - 4, T.z + 4, T.z + 12, T.z + 20]) plane(g, 232, 0.25, mat(0xf2ecd8), (VG_TX0 + VG_TX1) / 2, 0.08, z);
+    for (const z of VG_LANES) { box(0.3, 1.8, 0.3, VG_DARK, VG_TX0 - 1, 0.9, z - 4, g); box(0.1, 1.6, 8, mat(0xf4f4f4), VG_TX0 - 1, 1.0, z, g); }
+    for (const s of [-1, 1]) { box(0.6, 8, 0.6, mat(0xd62828), VG_TX1, 4, T.z + s * 24, g); }
+    box(1, 1.4, 49, mat(0xd62828), VG_TX1, 8.4, T.z, g);
+    sign(g, 22, 1.2, labelMat('FINISH · DUBAI CAMEL CUP', '#ffffff', '#d62828', 900, 80, 40), VG_TX1 - 0.52, 8.4, T.z, -Math.PI / 2);
+    for (let i = 0; i < 4; i++) { box(8, 0.5 + i * 0.5, 2, mat(0xb9a57a), 2350, 0.25 + i * 0.25, T.z - 27 - i * 2, g); }
+    box(10, 0.2, 10, mat(0xe9dcc0), 2350, 3.4, T.z - 31, g);
+    for (const s of [-1, 1]) box(0.2, 3.4, 0.2, VG_DARK, 2350 + s * 4.6, 1.7, T.z - 26, g);
+    // counter hut
+    box(5.4, 3, 3.4, mat(0xe9dcc0), 2272, 1.5, 98, g); box(6.2, 0.3, 4.2, mat(0x7a2f22), 2272, 3.1, 98, g);
+    sign(g, 5, 0.9, labelMat('CAMEL RACE · BET HERE', '#ffffff', '#7a2f22', 640, 90, 40), 2272, 2.3, 99.74, 0);
+    box(3, 1, 0.8, VG_TEAK, 2272, 0.5, 100.4, g);
+    PALM_COLS.push({ minX: 2269, maxX: 2275, minZ: 96, maxZ: 100, h: 3 });
+    mergeStatic(g);
+    for (let i = 0; i < 8; i++) { const h = makeHuman(0xf5f3ec, 0xf5f3ec, pick(SKINS), false); dressHuman(h, { robe: pick([0xf5f3ec, 0xe8e0cc, 0x8d9096, 0x24324f]), head: 'ghutra' }); h.g.position.set(2347 + (i % 4) * 2.1, 0.9 + (i % 4 < 2 ? 0.2 : 0.7), T.z - 28.5 - (i % 4 < 2 ? 0 : 2)); h.g.rotation.y = Math.PI; if (i % 2) h.armR.rotation.x = 2.6; g.add(h.g); }
+    vgDoorAdd({ kind: 'vgcamel', name: 'the camel race', hint: 'bet on the camel race', x: 2272, z: 103, r: 3.8, open: () => vgOpenRace() });
+    vgPoi('Camel Race Track', 2390, T.z, 'vgcamel', false, '#c49a62', 'C', 'camel race bet track desert horse');
+  })();
+
+  // ---- balloon rides ----
+  function vgOpenBalloon() {
+    const price = 800, dawn = 1100;
+    openPanel('Sunrise Balloon Rides', '<p class="note">Float over the dunes in a hot air balloon. Hold UP to heat the air and rise, DOWN to sink. The wind is different at each height, so go up and down to find the way you want to drift. The joystick steers gently. Best view: sunrise.</p>'
+      + '<div class="row"><div class="nm">Balloon ride<small>Fly now · ' + fmtMoney(price) + '</small></div><button class="b" data-act="now">Fly</button></div>'
+      + '<div class="row"><div class="nm">Sunrise ride<small>Wait for dawn, then fly · ' + fmtMoney(dawn) + '</small></div><button class="b" data-act="dawn">Dawn flight</button></div>'
+      + '<p class="note">Your best height so far: ' + Math.round(save.vgStat.alt) + ' m.</p>', (act) => {
+      const cost = act === 'dawn' ? dawn : price;
+      if (act !== 'now' && act !== 'dawn') return;
+      if (save.cash < cost) { toast('Not enough cash for the balloon ride.', 'fail'); return; }
+      save.cash -= cost; persist(); closePanel();
+      fadeThen(() => {
+        if (act === 'dawn') { advanceClock(wrapDay(345 - GC.min)); applyLight(true); }
+        for (const o of vehicles.slice()) if (o.spec.balloon && o !== current) removeVehicle(o);
+        const v = createVehicle(VG_BY.get('7201'), VG_BALF.x + 6, VG_BALF.z + 34, 0, {});
+        v.vgTemp = true; v.vgRented = true; v.vgMax = 0;
+        P.x = VG_BALF.x - 30; P.z = VG_BALF.z + 41;
+        enter(v); snapCam = true;
+      }, 400);
+    });
+  }
+  function vgFloor(x, z, y) {
+    let fl = 0, sea = false;
+    if (vgInDesert(x, z)) fl = vgDune(x, z);
+    else if (z < SEA_EDGE && !seaFixOk(x, z)) { fl = 2.5; sea = true; }
+    for (const b of heliCols(x, z)) {
+      if (y < b.h - 0.7) continue;
+      const qx = clamp(x, b.minX, b.maxX), qz = clamp(z, b.minZ, b.maxZ);
+      if (Math.hypot(x - qx, z - qz) < 1.4) fl = Math.max(fl, b.h);
+    }
+    for (const p of HELIPADS) if (y >= p.y - 0.8 && vgDist(x, z, p.x, p.z) < p.r) fl = Math.max(fl, p.y);
+    VG.floorSea = sea;
+    return fl;
+  }
+  const VG_W = { x: 0, z: 0 };
+  function vgWind(y) { const a = 0.8 + y * 0.011 + Math.sin(VG.t * 0.04) * 0.35, sp = 1.4 + Math.min(y, 260) * 0.014; VG_W.x = Math.cos(a) * sp; VG_W.z = Math.sin(a) * sp; }
+  function vgPush(v, nx, nz, R, air) {
+    for (const b of heliCols(nx, nz)) {
+      if (b.h < v.y + (air ? 0.4 : 0.9)) continue;
+      const qx = clamp(nx, b.minX, b.maxX), qz = clamp(nz, b.minZ, b.maxZ), ex = nx - qx, ez = nz - qz, d2 = ex * ex + ez * ez;
+      if (d2 >= R * R) continue;
+      if (d2 > 1e-8) { const d = Math.sqrt(d2); nx += ex / d * (R - d); nz += ez / d * (R - d); }
+      else { const pl = nx - b.minX, pr = b.maxX - nx, pt = nz - b.minZ, pb = b.maxZ - nz, m = Math.min(pl, pr, pt, pb); if (m === pl) nx = b.minX - R; else if (m === pr) nx = b.maxX + R; else if (m === pt) nz = b.minZ - R; else nz = b.maxZ + R; }
+      v.vgVx *= 0.4; v.vgVz *= 0.4; v.vgSp = (v.vgSp || 0) * 0.5;
+    }
+    v.x = nx; v.z = nz;
+  }
+  function vgBalloonStep(v, dt, inp) {
+    const s = v.spec, t = VG.t, burner = keys.space ? 1 : 0, vent = keys.shift ? 1 : 0;
+    v.vgVx = v.vgVx || 0; v.vgVz = v.vgVz || 0;
+    const fl = vgFloor(v.x, v.z, v.y); v.floorY = fl; v.vgSea = VG.floorSea;
+    const air = v.y > fl + 0.45;
+    const tvy = burner * (v.y > 420 ? 0 : 5) - vent * 4.2 - (air ? 0.3 : 0);
+    v.vy += (tvy - v.vy) * Math.min(1, dt * 1.0);
+    v.y += v.vy * dt;
+    if (v.y <= fl) { v.y = fl; if (v.vy < 0) v.vy = 0; }
+    vgWind(v.y);
+    v.steer += (inp.steer - v.steer) * Math.min(1, dt * 1.5);
+    v.h += v.steer * s.turn * dt * (air ? 1 : 0.2);
+    const f = fwd(v.h), thr = (inp.up ? 1 : 0) - (inp.down ? 0.5 : 0), a = air ? 1 : 0.12;
+    v.vgVx += (VG_W.x * a + f.x * thr * 4.2 * a - v.vgVx) * Math.min(1, dt * 0.6);
+    v.vgVz += (VG_W.z * a + f.z * thr * 4.2 * a - v.vgVz) * Math.min(1, dt * 0.6);
+    vgPush(v, v.x + v.vgVx * dt, v.z + v.vgVz * dt, 3.2, air);
+    v.speed = Math.hypot(v.vgVx, v.vgVz);
+    v.pitch = -thr * 0.03; v.lean = Math.sin(t * 0.8 + 1) * 0.02 - v.steer * 0.05 + (burner ? Math.sin(t * 30) * 0.004 : 0);
+    if (v.vgFlame) for (const m of v.vgFlame) { m.visible = !!burner; if (burner) m.scale.set(1 + 0.25 * Math.sin(t * 41), 0.75 + Math.random() * 0.5, 1 + 0.25 * Math.sin(t * 37)); }
+    if (burner) { v.vgBurn = (v.vgBurn || 0) - dt; if (v.vgBurn <= 0) { v.vgBurn = 0.5; noiseHit(0.45, 1800, 600, 0.09, 'bandpass'); } }
+    if (v.y - fl > (v.vgMax || 0)) v.vgMax = v.y - fl;
+    if (v === current && v.vgMax > save.vgStat.alt) { save.vgStat.alt = v.vgMax; v.vgNew = true; }
+  }
+  const vgUpdateHeli0 = updateHeli;
+  updateHeli = function (v, dt, inp) {
+    if (v.spec.balloon) { vgBalloonStep(v, dt, inp); return; }
+    if (v.spec.chute) { vgChuteStep(v, dt, inp); return; }
+    vgUpdateHeli0(v, dt, inp);
+  };
+  function vgPoseReset() { for (const a of [legL, legR, armL, armR]) a.rotation.z = 0; }
+  function vgFlyExit(v) {
+    if (v.spec.chute) { toast(VG.jump && VG.jump.state === 'ready' ? 'Tap DOWN to go back to the ground, or UP to jump.' : 'You cannot get out in the air. Steer to the glowing landing ring!', '', 2800); return; }
+    if (v.y - (v.floorY || 0) > 1.2) { toast('Land first. Hold DOWN to go down.'); return; }
+    if (v.vgSea) { toast('You cannot get out over the sea. Fly back over land.', 'fail'); return; }
+    v.vy = 0; v.speed = 0; v.vgVx = v.vgVz = 0;
+    if (v.vgFlame) for (const m of v.vgFlame) m.visible = false;
+    const best = Math.round(v.vgMax || 0);
+    vgExit0(true);
+    if (v.spec.balloon && best > 20) { addXP(Math.min(200, Math.round(best / 3))); toast('Nice flight! You went up to ' + best + ' m' + (v.vgNew ? ' (your best!)' : '') + '.', 'win', 4200); persist(); }
+  }
+
+  // ================= 2. Burj Khalifa parachute jump =================
+  const VG_JUMP_Y = 612, VG_JUMP_PRICE = 1500;
+  const vgJumpG = new THREE.Group(); scene.add(vgJumpG);
+  (function buildJump() {
+    const g = vgJumpG, bx = BK.x, bz = BK.z;
+    box(5, 0.5, 15, mat(0x9aa0a8), bx, VG_JUMP_Y - 0.25, bz + 11, g);
+    for (const s of [-1, 1]) { box(0.1, 1.1, 14, CHROME, bx + s * 2.4, VG_JUMP_Y + 0.55, bz + 11, g); }
+    box(5, 1.1, 0.1, CHROME, bx, VG_JUMP_Y + 0.55, bz + 4.1, g);
+    sign(g, 4.6, 0.8, labelMat('SKY JUMP', '#ffffff', '#d62828', 400, 80, 44), bx, VG_JUMP_Y + 1.5, bz + 4.2, Math.PI);
+    // ground booth next to the Burj Khalifa doors
+    const px = bx - 15, pz = bz + 36;
+    box(3.6, 2.6, 2.4, mat(0xf4f1ea), px, 1.3, pz, g); box(4.2, 0.25, 3, mat(0xd62828), px, 2.7, pz, g);
+    sign(g, 3.4, 0.7, labelMat('BURJ SKY JUMP', '#ffffff', '#d62828', 480, 80, 40), px, 2.2, pz + 1.22, 0);
+    box(2.2, 0.9, 0.5, VG_TEAK, px, 0.45, pz + 1.5, g);
+    PALM_COLS.push({ minX: px - 1.9, maxX: px + 1.9, minZ: pz - 1.3, maxZ: pz + 1.3, h: 3 });
+    mergeStatic(g);
+    vgDoorAdd({ kind: 'vgjump', name: 'the Sky Jump', hint: 'Burj Khalifa parachute jump', x: px, z: pz + 3.6, r: 3.6, open: () => vgOpenJump() });
+    vgPoi('Burj Khalifa Sky Jump', px, pz, 'vgjump', true, '#ff5c5c', 'J', 'parachute jump skydive sky burj khalifa fall');
+  })();
+  // landing ring: a glowing ring and a tall beam over the target
+  const vgMark = new THREE.Group(); vgMark.visible = false; scene.add(vgMark);
+  { const m = new THREE.MeshBasicMaterial({ color: 0x35f08a, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
+    const r1 = new THREE.Mesh(new THREE.TorusGeometry(7, 0.3, 6, 28).rotateX(Math.PI / 2), m), r2 = new THREE.Mesh(new THREE.TorusGeometry(3, 0.25, 6, 20).rotateX(Math.PI / 2), m);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(7, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x35f08a, transparent: true, opacity: 0.18, depthWrite: false }));
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 220, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x35f08a, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    r1.position.y = r2.position.y = disc.position.y = 0.25; beam.position.y = 110; vgMark.add(r1, r2, disc, beam); }
+  function vgPickTarget() {
+    for (let r = 70; r <= 150; r += 20) for (let a = 0; a < 16; a++) {
+      const an = 1.2 + a * 0.39, x = BK.x + Math.cos(an) * r, z = BK.z + Math.sin(an) * r;
+      if (z < SEA_EDGE + 40 || resolve(x, z, 8).hit) continue;
+      return { x, z };
+    }
+    return { x: BK.x + 20, z: BK.z + 110 };
+  }
+  function vgOpenJump() {
+    openPanel('Burj Khalifa Sky Jump', '<p class="note">Ride the lift to the sky platform, step off, and fall. Open your parachute with UP (it opens by itself near the ground). Then steer with the joystick to the glowing green ring. Closer to the centre pays more.</p>'
+      + '<div class="row"><div class="nm">Sky jump<small>' + fmtMoney(VG_JUMP_PRICE) + ' · you earn up to AED 6,000</small></div><button class="b" data-act="go">Go up</button></div>'
+      + '<p class="note">Your jumps: ' + save.vgStat.jumps + ' · perfect landings: ' + save.vgStat.perfect + '</p>', (act) => {
+      if (act !== 'go') return;
+      if (save.cash < VG_JUMP_PRICE) { toast('Not enough cash for the jump.', 'fail'); return; }
+      save.cash -= VG_JUMP_PRICE; persist(); closePanel(); beep([392, 523, 659, 784], 0.5, 'sine', 0.08);
+      fadeThen(() => vgStartJump(), 600);
+    });
+  }
+  function vgStartJump() {
+    const tg = vgPickTarget();
+    for (const o of vehicles.slice()) if (o.spec.chute && o !== current) removeVehicle(o);
+    const v = createVehicle(VG_BY.get('7301'), BK.x, BK.z + 14, Math.atan2(-(tg.x - BK.x), -(tg.z - (BK.z + 14))), {});
+    v.y = VG_JUMP_Y; v.mesh.position.y = VG_JUMP_Y; v.floorY = 0; v.vgTemp = true;
+    VG.jump = { v, state: 'ready', t: 0, target: tg, late: false, dep: 0, sp: 0 };
+    v.vgCanopy.visible = false;
+    vgMark.position.set(tg.x, 0, tg.z); vgMark.visible = true;
+    P.x = BK.x; P.z = BK.z + 14;
+    enter(v); sitPose(false); snapCam = true;
+    toast('Sky platform! Tap UP to jump. Tap DOWN to go back.', 'win', 4200);
+  }
+  function vgChuteStep(v, dt, inp) {
+    const J = VG.jump;
+    if (!J || J.v !== v) { v.y = Math.max(0, v.y - 20 * dt); return; }
+    J.t += dt;
+    if (J.state === 'ready') {
+      v.y = VG_JUMP_Y; v.speed = 0; v.vy = 0; v.floorY = VG_JUMP_Y + 5; v.pitch = 0;
+      if (keys.shift) { vgEndJump(); return; }
+      if (keys.space && J.t > 0.6) { J.state = 'fall'; J.t = 0; J.sp = 9; v.vy = 0; toast('Free fall! Steer with the joystick. Tap UP to open the parachute.', 'win', 3500); VG.fcam = null; }
+      return;
+    }
+    const fl = vgFloor(v.x, v.z, v.y), water = VG.floorSea; v.floorY = fl;
+    vgWind(v.y);
+    v.steer += (inp.steer - v.steer) * Math.min(1, dt * 5);
+    const f = fwd(v.h);
+    if (J.state === 'fall') {
+      v.h += v.steer * 1.4 * dt;
+      v.vy = Math.max(keys.shift ? -66 : -56, v.vy - 9.8 * dt);
+      J.sp += ((inp.up ? 24 : inp.down ? 3 : 13) - J.sp) * Math.min(1, dt * 0.8);
+      v.pitch = -1.3 + 0.12 * Math.sin(VG.t * 5);
+      for (const [a, z, r] of [[armL, 1, 1.25], [armR, -1, -1.25]]) { a.rotation.z = r; a.rotation.x = 0.2; }
+      legL.rotation.set(0.1, 0, 0.35); legR.rotation.set(0.1, 0, -0.35);
+      if ((keys.space && J.t > 1.2) || v.y < fl + 150) { J.late = !keys.space && v.y < fl + 150; J.state = 'deploy'; J.t = 0; shake = 0.55; noiseHit(0.6, 2500, 400, 0.2); toast(J.late ? 'Late! The parachute opened by itself.' : 'Parachute open!', J.late ? 'fail' : 'win', 2500); v.vgCanopy.visible = true; v.vgCanopy.scale.setScalar(0.1); }
+    } else if (J.state === 'deploy') {
+      v.h += v.steer * 1.0 * dt;
+      v.vy += (-6 - v.vy) * Math.min(1, dt * 2.2); J.sp += (10 - J.sp) * Math.min(1, dt * 1.5);
+      const k = Math.min(1, J.t / 1.1); v.vgCanopy.scale.setScalar(0.1 + 0.9 * k); v.pitch += (0 - v.pitch) * Math.min(1, dt * 4);
+      vgPoseReset(); sitPose(true); armL.rotation.x = armR.rotation.x = Math.PI * 0.88;
+      if (J.t > 1.2) { J.state = 'glide'; J.t = 0; }
+    } else {   // glide
+      v.h += v.steer * 1.0 * dt;
+      const want = (inp.up ? 15 : inp.down ? 6 : 11) * (keys.space ? 0.6 : keys.shift ? 1.35 : 1);
+      J.sp += (want - J.sp) * Math.min(1, dt * 1.5);
+      v.vy += ((keys.space ? -2.8 : keys.shift ? -9 : -5.2) - v.vy) * Math.min(1, dt * 1.8);
+      v.pitch = 0; armL.rotation.x = armR.rotation.x = Math.PI * 0.88;
+    }
+    v.lean = J.state === 'glide' ? -v.steer * 0.35 : 0;
+    v.y += v.vy * dt;
+    const nx = v.x + (f.x * J.sp + VG_W.x * 0.5) * dt, nz = v.z + (f.z * J.sp + VG_W.z * 0.5) * dt;
+    v.vgVx = v.vgVz = 0;
+    vgPush(v, nx, nz, 2.4, true);
+    v.speed = J.sp;
+    if (v.y <= fl + 0.02 && J.state !== 'ready') { v.y = fl; vgLand(v, water); }
+    if (v.y > VG_JUMP_Y + 2) v.y = VG_JUMP_Y + 2;
+  }
+  function vgLand(v, water) {
+    const J = VG.jump; if (!J) return;
+    const d = vgDist(v.x, v.z, J.target.x, J.target.z), roof = v.floorY > 1.5 && !water;
+    let pay = 800, label = 'Safe landing';
+    if (water) { pay = 300; label = 'Splash! You landed in the sea'; }
+    else if (roof) { pay = 400; label = 'You landed on a roof'; }
+    else if (d <= 5) { pay = 6000; label = 'PERFECT landing!'; save.vgStat.perfect++; }
+    else if (d <= 14) { pay = 3500; label = 'Great landing!'; }
+    else if (d <= 30) { pay = 2000; label = 'Good landing'; }
+    if (J.late) pay = Math.round(pay * 0.5);
+    save.vgStat.jumps++; save.cash += pay; persist(); addXP(Math.round(pay / 40) + 15);
+    beep([523, 659, 784, 1047], 0.6, 'sine', 0.1);
+    showBanner(label, '+' + fmtMoney(pay) + ' · ' + Math.round(d) + ' m from the ring' + (J.late ? ' · opened late: half pay' : '')); setTimeout(hideBanner, 4200);
+    if (d <= 5 && !water && !roof) partyPopper();
+    vgEndJump(true);
+  }
+  function vgEndJump(landed) {
+    const J = VG.jump, v = J && J.v; VG.jump = null; vgMark.visible = false; vgPoseReset();
+    if (!v) return;
+    if (!landed) { v.y = 0; v.floorY = 0; }
+    if (current === v) { vgExit0(true); if (!landed) { P.x = BK.x - 15; P.z = BK.z + 40.5; const r = resolve(P.x, P.z, 0.4); P.x = r.x; P.z = r.z; } }
+    setTimeout(() => { if (vehicles.includes(v) && v !== current) removeVehicle(v); }, 3500);
+  }
+
+  // ================= 3. Camel race =================
+  const VG_RACE_PAY = 4.5;
+  function vgOpenRace() {
+    const T = { pick: 0, bet: 2000 };
+    const render = () => {
+      let h = '<p class="note">Pick a camel and a bet, then watch the race. If your camel wins you get ' + VG_RACE_PAY + ' times your bet back.</p>';
+      VG_CAMELS.forEach((c, i) => {
+        h += '<div class="row">' + vgSwatch(c.c) + '<div class="nm">' + c.name + '<small>Lane ' + (i + 1) + '</small></div><button class="b' + (T.pick === i ? '' : ' alt') + '" data-act="pick" data-i="' + i + '">' + (T.pick === i ? 'Picked' : 'Pick') + '</button></div>';
+      });
+      h += '<div class="row"><div class="nm">Your bet<small>Cash: ' + fmtMoney(save.cash) + '</small></div>'
+        + [500, 2000, 10000].map((b) => '<button class="b' + (T.bet === b ? '' : ' alt') + '" data-act="bet" data-b="' + b + '">' + vgRk(b) + '</button>').join('') + '</div>';
+      h += '<button class="b" data-act="go">Start the race</button><p class="note">Races won: ' + save.vgStat.wins + ' of ' + save.vgStat.races + '</p>';
+      setPanel(h);
+    };
+    openPanel('Dubai Camel Cup', '', (act, d) => {
+      if (act === 'pick') { T.pick = +d.i; render(); }
+      else if (act === 'bet') { T.bet = +d.b; render(); }
+      else if (act === 'go') {
+        if (save.cash < T.bet) { toast('Not enough cash for that bet.', 'fail'); return; }
+        save.cash -= T.bet; persist(); closePanel();
+        fadeThen(() => vgStartRace(T.pick, T.bet), 350);
+      }
+    });
+    render();
+  }
+  VG.camels = [];
+  function vgStartRace(pick, bet) {
+    if (VG.race) return;
+    const R = VG.race = { st: 'count', t: 0, cd: 3.4, pick, bet, win: -1, endT: 0, fins: 0, camX: VG_TX0 + 8, saved: { x: P.x, z: P.z, h: P.h }, cams: [] };
+    VG_CAMELS.forEach((c, i) => {
+      let m = VG.camels[i];
+      if (!m) { m = VG.camels[i] = vgCamel(c.c); m.g.rotation.y = -Math.PI / 2; vgTrackG.add(m.g); }
+      m.g.visible = true; m.g.position.set(VG_TX0 + 1.5, 0, VG_LANES[i]);
+      R.cams.push({ m, x: VG_TX0 + 1.5, v: 0, base: 12.2 + Math.random() * 1.7, ph: Math.random() * 6, f1: 0.7 + Math.random() * 0.8, f2: 1.7 + Math.random(), fin: false, gait: 0 });
+    });
+    INT.frozen = true; player.visible = false;
+    INT.camFn = () => { const R2 = VG.race; const lx = R2 ? R2.camX : VG_TX0; return [lx - 7, 4.6, VG_TRACK.z + 25, lx + 13, 1.6, VG_TRACK.z]; };
+    P.x = R.camX; P.z = VG_TRACK.z + 25; snapCam = true; vgVis(true);
+    showBanner('Camel race', 'Your camel: ' + VG_CAMELS[pick].name + '. Get ready...', () => vgRaceSkip());
+    beep([440], 0.2, 'sine', 0.08);
+  }
+  function vgVis(on) { vgTrackG.visible = on || vgTrackG.visible; }
+  function vgRaceStep(R, dt) {
+    R.t += dt;
+    if (R.st === 'count') {
+      const c = Math.ceil(R.cd - R.t);
+      if (c !== R.cdShown) { R.cdShown = c; if (c > 0) { $('banTitle').textContent = String(c); beep([523], 0.15, 'square', 0.08); } }
+      if (R.t >= R.cd) { R.st = 'run'; R.t = 0; $('banTitle').textContent = 'GO!'; beep([784, 1047], 0.5, 'square', 0.1); }
+      return;
+    }
+    let lead = 0;
+    for (let i = 0; i < R.cams.length; i++) {
+      const c = R.cams[i];
+      if (R.st === 'done') break;
+      if (!c.fin) {
+        const tv = c.base * (1 + 0.16 * Math.sin(R.t * c.f1 + c.ph) + 0.09 * Math.sin(R.t * c.f2 + c.ph * 2) + (R.t < 2 ? -0.3 + R.t * 0.15 : 0));
+        c.v += (tv - c.v) * Math.min(1, dt * 2.5);
+      } else c.v += (0 - c.v) * Math.min(1, dt * 1.2);
+      c.x += c.v * dt;
+      if (!c.fin && c.x >= VG_TX1) {
+        c.fin = true; R.fins++;
+        if (R.win < 0) { R.win = i; R.endT = 0; $('banTitle').textContent = VG_CAMELS[i].name + ' wins!'; beep([659, 784, 988], 0.7, 'sine', 0.1); }
+      }
+      if (c.x > lead) lead = c.x;
+    }
+    R.ann = (R.ann || 0) + dt;
+    if (R.win < 0 && R.t > 1.2 && R.ann > 0.6) { R.ann = 0; let b = 0; for (let i = 1; i < R.cams.length; i++) if (R.cams[i].x > R.cams[b].x) b = i; $('banTitle').textContent = 'In front: ' + VG_CAMELS[b].name; $('banSub').textContent = 'Your camel: ' + VG_CAMELS[R.pick].name + ' · lane ' + (R.pick + 1); }
+    if (R.win >= 0) { R.endT += dt; if (R.endT > 3.2 || R.fins >= R.cams.length) vgRaceResult(R); }
+    R.camX += (Math.min(lead, VG_TX1 - 8) - R.camX) * Math.min(1, dt * 3);
+  }
+  function vgRaceResult(R) {
+    if (R.st === 'done') return;
+    R.st = 'done'; R.endT = 0;
+    const won = R.win === R.pick, pay = won ? Math.round(R.bet * VG_RACE_PAY) : 0;
+    save.vgStat.races++;
+    if (won) { save.vgStat.wins++; save.cash += pay; addXP(30 + Math.round(R.bet / 200)); partyPopper(); }
+    else addXP(8);
+    persist();
+    showBanner(won ? 'You won!' : VG_CAMELS[R.win].name + ' won', won ? '+' + fmtMoney(pay) + ' (bet ' + fmtMoney(R.bet) + ')' : 'You lost ' + fmtMoney(R.bet) + '. Try again!');
+  }
+  function vgRaceSkip() {
+    const R = VG.race; if (!R || R.st === 'done') return;
+    R.st = R.st === 'count' ? 'run' : R.st; R.t = Math.max(R.t, 0.1);
+    for (let i = 0; i < 700 && R.st !== 'done'; i++) vgRaceStep(R, 0.1);
+    for (const c of R.cams) { c.m.g.position.x = c.x; }
+  }
+  function vgRaceEnd() {
+    const R = VG.race; if (!R) return;
+    VG.race = null; hideBanner();
+    for (const m of VG.camels) m.g.visible = false;
+    INT.frozen = false; INT.camFn = null; player.visible = true;
+    P.x = R.saved.x; P.z = R.saved.z; P.h = R.saved.h; snapCam = true;
+  }
+  function vgRaceTick(dt) {
+    const R = VG.race; if (!R) return;
+    vgRaceStep(R, dt);
+    for (const c of R.cams) {
+      c.gait += c.v * dt * 1.25;
+      const g = c.m.g, a = c.gait;
+      g.position.x = c.x; g.position.y = Math.abs(Math.sin(a)) * 0.12 * Math.min(1, c.v / 10);
+      const sw = 0.75 * Math.min(1, c.v / 9);
+      c.m.legs[0].rotation.x = Math.sin(a) * sw; c.m.legs[1].rotation.x = Math.sin(a + 0.5) * sw;
+      c.m.legs[2].rotation.x = Math.sin(a + 3.14) * sw; c.m.legs[3].rotation.x = Math.sin(a + 3.64) * sw;
+      g.rotation.x = Math.sin(a) * 0.03 * Math.min(1, c.v / 10);
+    }
+    P.x = R.camX; P.z = VG_TRACK.z + 25;
+    if (R.st === 'done') { R.endT += dt; if (R.endT > 4.5) vgRaceEnd(); }
+  }
+
+  // ================= 4. Metro driver =================
+  const VG_ST = [-80, 80, 240, 400, 560, 720, 880, 1040];
+  const VG_DEPOT = { x: -111, z: 7 };
+  (function buildDepot() {
+    const g = new THREE.Group(); scene.add(g); VG.depotG = g;
+    const px = VG_DEPOT.x, pz = VG_DEPOT.z;
+    box(3.6, 2.7, 2.6, mat(0xdfe3e8), px, 1.35, pz, g); box(4.2, 0.25, 3.2, mat(0xb3141d), px, 2.8, pz, g);
+    box(2.2, 0.9, 0.5, VG_TEAK, px, 0.45, pz + 1.5, g);
+    sign(g, 3.4, 0.7, labelMat('METRO DRIVER · START HERE', '#ffffff', '#b3141d', 560, 80, 36), px, 2.2, pz + 1.32, 0);
+    PALM_COLS.push({ minX: px - 1.9, maxX: px + 1.9, minZ: pz - 1.4, maxZ: pz + 1.4, h: 3 });
+    mergeStatic(g);
+    vgDoorAdd({ kind: 'vgmetro', name: 'the Metro depot', hint: 'drive a metro train', x: px, z: pz + 3.6, r: 3.4, open: () => vgOpenMetro() });
+    vgPoi('Metro Driver Depot', px, pz, 'vgmetro', false, '#e0443a', 'M', 'metro train driver depot cab job work');
+  })();
+  function vgOpenMetro() {
+    openPanel('Dubai Metro: driver job', '<p class="note">Sit in the driver cab and drive the Red Line from World Trade Centre to Centrepoint. Hold POWER to speed up, BRAKE to slow down. Stop with the middle of the train at the station sign. Closer stop = more pay. Do not go over the speed limit.</p>'
+      + '<div class="row"><div class="nm">Start a run<small>Up to ' + fmtMoney(450 * 7 + 1000) + ' per run</small></div><button class="b" data-act="go">Start</button></div>'
+      + '<p class="note">Runs done: ' + save.vgStat.runs + ' · stops made: ' + save.vgStat.stops + ' · perfect stops: ' + save.vgStat.flags + '</p>', (act) => {
+      if (act !== 'go') return;
+      closePanel(); fadeThen(() => vgMetroStart(), 400);
+    });
+  }
+  const vgTrEl = document.createElement('div'); vgTrEl.id = 'vgTrain'; vgTrEl.hidden = true;
+  vgTrEl.innerHTML = '<button id="vgBr">BRAKE</button><div id="vgTi"></div><button id="vgPw">POWER</button><button id="vgEnd">END</button>';
+  document.body.appendChild(vgTrEl);
+  const vgSt = document.createElement('style');
+  vgSt.textContent = '#vgTrain{position:fixed;left:50%;bottom:calc(52px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:8;display:flex;gap:6px;align-items:stretch;background:rgba(18,22,31,.92);border-radius:14px;padding:6px;color:#f3f1ea;font:700 12px system-ui,sans-serif;touch-action:none;user-select:none}'
+    + '#vgTrain[hidden]{display:none}#vgTrain button{border:0;border-radius:10px;min-width:68px;min-height:46px;font:800 13px system-ui,sans-serif;color:#fff;background:#3a4252;touch-action:none}'
+    + '#vgTrain #vgPw{background:#2a9d5c}#vgTrain #vgBr{background:#c8402a}#vgTrain #vgEnd{min-width:44px;background:#555b66;font-size:11px}#vgTrain button.on{filter:brightness(1.4)}'
+    + '#vgTi{min-width:140px;text-align:center;line-height:1.35;display:flex;flex-direction:column;justify-content:center}#vgTi b{font-size:15px}#vgTi .bad{color:#ff7a6a}'
+    + '#vgChip{position:fixed;top:calc(124px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:7;background:rgba(18,22,31,.88);color:#f3f1ea;border-radius:12px;padding:5px 12px;font:700 13px system-ui,sans-serif;pointer-events:none;white-space:nowrap}#vgChip[hidden]{display:none}'
+    + '.panel .vgbars{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;position:sticky;top:-1px;z-index:2;background:#181d29;padding:2px 0 8px;margin:0 0 6px}.panel .vgb{margin:3px 0;font-size:12px;font-weight:700}.panel .vgb span{float:right;opacity:.8}.panel .vgb .br{height:9px;border-radius:5px;background:rgba(243,241,234,.14);position:relative;overflow:hidden;margin-top:3px;clear:both}.panel .vgb .br i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}'
+    + '.panel .vgb .br i.n{background:var(--accent,#f2c230)}.panel .vgb .br i.c{background:#8fa3b8}.panel .vgl{display:flex;gap:5px;flex:none}.panel .vgl button{min-width:52px;padding:8px 6px;font-size:12px}.panel .vgl button.on{background:var(--accent,#f2c230);color:#1b1606}.panel .vgl button:disabled{opacity:.35}';
+  document.head.appendChild(vgSt);
+  VG.pad = { up: 0, down: 0 };
+  for (const [id, k] of [['vgPw', 'up'], ['vgBr', 'down']]) {
+    const b = $(id);
+    const set = (v) => (e) => { VG.pad[k] = v; b.classList.toggle('on', !!v); e.preventDefault(); };
+    b.addEventListener('pointerdown', set(1)); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, set(0));
+  }
+  $('vgEnd').addEventListener('click', () => { if (VG.tr) vgMetroEnd(false); });
+  function vgMetroStart() {
+    if (VG.tr || VG.race || VG.jump) return;
+    const tr = dubai.trains.find((t) => t.userData.dir > 0);
+    if (!tr) { toast('No train is ready right now.', 'fail'); return; }
+    VG.tr = { train: tr, x: VG_ST[0], v: 0, i: 1, phase: 'dwell', dwell: 3, earned: 0, stops: 0, perfect: 0, over: 0, warn: 0, saved: { x: P.x, z: P.z, h: P.h }, msg: '', msgT: 0, t: 0 };
+    INT.frozen = true; player.visible = false;
+    INT.camFn = () => { const T = VG.tr; if (!T) return [0, 2, 0, 0, 2, 1]; const sw = Math.sin(T.t * 7) * 0.012 * Math.min(1, T.v / 10); return [T.x + 28.7, DECK_Y + 2.7 + sw, 2.1 + sw * 2, T.x + 90, DECK_Y + 1.9, 2.1]; };
+    P.x = VG_ST[0]; P.z = 2.1; snapCam = true; vgTrEl.hidden = false;
+    toast('Doors are open at World Trade Centre. Wait, then hold POWER to go.', 'win', 4200);
+  }
+  function vgMetroMsg(m, kind) { const T = VG.tr; if (!T) return; T.msg = m; T.msgT = 3; if (kind !== 'quiet') toast(m, kind || '', 2600); }
+  function vgMetroEnd(done) {
+    const T = VG.tr; if (!T) return;
+    const fine = Math.round(T.over * 15), net = Math.max(0, T.earned + (done ? 1000 : 0) - fine);
+    VG.tr = null; vgTrEl.hidden = true; VG.pad.up = VG.pad.down = 0;
+    save.cash += net; save.vgStat.runs += done ? 1 : 0; save.vgStat.stops += T.stops; save.vgStat.flags += T.perfect;
+    persist(); addXP(Math.round(net / 25) + (done ? 40 : 5));
+    INT.frozen = false; INT.camFn = null; player.visible = true;
+    const r = resolve(VG_DEPOT.x, VG_DEPOT.z + 4.4, 0.4); P.x = r.x; P.z = r.z; P.h = 0; snapCam = true;
+    for (const t of dubai.trains) t.userData.dir > 0 && (t.visible = true);
+    showBanner(done ? 'Run complete!' : 'Shift ended', 'Stops: ' + T.stops + (fine ? ' · speeding fine ' + fmtMoney(fine) : '') + ' · you earned ' + fmtMoney(net)); setTimeout(hideBanner, 4500);
+    if (done) partyPopper();
+  }
+  function vgMetroTick(dt) {
+    const T = VG.tr; if (!T) { return; }
+    T.t += dt;
+    const thr = (keys.up || VG.pad.up) ? 1 : 0, brk = (keys.down || VG.pad.down) ? 1 : 0;
+    const nx = VG_ST[Math.min(T.i, VG_ST.length - 1)], dist = nx - T.x;
+    let limit = 22;
+    if (T.phase === 'run' && dist < 200 && dist > -22) limit = Math.max(6, 5 + Math.max(0, dist) * 0.085);
+    T.limit = limit;
+    if (T.phase === 'dwell') {
+      T.v = 0; T.dwell -= dt;
+      if (T.dwell <= 0) { if (T.i >= VG_ST.length) { vgMetroEnd(true); return; } T.phase = 'run'; vgMetroMsg('Doors closed. Hold POWER to go!', 'quiet'); beep([880, 660], 0.4, 'sine', 0.08); }
+    } else {
+      if (thr && !brk) T.v += 1.6 * dt * (1 - T.v / 27);
+      if (brk) T.v -= 2.3 * dt; else if (!thr) T.v -= 0.14 * dt;
+      T.v = Math.max(0, T.v);
+      T.x += T.v * dt;
+      if (T.v > limit + 1.5) { T.over += dt; T.warn -= dt; if (T.warn <= 0) { T.warn = 3; vgMetroMsg('Too fast! Slow down.', 'fail'); } }
+      const d2 = nx - T.x;
+      if (T.v < 0.25 && Math.abs(d2) < 22) {
+        const ad = Math.abs(d2);
+        const pts = ad <= 3 ? 450 : ad <= 8 ? 300 : ad <= 18 ? 150 : 60, lab = ad <= 3 ? 'Perfect stop!' : ad <= 8 ? 'Good stop' : ad <= 18 ? 'OK stop' : 'Stopped far from the sign';
+        T.earned += pts; T.stops++; if (ad <= 3) T.perfect++;
+        T.phase = 'dwell'; T.dwell = 4; T.v = 0; T.i++;
+        vgMetroMsg(lab + ' +' + fmtMoney(pts) + (T.i < VG_ST.length ? '' : ' · end of the line!'), ad <= 8 ? 'win' : '');
+        beep(ad <= 3 ? [784, 988, 1175] : [659, 784], 0.5, 'sine', 0.09);
+        if (T.i >= VG_ST.length) T.dwell = 3;
+      } else if (d2 < -22) {
+        vgMetroMsg('You missed ' + (STATIONS[String(nx / 80)] || 'the station') + '!', 'fail'); T.i++;
+        if (T.i >= VG_ST.length) { vgMetroEnd(true); return; }
+      }
+    }
+    // the train, drawn where we are; the other trains going this way are hidden so they do not appear in the cab
+    const tr = T.train;
+    tr.position.x = T.x; tr.position.z = 2.1; tr.visible = chunks.has(key(Math.round(T.x / CH), 0));
+    for (const o of dubai.trains) if (o !== tr && o.userData.dir > 0) o.visible = false;
+    P.x = T.x; P.z = 2.1;
+    if (T.msgT > 0) T.msgT -= dt;
+    // the little dashboard
+    const ni = Math.min(T.i, VG_ST.length - 1), name = STATIONS[String(VG_ST[ni] / 80)] || '', dd = Math.round(VG_ST[ni] - T.x);
+    const kmh = Math.round(T.v * 3.6), lk = Math.round(T.limit * 3.6), bad = T.v > T.limit + 1.5;
+    VG.trHtml = (T.phase === 'dwell' ? '<b>Doors open</b>' : '<b' + (bad ? ' class="bad"' : '') + '>' + kmh + ' km/h</b> <span style="opacity:.8">limit ' + lk + '</span>')
+      + '<div>' + (T.i >= VG_ST.length ? 'End of the line' : 'Next: ' + name + ' · ' + (dd > 0 ? dd + ' m' : 'passed')) + '</div><div>Earned ' + fmtMoney(T.earned) + '</div>';
+    VG.trT = (VG.trT || 0) - dt;
+    if (VG.trT <= 0) { VG.trT = 0.15; $('vgTi').innerHTML = (T.msgT > 0 ? '<div style="color:#ffd27a">' + T.msg + '</div>' : '') + VG.trHtml; }
+  }
+  const vgUpdateDubai0 = updateDubai;
+  updateDubai = function (dt, now) { vgUpdateDubai0(dt, now); try { vgMetroTick(dt); } catch (e) { console.error(e); } };
+  let vgTs = null;
+  function vgTrainSnd(t) {
+    if (!audio) return;
+    if (!vgTs) {
+      try {
+        const out = audio.createGain(); out.gain.value = 0; out.connect(audio.destination);
+        const lp = audio.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 200; lp.connect(out);
+        loopNoise().connect(lp);
+        const o = audio.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 40; const og = audio.createGain(); og.gain.value = 0.3; o.connect(og); og.connect(lp); o.start();
+        vgTs = { out, lp, o };
+      } catch (e) { return; }
+    }
+    const T = VG.tr, r = T ? clamp(T.v / 22, 0, 1.1) : 0;
+    vgTs.out.gain.setTargetAtTime(T && save.sound ? 0.03 + r * 0.12 : 0, t, 0.2);
+    vgTs.lp.frequency.setTargetAtTime(120 + r * 380, t, 0.2); vgTs.o.frequency.setTargetAtTime(28 + r * 44, t, 0.2);
+  }
+  const vgPolishSound1 = polishSound;
+  polishSound = function (on, t, now) { vgPolishSound1(on, t, now); try { vgTrainSnd(t); } catch (e) {} };
+
+  // ================= 5. Car tuning =================
+  const VG_TUNE = {
+    engine: { label: 'Engine', note: 'Higher top speed and more pull', price: [0, 15000, 35000, 70000] },
+    turbo: { label: 'Turbo', note: 'Much faster push, a bit more top speed', price: [0, 12000, 28000, 55000] },
+    susp: { label: 'Suspension', note: 'Sharper turns, more grip', price: [0, 8000, 18000, 36000] },
+    tyres: { label: 'Tyres', note: 'Grip, push and braking', price: [0, 6000, 14000, 30000] },
+    brakes: { label: 'Brakes', note: 'Stop in a shorter distance', price: [0, 7000, 16000, 34000] },
+  };
+  const VG_TK = ['engine', 'turbo', 'susp', 'tyres', 'brakes'];
+  const VG_TURBO_TOP = [1, 1.03, 1.06, 1.10], VG_TURBO_ACC = [1, 1.12, 1.25, 1.4], VG_TY_ACC = [1, 1.04, 1.08, 1.12], VG_SU_G = [1, 1.1, 1.21, 1.34], VG_TY_G = [1, 1.07, 1.15, 1.25], VG_BR_B = [1, 1.3, 1.65, 2.0], VG_TY_B = [1, 1.08, 1.17, 1.28];
+  function vgFactors(m) {
+    m = m || {};
+    const e = ENGINE_STAGES[m.engine | 0] || ENGINE_STAGES[0], t = (m.turbo | 0) % 4, su = (m.susp | 0) % 4, ty = (m.tyres | 0) % 4, br = (m.brakes | 0) % 4;
+    return { top: e[0] * VG_TURBO_TOP[t], acc: e[1] * VG_TURBO_ACC[t] * VG_TY_ACC[ty], grip: VG_SU_G[su] * VG_TY_G[ty], brake: VG_BR_B[br] * VG_TY_B[ty] };
+  }
+  const vgVehPerf0 = vehPerf;
+  vehPerf = function (v) {
+    vgVehPerf0(v);
+    const m = save.mods[v.spec.num];
+    if (!m) { v.vgGrip = 1; v.vgBrk = 1; return; }
+    const f = vgFactors(m), e = ENGINE_STAGES[m.engine | 0] || ENGINE_STAGES[0];
+    v.pfMax *= f.top / e[0]; v.pfAcc *= f.acc / e[1]; v.vgGrip = f.grip; v.vgBrk = f.brake;
+  };
+  const vgOpenMechanic0 = openMechanic;
+  openMechanic = function () {
+    const v = save.mechJob ? null : mechCandidate();
+    if (!v || v.spec.boat) { vgOpenMechanic0(); return; }
+    openPanel(MECH.name, '<p class="note"><b>' + MECH.man + ':</b> "Salaam boss! ' + v.spec.name + ' ke liye kya karna hai?"</p>'
+      + '<div class="row"><div class="nm">Tune performance<small>Engine, turbo, suspension, tyres, brakes</small></div><button class="b" data-act="tune">Tune</button></div>'
+      + '<div class="row"><div class="nm">Paint, wheels, repair, talk<small>The usual garage menu</small></div><button class="b alt" data-act="chat">Open</button></div>', (act) => {
+      if (act === 'tune') vgOpenTune(v); else { closePanel(); vgOpenMechanic0(); }
+    });
+  };
+  function vgBar(label, cur, nw, max, txt) {
+    return '<div class="vgb">' + label + '<span>' + txt + '</span><div class="br"><i class="n" style="width:' + Math.round(clamp(nw / max, 0, 1) * 100) + '%"></i><i class="c" style="width:' + Math.round(clamp(cur / max, 0, 1) * 100) + '%"></i></div></div>';
+  }
+  function vgOpenTune(v) {
+    const num = v.spec.num, cur = Object.assign({ engine: 0, turbo: 0, susp: 0, tyres: 0, brakes: 0 }, save.mods[num] || {});
+    const pend = {}; for (const k of VG_TK) pend[k] = cur[k] | 0;
+    const calc = () => {
+      let price = 0, time = 0, n = 0;
+      for (const k of VG_TK) if (pend[k] > (cur[k] | 0)) { price += VG_TUNE[k].price[pend[k]] - VG_TUNE[k].price[cur[k] | 0]; time += 40 + 25 * pend[k]; n++; }
+      return { price, time: Math.min(240, time), n };
+    };
+    const render = () => {
+      const f0 = vgFactors(cur), f1 = vgFactors(pend), c = calc(), kmh = (f) => Math.round(v.spec.max * 3.6 * f.top);
+      let h = '<div class="vgbars">'
+        + vgBar('Top speed', f0.top, f1.top, 1.4, kmh(f0) + (c.n ? ' → ' + kmh(f1) : '') + ' km/h')
+        + vgBar('Acceleration', f0.acc, f1.acc, 2.6, '+' + Math.round((f1.acc - 1) * 100) + '%')
+        + vgBar('Handling', f0.grip, f1.grip, 1.7, '+' + Math.round((f1.grip - 1) * 100) + '%')
+        + vgBar('Braking', f0.brake, f1.brake, 2.6, '+' + Math.round((f1.brake - 1) * 100) + '%') + '</div>';
+      for (const k of VG_TK) {
+        const T = VG_TUNE[k];
+        h += '<div class="row"><div class="nm">' + T.label + '<small>' + T.note + '</small></div><div class="vgl">';
+        for (let l = 0; l < 4; l++) h += '<button class="b alt' + (pend[k] === l ? ' on' : '') + '" data-act="lv" data-k="' + k + '" data-l="' + l + '"' + (l < (cur[k] | 0) ? ' disabled' : '') + '>' + (l === 0 ? 'Stock' : 'L' + l + (l > (cur[k] | 0) ? '<small style="display:block;font-size:10px">' + vgRk(T.price[l] - T.price[cur[k] | 0]) + '</small>' : '')) + '</button>';
+        h += '</div></div>';
+      }
+      h += '<p class="note">Total: <b>' + fmtMoney(c.price) + '</b>' + (c.n ? ' · takes about ' + Math.max(1, Math.round(c.time / 60)) + ' min' : '') + ' · Cash: ' + fmtMoney(save.cash) + '</p>'
+        + '<button class="b" data-act="order"' + (c.n ? '' : ' disabled') + '>Order the upgrades</button>';
+      setPanel(h);
+    };
+    openPanel('Tune: ' + v.spec.name, '', (act, d) => {
+      if (act === 'lv') { pend[d.k] = Math.max(+d.l, cur[d.k] | 0); render(); }
+      else if (act === 'order') {
+        const c = calc(); if (!c.n) return;
+        if (save.cash < c.price) { toast('Not enough cash for these upgrades.', 'fail'); return; }
+        save.cash -= c.price;
+        const chg = {}, parts = [];
+        for (const k of VG_TK) if (pend[k] > (cur[k] | 0)) { chg[k] = pend[k]; parts.push(VG_TUNE[k].label.toLowerCase() + ' L' + pend[k]); }
+        save.mechJob = { num, color: v.color ?? v.spec.color, endAt: Date.now() + c.time * 1000, pend: chg, repair: false, done: false, label: v.spec.name + ': ' + parts.join(', ') };
+        persist(); addXP(Math.round(c.price / 400) + 10);
+        if (v === current) exit(true);
+        putOnLift(v); closePanel();
+        const line = mechLine(c.time);
+        toast(MECH.man + ': "' + line + '"', 'win', 5000); showBanner(MECH.man, line); setTimeout(hideBanner, 3500); beep([660, 880], 0.3, 'sine', 0.08);
+      }
+    });
+    render();
+  }
+
+  // ================= everything that runs every frame =================
+  const vgChip = document.createElement('div'); vgChip.id = 'vgChip'; vgChip.hidden = true; document.body.appendChild(vgChip);
+  function vgBoatVisual(v, dt, F) {
+    const s = v.spec, ph = v.vgPh + VG.t, r = clamp(Math.abs(v.speed) / s.max, 0, 1.3), big = s.style === 'yacht' ? 0.5 : 1;
+    const bob = (Math.sin(ph * 1.7) * 0.05 + Math.sin(ph * 2.9 + 1) * 0.025) * big;
+    v.mesh.position.y = -0.28 + bob + r * 0.1;
+    const pit = Math.sin(ph * 1.3) * 0.012 * big + r * (s.style === 'jet' ? 0.09 : 0.05);
+    v.mesh.rotation.set(pit, v.h, Math.sin(ph * 1.1 + 2) * 0.014 * big - v.steer * r * 0.22, 'YXZ');
+    if (r < 0.1 || vgDist(v.x, v.z, F.x, F.z) > 90) return;
+    v.vgFt = (v.vgFt || 0) - dt;
+    if (v.vgFt > 0) return;
+    v.vgFt = r > 0.5 ? 0.07 : 0.14;
+    const f = fwd(v.h), sx = f.x, sz = f.z, L = s.len;
+    vgFoam(v.x - sx * L * 0.5 + (Math.random() - 0.5) * 0.4, v.z - sz * L * 0.5, s.wid * (0.8 + r * 0.5), 2.6, 0.55, v.h);
+    vgFoam(v.x + sx * L * 0.42, v.z + sz * L * 0.42, s.wid * 0.6, 1.2, 0.4, v.h);
+    if (r > 0.3) for (const sd of [-1, 1]) emit(v.x + sx * L * 0.35 - sz * sd * s.wid * 0.45, 0.2, v.z + sz * L * 0.35 + sx * sd * s.wid * 0.45, { color: 0xeaf6ff, vx: -sz * sd * (1.5 + r * 2) - sx * 2, vy: 2 + r * 2.5, vz: sx * sd * (1.5 + r * 2) - sz * 2, life: 0.7, size: 0.5, grow: 1.1, g: 9, op: 0.75 });
+    if (r > 0.25) emit(v.x - sx * L * 0.5, 0.25, v.z - sz * L * 0.5, { color: 0xffffff, vx: -sx * 3, vy: 1.4, vz: -sz * 3, life: 0.9, size: 0.9, grow: 1.6, op: 0.5 });
+  }
+  function vgSlow() {
+    if (WORLD.id !== 'dubai') return;
+    const F = focus();
+    vgDockTick();
+    vgSlotsTick(VG_CSLOTS, VG_CAMP.x - 46, VG_CAMP.z, 170, 420, F);
+    for (const v of vehicles.slice()) {
+      if (!v.vgTemp || v === current || v.vgSlot && v.vgSlot.v === v) continue;
+      if (vgDist(v.x, v.z, F.x, F.z) > 90) removeVehicle(v);
+    }
+  }
+  let vgChipT = 0;
+  function vgTick(dt) {
+    dt = Math.min(dt, 0.2); VG.t += dt;
+    if (WORLD.id !== 'dubai') { vgChip.hidden = true; return; }
+    const F = focus();
+    for (const v of VG.boats) vgBoatVisual(v, dt, F);
+    vgFoamTick(dt);
+    VG.sec += dt; if (VG.sec > 1) { VG.sec = 0; vgSlow(); }
+    vgDesertTick(dt);
+    vgRaceTick(dt);
+    if (vgFieldG.visible) VG.tether.forEach((b, i) => { b.position.y = 8 + Math.sin(VG.t * 0.6 + i * 2) * 0.35; b.rotation.z = Math.sin(VG.t * 0.4 + i) * 0.02; });
+    if (vgMark.visible) { vgMark.rotation.y += dt * 0.8; vgMark.children[3].material.opacity = 0.18 + 0.08 * Math.sin(VG.t * 3); }
+    if (mode === 'drive' && current && current.spec.chute && current.vgCanopy && VG.jump && VG.jump.state === 'glide') current.vgCanopy.rotation.z = -current.steer * 0.25;
+    // the little chip at the top: height, speed, and the way to the ring
+    vgChipT -= dt;
+    if (vgChipT > 0) return;
+    vgChipT = 0.2;
+    let txt = '';
+    const c = mode === 'drive' ? current : null;
+    if (c && c.spec.balloon) txt = (keys.space ? 'Burner on' : keys.shift ? 'Cooling down' : 'Floating') + ' · wind ' + Math.round(Math.hypot(VG_W.x, VG_W.z) * 3.6) + ' km/h';
+    else if (c && c.spec.chute && VG.jump) { const J = VG.jump; txt = J.state === 'ready' ? 'Sky platform · UP to jump' : (J.state === 'fall' ? 'FREE FALL ' : 'Glide ') + Math.round(c.y - (c.floorY || 0)) + ' m · ring ' + Math.round(vgDist(c.x, c.z, J.target.x, J.target.z)) + ' m'; }
+    vgChip.textContent = txt; vgChip.hidden = !txt;
+  }
+  const vgVehTick0 = vehTick;
+  vehTick = function (dt) { vgVehTick0(dt); try { vgTick(dt); } catch (e) { console.error(e); } };
+
+  if (location.hash === '#debug') {
+    const api = { openMechanic: () => openMechanic(), VG, VG_SPECS, VG_BY, VG_DOORS, VG_SLOTS, VG_CSLOTS, vgDune, vgFloor, vgOpenDock, vgOpenCamp, vgOpenBalloon, vgOpenJump, vgOpenRace, vgOpenMetro, vgStartJump, vgStartRace, vgMetroStart, vgMetroEnd, vgTakeBoat, vgTakeCar, vgOpenTune, vgFactors, vgRaceSkip, vgWater, vgInDesert, vgPickTarget, VG_ST, VG_DEPOT, VG_CAMP, VG_BALF, VG_TRACK, VGD, tp: (x, z) => { P.x = x; P.z = z; snapCam = true; } };
+    window.__veh = Object.assign(window.__veh || {}, { vg: api }); window.__vg = api;
+  }
+  const vgSetHint0 = setHint;
+  setHint = function (html) {
+    if (html && mode === 'drive' && current && (current.spec.chute || current.spec.balloon) && /^\s*ALT /.test(html)) {
+      const J = VG.jump;
+      html = current.spec.balloon ? 'Height ' + Math.round(current.y - (current.floorY || 0)) + ' m · UP: burner, rise · DOWN: cool, sink · joystick: steer · land, then GET OUT'
+        : !J ? '' : J.state === 'ready' ? 'UP: jump off the platform · DOWN: go back down' : J.state === 'fall' ? 'Free fall! UP: open the parachute · joystick: steer' : 'Steer to the green ring · UP: slow down and flare · DOWN: dive faster';
+    }
+    return vgSetHint0(html);
+  };
+  // </VEH>
   // <MOBILE>
   // ================= Mobile controls: a joystick on the left, big buttons on the right =================
   // Every action has an on-screen button. Keyboard keys still work silently for the Windows build, but no text names them.
