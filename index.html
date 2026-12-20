@@ -4009,7 +4009,9 @@
     let best = null, bd = Infinity;
     for (const v of vehicles) {
       if (v.drop || v.dead || v.ai) continue;
-      const d = Math.hypot(v.x - P.x, v.z - P.z) - v.spec.len / 2;
+      let d = Math.hypot(v.x - P.x, v.z - P.z) - v.spec.len / 2;
+      // a helicopter on the villa garage roof can be boarded from the ground next to the garage
+      if (v.spec.heli && v.owned && (v.floorY || 0) > 1 && Math.abs(v.x + 34) < 1 && Math.abs(v.z + 35) < 1 && P.x > -42 && P.x < -24 && P.z > -42 && P.z < -28) d = 0;
       if (d < 2.6 && d < bd) { bd = d; best = v; }
     }
     return best;
@@ -11309,7 +11311,7 @@
   function homeDoorAt(x, z) {
     if (Math.hypot(x - ESTATE.front.x, z - ESTATE.front.z) < 3.2) return { kind: 'home', name: 'your villa', via: 'front' };
     if (Math.hypot(x - ESTATE.pool.x, z - ESTATE.pool.z) < 3.2) return { kind: 'home', name: 'your villa (pool doors)', via: 'pool' };
-    if (Math.hypot(x - ESTATE.garage.x, z - ESTATE.garage.z) < 2.6) return { kind: 'home', name: 'your villa (garage door)', via: 'garage' };
+    // the garage door is not an entry any more: the helicopter on the garage roof is boarded from there
     return null;
   }
 
