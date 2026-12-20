@@ -1164,6 +1164,7 @@
       case 'barsha': return 'Al Barsha';
       case 'alquoz': return 'Al Quoz';
       case 'hills': return 'Dubai Hills';
+      case 'stunt': return 'Stunt Park';
       default: return 'Dubai';
     }
   };
@@ -13396,8 +13397,8 @@
       if (L) mcRelease(L, v); else v.parked = null;
       v.stolen = true;
       const r = mcEnter0(v);
-      stars = 5; wantedT = WANTED_TIME; lastCrime = performance.now() / 1000; policeSpawnCool = 1;
-      toast('You stole a ' + v.spec.name + '! 5 stars: the police are coming.', 'fail', 4200);
+      // no instant wanted level: a tracker starts 5 seconds later (see <FIXES>). Keep above 100 km/h or the police are alerted.
+      toast('You stole a ' + v.spec.name + '! A tracker starts in 5 seconds. Keep above 100 km/h.', 'fail', 4200);
       return r;
     }
     return mcEnter0(v);
@@ -13834,7 +13835,7 @@
   }
 
   // ================= GTA touches: police units by stars, roadblocks, a police helicopter, wanted flash, money pop-ups =================
-  const policeCap = () => [0, 1, 2, 3, 4, 5][stars] || 0;
+  const policeCap = () => [0, 1, 2, 3, 5, 6][stars] || 0;
   let roadblockCool = 12;
   function spawnRoadblock() {
     const v0 = current, f = fwd(v0.h);
@@ -14878,21 +14879,25 @@
     { id: 'creek', name: 'Creek Run', diff: 'Hard', skill: 0.98, reward: 20000, area: 'Old Dubai', pts: [[400, 0], [640, 0], [880, 0], [880, -160], [640, -160], [640, -320], [400, -320], [400, -160], [400, 0]], cps: [2, 3, 5, 6, 8] },
     { id: 'beach', name: 'Beach Road Rally', diff: 'Hard', skill: 1.0, reward: 30000, area: 'Jumeirah', pts: [[-800, -400], [-400, -400], [0, -400], [400, -400], [400, -240], [0, -240], [-400, -240], [-800, -240]], cps: [1, 2, 3, 5, 7] },
   ];
-  // ---- twelve stunt ramps. x,z is the foot of the ramp in the lane that matches the direction you drive ----
+  // ---- twelve stunt ramps. They all stand in ONE fenced Stunt Park (see <FIXES>), never on a public road.
+  // x,z is the foot of the ramp; d is the direction you drive up it; L, W, H are its length, width and height in metres ----
+  const RC_PARK = { x: -80, z: 600, hw: 120, hd: 80 };   // centre and half size of the Stunt Park: chunks cx -2..0, cz 7..8
+  const rcPk = (u, w) => [RC_PARK.x + u, RC_PARK.z + w];
   const RC_RAMPS = [
-    { n: 'Marina Kicker', zone: 'Marina Stunt Park', x: -608, z: 245.7, d: 'E' },
-    { n: 'Marina Twist', zone: 'Marina Stunt Park', x: -485.7, z: 272, d: 'S' },
-    { n: 'Marina Return', zone: 'Marina Stunt Park', x: -432, z: 314.3, d: 'W' },
-    { n: 'JBR Beach Jump', zone: '', x: -768, z: -394.3, d: 'E' },
-    { n: 'Jumeirah Jump', zone: '', x: -208, z: -234.3, d: 'E' },
-    { n: 'Zayed Flyer', zone: '', x: -368, z: 5.7, d: 'E' },
-    { n: 'Zayed Westbound', zone: '', x: 448, z: -5.7, d: 'W' },
-    { n: 'Burj Launch', zone: 'Burj Stunt Park', x: 112, z: 85.7, d: 'E' },
-    { n: 'Burj Skyramp', zone: 'Burj Stunt Park', x: 234.3, z: 112, d: 'S' },
-    { n: 'Fountain Flip', zone: 'Burj Stunt Park', x: 288, z: 154.3, d: 'W' },
-    { n: 'Downtown Dive', zone: 'Burj Stunt Park', x: 165.7, z: 208, d: 'N' },
-    { n: 'Creek Jump', zone: '', x: 714.3, z: -128, d: 'S' },
+    { n: 'Starter Kicker', zone: 'Stunt Park', p: [-108, -62], d: 'E', L: 10, W: 6, H: 2 },
+    { n: 'Medium Kicker', zone: 'Stunt Park', p: [-72, -62], d: 'E', L: 16, W: 8, H: 3.4 },
+    { n: 'Mega Kicker', zone: 'Stunt Park', p: [-30, -62], d: 'E', L: 26, W: 11, H: 7.5 },
+    { n: 'Double Jump One', zone: 'Stunt Park', p: [80, -22], d: 'W', L: 14, W: 8, H: 3.2 },
+    { n: 'Double Jump Two', zone: 'Stunt Park', p: [10, -22], d: 'W', L: 14, W: 8, H: 3.2 },
+    { n: 'Twin Flip', zone: 'Stunt Park', p: [-108, 22], d: 'E', L: 16, W: 8, H: 3.4 },
+    { n: 'Sky Ramp', zone: 'Stunt Park', p: [-60, 22], d: 'E', L: 20, W: 9, H: 5 },
+    { n: 'Quarter Pipe', zone: 'Stunt Park', p: [-10, 22], d: 'E', L: 8, W: 10, H: 4.5 },
+    { n: 'Return Ramp', zone: 'Stunt Park', p: [110, 62], d: 'W', L: 16, W: 8, H: 3.4 },
+    { n: 'Fountain Flip', zone: 'Stunt Park', p: [50, 62], d: 'W', L: 12, W: 7, H: 2.8 },
+    { n: 'Skyline Dive', zone: 'Stunt Park', p: [100, -30], d: 'S', L: 16, W: 8, H: 3.4 },
+    { n: 'Downtown Dive', zone: 'Stunt Park', p: [-20, 72], d: 'N', L: 16, W: 8, H: 3.4 },
   ];
+  for (const r of RC_RAMPS) { const q = rcPk(r.p[0], r.p[1]); r.x = q[0]; r.z = q[1]; }
   for (const r of RC_RAMPS) { const d = RC_DIRS[r.d]; r.dx = d[0]; r.dz = d[1]; r.h = Math.atan2(-d[0], -d[1]); }
   // ---- fixed rival names for the local boards ----
   const RC_BOARD_NAMES = ['Khalid', 'Mariam', 'Omar', 'Layla', 'Rashid'];
@@ -15081,8 +15086,11 @@
   const rcFinishM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, fog: false });
 
   // ---- stunt ramps ----
-  const rcRampGeo = (() => {
-    const w = RC_RAMP.W / 2, L = RC_RAMP.L, H = RC_RAMP.H, p = [], n = [], uv = [];
+  const rcRampGeoCache = new Map();
+  const rcRampGeoFor = (L, W, H) => {
+    const ck = L + 'x' + W + 'x' + H;
+    if (rcRampGeoCache.has(ck)) return rcRampGeoCache.get(ck);
+    const w = W / 2, p = [], n = [], uv = [];
     const tri = (a, b, c, nn, ua, ub, uc) => { p.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) n.push(...nn); uv.push(...ua, ...ub, ...uc); };
     const sl = Math.hypot(L, H), nz = -H / sl, ny = L / sl;
     // slope (group 0)
@@ -15096,8 +15104,9 @@
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.addGroup(0, 6, 0); g.addGroup(6, 12, 1);
+    rcRampGeoCache.set(ck, g);
     return g;
-  })();
+  };
   const rcChevTex = canvasTex(64, 64, (g) => {
     g.fillStyle = '#1b1b1f'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#ffb81c';
     for (let k = 0; k < 2; k++) { const y = k * 32; g.beginPath(); g.moveTo(0, y + 22); g.lineTo(32, y + 2); g.lineTo(64, y + 22); g.lineTo(64, y + 32); g.lineTo(32, y + 12); g.lineTo(0, y + 32); g.closePath(); g.fill(); }
@@ -15107,25 +15116,16 @@
   function rcBuildRamps() {
     RC_RAMPS.forEach((r, i) => {
       const g = new THREE.Group(); g.position.set(r.x, 0.03, r.z); g.rotation.y = Math.atan2(r.dx, r.dz);
-      const m = new THREE.Mesh(rcRampGeo, RC_RAMP_MATS); m.castShadow = true; m.receiveShadow = true; m.userData.keep = true; g.add(m);
-      const beam = new THREE.Mesh(RC_BEAM_G, RC_ORANGE); beam.position.set(0, 0, RC_RAMP.L); beam.scale.set(1.3, r.zone ? 1 : 0.5, 1.3); beam.userData.keep = true; g.add(beam);
+      const m = new THREE.Mesh(rcRampGeoFor(r.L, r.W, r.H), RC_RAMP_MATS); m.castShadow = true; m.receiveShadow = true; m.userData.keep = true; g.add(m);
+      const beam = new THREE.Mesh(RC_BEAM_G, RC_ORANGE); beam.position.set(0, 0, r.L); beam.scale.set(1.3, 1, 1.3); beam.userData.keep = true; g.add(beam);
       const sm = mat(0x23242b);
-      box(0.2, 3, 0.2, sm, 5.3, 1.5, 1.5, g);
-      const lab = labelMat('STUNT JUMP', '#ffb81c', '#16161a', 512, 128, 60);
-      sign(g, 2.6, 0.65, lab, 5.3, 3.2, 1.6, 0); sign(g, 2.6, 0.65, lab, 5.3, 3.2, 1.4, Math.PI);
+      const sx = r.W / 2 + 1.3;
+      box(0.2, 3, 0.2, sm, sx, 1.5, 1.5, g);
+      const lab = labelMat(r.n.toUpperCase(), '#ffb81c', '#16161a', 512, 128, r.n.length > 13 ? 44 : 56);
+      sign(g, 2.6, 0.65, lab, sx, 3.2, 1.6, 0); sign(g, 2.6, 0.65, lab, sx, 3.2, 1.4, Math.PI);
       g.traverse((o) => { o.userData.keep = true; });
       scene.add(g); dubai.roots.push(g); rcRampMeshes.push(g);
     });
-    // a big sign for each stunt park
-    for (const zn of ['Burj Stunt Park', 'Marina Stunt Park']) {
-      const rs = RC_RAMPS.filter((r) => r.zone === zn), cx = rs.reduce((a, r) => a + r.x, 0) / rs.length, cz = rs.reduce((a, r) => a + r.z, 0) / rs.length;
-      const g = new THREE.Group(); g.position.set(cx, 0, cz);
-      box(0.4, 14, 0.4, mat(0x23242b), 0, 7, 0, g);
-      const lab = labelMat(zn.toUpperCase(), '#1b1b1f', '#ffb81c', 768, 160, 66);
-      sign(g, 10, 2.1, lab, 0, 14, 0.25, 0); sign(g, 10, 2.1, lab, 0, 14, -0.25, Math.PI);
-      g.traverse((o) => { o.userData.keep = true; });
-      scene.add(g); dubai.roots.push(g);
-    }
   }
   rcBuildGates(); rcBuildRamps();
 
@@ -15136,11 +15136,7 @@
     if (WORLD.id === 'dubai' && !L.some((p) => p.k === 'race')) {
       try { POI_COL.race = '#ff4fd8'; POI_ICON.race = 'F'; POI_COL.stunt = '#ff8a2b'; POI_ICON.stunt = 'J'; } catch (e) {}
       for (const R of RC_RACES) L.push({ n: 'Race: ' + R.name, x: R.gate.x, z: R.gate.z, k: 'race', major: R.id === 'szr' || R.id === 'downtown' });
-      for (const zn of ['Burj Stunt Park', 'Marina Stunt Park']) {
-        const rs = RC_RAMPS.filter((r) => r.zone === zn);
-        L.push({ n: zn, x: rs.reduce((a, r) => a + r.x, 0) / rs.length, z: rs.reduce((a, r) => a + r.z, 0) / rs.length, k: 'stunt', major: true });
-      }
-      for (const r of RC_RAMPS) if (!r.zone) L.push({ n: 'Stunt ramp: ' + r.n, x: r.x, z: r.z, k: 'stunt', major: false });
+      L.push({ n: 'Stunt Park', x: RC_PARK.x, z: RC_PARK.z, k: 'stunt', major: true });   // every ramp is inside this one park
     }
     return L;
   };
@@ -15340,7 +15336,7 @@
   function rcLaunch(v, r, ri) {
     const sp = Math.abs(v.speed);
     RCS.air = { t: 0, vy: clamp(sp * 0.27 + 2, 7, 26), x0: v.x, z0: v.z, maxH: 0, ri };
-    RCS.ramp = -1; v.y = RC_RAMP.H;
+    RCS.ramp = -1; v.y = r.H;
     beep([300, 450], 0.25, 'sawtooth', 0.07);
   }
   function rcLand(v, a) {
@@ -15392,12 +15388,12 @@
       const u = (v.x - r.x) * r.dx + (v.z - r.z) * r.dz, lat = -(v.x - r.x) * r.dz + (v.z - r.z) * r.dx;
       const f = fwd(v.h), dir = f.x * r.dx + f.z * r.dz;
       if (dir < 0.35 || v.speed < 2) continue;
-      const hw = RC_RAMP.W / 2 + 0.6;
+      const hw = r.W / 2 + 0.6, RL = r.L;
       if (had) {
         const u0 = (px - r.x) * r.dx + (pz - r.z) * r.dz, lat0 = -(px - r.x) * r.dz + (pz - r.z) * r.dx;
-        if (u0 < RC_RAMP.L - 0.2 && u >= RC_RAMP.L - 0.2 && Math.abs((lat + lat0) / 2) < hw) { if (v.speed >= 12) { rcLaunch(v, r, i); return; } toast('Too slow! Drive faster at the ramp.', 'fail', 1800); }
+        if (u0 < RL - 0.2 && u >= RL - 0.2 && Math.abs((lat + lat0) / 2) < hw) { if (v.speed >= 12) { rcLaunch(v, r, i); return; } toast('Too slow! Drive faster at the ramp.', 'fail', 1800); }
       }
-      if (u > 0 && u < RC_RAMP.L - 0.2 && Math.abs(lat) < hw) { on = i; v.y = RC_RAMP.H * u / RC_RAMP.L; v.pitch = Math.atan2(RC_RAMP.H, RC_RAMP.L); break; }
+      if (u > 0 && u < RL - 0.2 && Math.abs(lat) < hw) { on = i; v.y = r.H * u / RL; v.pitch = Math.atan2(r.H, RL); break; }
     }
     if (on < 0 && RCS.ramp >= 0) { v.y = 0; v.pitch = 0; v.mesh.position.y = 0; v.mesh.rotation.x = 0; }
     else if (on >= 0) { v.mesh.position.y = v.y; v.mesh.rotation.x = v.pitch; }
@@ -15571,7 +15567,7 @@
       }
     } else if (RC_UI.tab === 'stunts') {
       const T = save.stunt;
-      h.push('<p class="note">Drive fast at a stunt ramp (orange beams) to jump. The further and longer you fly, the more you earn. Chain jumps for a bigger STUNT multiplier. ' + T.done.length + ' of ' + RC_RAMPS.length + ' ramps used.</p>');
+      h.push('<p class="note">All the ramps are inside the Stunt Park south of the city (see the map). Drive fast at a ramp (orange beams) to jump. The further and longer you fly, the more you earn. Chain jumps for a bigger STUNT multiplier. ' + T.done.length + ' of ' + RC_RAMPS.length + ' ramps used.</p>');
       h.push(rcBoardRows('Longest jump', [['Khalid', 214], ['Mariam', 176], ['Omar', 142], ['Layla', 118], ['Rashid', 92]], T.bestDist || null, (v) => Math.round(v), false, ' m'));
       h.push(rcBoardRows('Longest air time', [['Khalid', 4.4], ['Mariam', 3.7], ['Omar', 3.1], ['Layla', 2.5], ['Rashid', 2.0]], T.bestAir || null, (v) => v.toFixed(1), false, ' s'));
       h.push('<h4>Ramps</h4>');
@@ -15871,13 +15867,7 @@
         if (hitP) damagePlayer(2 + (stars >= 5 ? 1 : 0));
       }
     }
-    // five stars: army jeeps and a tank
-    if (stars >= 5 && WORLD.id === 'dubai' && !inBase(F.x, F.z, 60) && !MILS.alarm) {
-      cmJeepCool -= dt;
-      if (cmJeepCool <= 0) { cmJeepCool = 9; let n = 0; for (const v of vehicles) if (v.cmJeep && !v.dead && v.ai) n++; if (n < 2) cmSpawnJeep(); }
-      cmTankCool -= dt;
-      if (cmTankCool <= 0) { cmTankCool = 20; if (!cmTank) cmSpawnTank(); }
-    }
+    // the army stays inside its base: no army jeeps or tanks chase you in the city (higher stars bring more police cars, roadblocks and the helicopter)
     if (cmTank) cmTankTick(dt);
     // slip away: stay out of sight for 10 seconds and the stars go
     cmSeenT -= dt;
@@ -16607,11 +16597,12 @@
   const SYS_WX_NAMES = ['clear', 'cloudy', 'rain', 'sandstorm', 'fog'];
   const SYS_WX_LABEL = { clear: 'Clear skies', cloudy: 'Cloudy', rain: 'Rain', sandstorm: 'Sandstorm', fog: 'Fog' };
   const SYS_WX_TGT = { clear: [0, 0, 0, 0], cloudy: [0.85, 0, 0, 0], rain: [1, 1, 0, 0], sandstorm: [0.5, 0, 1, 0], fog: [0.35, 0, 0, 1] };   // cloud, rain, sand, fog
-  const SYS_WX_NEXT = { clear: [['cloudy', 5], ['sandstorm', 2], ['fog', 1.5]], cloudy: [['clear', 4], ['rain', 3.5], ['fog', 1], ['sandstorm', 1.5]], rain: [['cloudy', 8], ['clear', 2]], sandstorm: [['clear', 5], ['cloudy', 5]], fog: [['clear', 6], ['cloudy', 4]] };
-  const SYS_WX_LEN = { clear: [240, 480], cloudy: [110, 220], rain: [90, 170], sandstorm: [80, 150], fog: [90, 170] };   // game minutes
+  // Mostly clear sunny Dubai: a clear spell lasts 8 to 20 game hours, clouds are short, rain is rare (about 1 change in 8) and short
+  const SYS_WX_NEXT = { clear: [['cloudy', 18], ['sandstorm', 0.7], ['fog', 0.7]], cloudy: [['clear', 14], ['rain', 4.5], ['fog', 0.3], ['sandstorm', 0.3]], rain: [['cloudy', 3], ['clear', 6]], sandstorm: [['clear', 7], ['cloudy', 3]], fog: [['clear', 8], ['cloudy', 2]] };
+  const SYS_WX_LEN = { clear: [480, 1200], cloudy: [40, 110], rain: [30, 70], sandstorm: [40, 80], fog: [40, 90] };   // game minutes
   if (save.wx !== 'auto' && !SYS_WX_NAMES.includes(save.wx)) save.wx = 'auto';
   const sysWx = { state: 'clear', nextAt: 0, cur: { cloud: 0, rain: 0, sand: 0, fog: 0 }, wet: 0, bolt: 9, flashT: -1, on: false, haze: 0, grip: 1, dark: false };
-  sysWx.nextAt = GC.total + 150;
+  sysWx.nextAt = GC.total + 720;
   const sysBase = { fog: new THREE.Color(), top: new THREE.Color(), hemi: 0.7, sun: 0.8, valid: false };
   const sysTmp = new THREE.Color(), sysTmp2 = new THREE.Color();
   const SYS_GRAY = new THREE.Color(0x9ea4ac), SYS_GRAY_TOP = new THREE.Color(0x6f7882), SYS_SAND = new THREE.Color(0xc9984f), SYS_SAND_TOP = new THREE.Color(0xa9763a), SYS_FOG = new THREE.Color(0xc8ccd0), SYS_FOG_TOP = new THREE.Color(0xaeb4ba);
@@ -16649,7 +16640,7 @@
   function sysWxSetting(name) {
     save.wx = name; persist();
     if (name !== 'auto') sysWxSet(name, true);
-    else sysWx.nextAt = GC.total + 20;
+    else sysWx.nextAt = GC.total + 45;
     sysSyncSettings();
   }
 
@@ -16774,7 +16765,7 @@
     if (save.wx === 'auto') { if (GC.total >= w.nextAt) sysWxSet(sysWxPickNext(), true); }
     else if (w.state !== save.wx) sysWxSet(save.wx, false);
     const cityRain = !!(typeof CITY === 'object' && CITY[WORLD.id] && CITY[WORLD.id].rain);   // London has its own drizzle
-    const tg = SYS_WX_TGT[w.state], k = Math.min(1, dt * 0.18);
+    const tg = SYS_WX_TGT[w.state], k = Math.min(1, dt * 0.06);   // slow, gradual changes
     c.cloud += (tg[0] - c.cloud) * k; c.rain += ((cityRain ? 0 : tg[1]) - c.rain) * k; c.sand += (tg[2] - c.sand) * k; c.fog += (tg[3] - c.fog) * k;
     if (c.cloud < 0.002) c.cloud = 0; if (c.rain < 0.002) c.rain = 0; if (c.sand < 0.002) c.sand = 0; if (c.fog < 0.002) c.fog = 0;
     // the road gets wet fast and dries slowly
@@ -20112,6 +20103,323 @@
     return vgSetHint0(html);
   };
   // </VEH>
+  // <FIXES>
+  // ================= Fixes and tidy-ups: the Stunt Park, car theft in two steps + tracker, a clean driving HUD, weapons button, phone close button =================
+  // ---------------------------------------------------------------------------------------------
+  // 1. THE STUNT PARK: one big fenced arena south of the city. Every stunt ramp (see <RACE>) stands inside it, none on a public road.
+  //    It fills Dubai chunks cx -2..0, cz 7..8 (world x -200..40, z 520..680). The city roads end at gates in the wall.
+  // ---------------------------------------------------------------------------------------------
+  const FXP = { cx0: -2, cx1: 0, cz0: 7, cz1: 8, x0: -200, x1: 40, z0: 520, z1: 680 };
+  const fxInParkChunk = (cx, cz) => WORLD.id === 'dubai' && cx >= FXP.cx0 && cx <= FXP.cx1 && cz >= FXP.cz0 && cz <= FXP.cz1;
+  const fxInPark = (x, z, m = 0) => WORLD.id === 'dubai' && x > FXP.x0 - m && x < FXP.x1 + m && z > FXP.z0 - m && z < FXP.z1 + m;
+  const FX_FLOOR = new THREE.MeshLambertMaterial({ map: (() => {
+    const t = canvasTex(128, 128, (g) => {
+      g.fillStyle = '#3c3f46'; g.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 260; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)'; g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
+      g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(0, 0, 128, 2); g.fillRect(0, 0, 2, 128);
+    });
+    t.repeat.set(8, 8); return t;
+  })() });
+  const FX_ORANGE = mat(0xff7a1a), FX_DARK = mat(0x23242b), FX_YEL = mat(0xffc21a), FX_WHITE = mat(0xf2f2f2);
+  const FX_CONE_G = new THREE.ConeGeometry(0.3, 0.75, 8).translate(0, 0.375, 0);
+  const FX_RING_G = new THREE.CylinderGeometry(0.62, 0.62, 0.28, 10).translate(0, 0.14, 0);
+  const FX_ITEMS = [];   // things lying in the park, in world coordinates: ['cone', x, z] ['tyres', x, z] ['finish', x, z]
+  (function () {
+    const cx = RC_PARK.x, cz = RC_PARK.z;
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; FX_ITEMS.push(['cone', cx - 55 + Math.cos(a) * 9, cz + Math.sin(a) * 9]); }   // a loop of cones
+    for (let i = 0; i < 9; i++) FX_ITEMS.push(['cone', cx + 5 + i * 9, cz + 2 + (i % 2 ? 3.5 : -3.5)]);                                          // a slalom line
+    for (const [x, z] of [[-108, -42], [-108, -36], [108, 42], [108, 48], [-30, 40], [60, -50]]) FX_ITEMS.push(['tyres', cx + x, cz + z]);
+    FX_ITEMS.push(['finish', cx + 95, cz - 62]);
+  })();
+  function fxBuildParkChunk(cx, cz) {
+    const g = new THREE.Group(), ox = cx * CH, oz = cz * CH, cols = [];
+    g.position.set(ox, 0, oz);
+    plane(g, CH, CH, FX_FLOOR, 0, 0.02, 0);
+    const wall = (x0, z0, x1, z1) => {   // chunk-local line, along x or z
+      const alongX = z0 === z1, len = Math.abs(alongX ? x1 - x0 : z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+      if (len < 0.5) return;
+      box(alongX ? len : 0.8, 1.15, alongX ? 0.8 : len, MAT.concreteL, mx, 0.575, mz, g);
+      box(alongX ? len : 0.86, 0.2, alongX ? 0.86 : len, FX_ORANGE, mx, 1.25, mz, g);
+      cols.push({ minX: ox + mx - (alongX ? len : 0.8) / 2, maxX: ox + mx + (alongX ? len : 0.8) / 2, minZ: oz + mz - (alongX ? 0.8 : len) / 2, maxZ: oz + mz + (alongX ? 0.8 : len) / 2, h: 1.3 });
+    };
+    const pole = (x, z) => {
+      const p = new THREE.Mesh(G.pole, mat(0x4a4f57)); p.position.set(x, 3.25, z); p.castShadow = true; g.add(p);
+      const l = new THREE.Mesh(G.lamp, LAMP); l.position.set(x + (x < 0 ? 0.9 : -0.9), 6.4, z); g.add(l);
+      cols.push({ minX: ox + x - 0.25, maxX: ox + x + 0.25, minZ: oz + z - 0.25, maxZ: oz + z + 0.25, h: 6.5 });
+    };
+    const lab = labelMat('STUNT PARK', '#1b1b1f', '#ffb81c', 1024, 160, 84);
+    const gate = (x, z, alongX) => {   // posts and a sign over an opening in the wall (alongX: the wall runs along x)
+      for (const s of [-1, 1]) {
+        const px = alongX ? x + s * 7.4 : x, pz = alongX ? z : z + s * 7.4;
+        box(0.9, 5.4, 0.9, FX_DARK, px, 2.7, pz, g); box(0.96, 0.5, 0.96, FX_YEL, px, 1.0, pz, g); box(0.96, 0.5, 0.96, FX_YEL, px, 2.6, pz, g);
+      }
+      if (alongX) { box(15.8, 1.7, 0.6, FX_DARK, x, 5.6, z, g); sign(g, 14.4, 1.35, lab, x, 5.6, z + 0.32, 0); sign(g, 14.4, 1.35, lab, x, 5.6, z - 0.32, Math.PI); }
+      else { box(0.6, 1.7, 15.8, FX_DARK, x, 5.6, z, g); sign(g, 14.4, 1.35, lab, x + 0.32, 5.6, z, Math.PI / 2); sign(g, 14.4, 1.35, lab, x - 0.32, 5.6, z, -Math.PI / 2); }
+    };
+    const GAP = 7, E = 39.6;
+    if (cx === FXP.cx0) { wall(-E, -40, -E, -GAP); wall(-E, GAP, -E, 40); gate(-E, 0, false); pole(-37, -22); pole(-37, 22); }
+    if (cx === FXP.cx1) { wall(E, -40, E, -GAP); wall(E, GAP, E, 40); gate(E, 0, false); pole(37, -22); pole(37, 22); }
+    if (cz === FXP.cz0) { wall(-40, -E, -GAP, -E); wall(GAP, -E, 40, -E); gate(0, -E, true); pole(-22, -37); pole(22, -37); }
+    if (cz === FXP.cz1) { wall(-40, E, -GAP, E); wall(GAP, E, 40, E); gate(0, E, true); pole(-22, 37); pole(22, 37); }
+    // things lying about: cones, tyre stacks, the finish arch
+    const tyre = mat(0x16171b), mk = (geo, m, x, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, 0, z); o.receiveShadow = true; g.add(o); return o; };
+    for (const it of FX_ITEMS) {
+      if (Math.round(it[1] / CH) !== cx || Math.round(it[2] / CH) !== cz) continue;
+      const x = it[1] - ox, z = it[2] - oz;
+      if (it[0] === 'cone') { mk(FX_CONE_G, FX_ORANGE, x, z); mk(FX_RING_G, FX_WHITE, x, z).scale.set(0.8, 0.45, 0.8); }
+      else if (it[0] === 'tyres') { for (let k = 0; k < 3; k++) box(1.3, 0.45, 1.3, tyre, x, 0.25 + k * 0.45, z, g); cols.push({ minX: it[1] - 0.7, maxX: it[1] + 0.7, minZ: it[2] - 0.7, maxZ: it[2] + 0.7, h: 1.4 }); }
+      else if (it[0] === 'finish') {
+        for (const sg of [-1, 1]) box(0.7, 7.2, 0.7, FX_DARK, x, 3.6, z + sg * 10, g);
+        box(0.7, 1.9, 21, FX_DARK, x, 7.2, z, g);
+        const fl = labelMat('FINISH', '#ffffff', '#111114', 1024, 128, 78);
+        sign(g, 19.5, 1.5, fl, x + 0.37, 7.2, z, Math.PI / 2); sign(g, 19.5, 1.5, fl, x - 0.37, 7.2, z, -Math.PI / 2);
+      }
+    }
+    // painted title in the middle of the park
+    if (cx === -1 && cz === 7) plane(g, 40, 7, labelMat('STUNT PARK', '#ffc21a', '#2c2f36', 1024, 180, 120), 0, 0.045, 40);
+    mergeStatic(g);
+    scene.add(g);
+    return { g, cols };
+  }
+  // claim the park chunks: no city roads, no city buildings
+  const fxZoneOf0 = zoneOf;
+  zoneOf = function (cx, cz) { return fxInParkChunk(cx, cz) ? 'stunt' : fxZoneOf0(cx, cz); };
+  const fxChunkLayout0 = chunkLayout;
+  chunkLayout = function (cx, cz) { return fxInParkChunk(cx, cz) ? [] : fxChunkLayout0(cx, cz); };
+  const fxBuildChunk0 = buildChunk;
+  buildChunk = function (cx, cz) { return fxInParkChunk(cx, cz) ? fxBuildParkChunk(cx, cz) : fxBuildChunk0(cx, cz); };
+  const fxStreetAt0 = streetAt;
+  streetAt = function (x, z) { return fxInPark(x, z) ? 'Arena Road' : fxStreetAt0(x, z); };
+  // no road traffic or walkers inside the park
+  const fxPlaceTraffic0 = placeTraffic;
+  placeTraffic = function (t, near) {
+    for (let i = 0; i < 6; i++) { fxPlaceTraffic0(t, near); if (!fxInPark(t.x, t.z, 12)) return; }
+    t.x = FXP.x0 - 60; t.z = 560; t.f = { x: -1, z: 0 }; t.h = Math.atan2(1, 0);
+  };
+  const fxPlacePed0 = placePed;
+  placePed = function (p, near) {
+    for (let i = 0; i < 6; i++) { fxPlacePed0(p, near); if (!fxInPark(p.x, p.z, 6)) return; }
+    p.x = FXP.x0 - 30; p.z = 570; p.hum.g.position.set(p.x, 0, p.z);
+  };
+  // the ramps are only drawn when you are near the park
+  let fxRampT = 0, fxRampOn = null;
+  function fxRampVis(dt) {
+    fxRampT -= dt; if (fxRampT > 0) return;
+    fxRampT = 0.6;
+    const F = focus(), on = WORLD.id === 'dubai' && Math.hypot(F.x - RC_PARK.x, F.z - RC_PARK.z) < 420;
+    if (on === fxRampOn) return;
+    fxRampOn = on;
+    for (const r of rcRampMeshes) r.visible = on;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // 2. CAR THEFT FROM A CAR PARK: press once to unlock, press again to steal. Then a tracker starts after 5 seconds.
+  // ---------------------------------------------------------------------------------------------
+  const fxParkedNear = () => {
+    if (mode !== 'foot' || INT.active || phoneOpen || panelOpen || uiBusy) return null;
+    const v = nearestVehicle();
+    return v && v.parked && !mcAnims.some((m) => m.v === v) ? v : null;
+  };
+  const fxLifeHint0 = lifeHint;
+  lifeHint = function () {
+    const h = fxLifeHint0.apply(this, arguments);
+    if (h) return h;
+    const v = fxParkedNear();
+    return v && !v.locked ? '<kbd>E</kbd> ' + (v.fxUnl ? 'steal' : 'unlock') + ' this car' : h;
+  };
+  const fxLifeAction0 = lifeAction;
+  lifeAction = function () {
+    if (fxLifeAction0.apply(this, arguments)) return true;
+    const v = fxParkedNear();
+    if (v && !v.locked) { setAim(false); enter(v); return true; }
+    return false;
+  };
+  const fxEnter0 = enter;
+  enter = function (v) {
+    if (v && v.parked && !v.locked && !v.fxUnl && !mcAnims.some((m) => m.v === v)) {
+      v.fxUnl = true;                                    // first press: only unlock it
+      toast('Unlocked', 'win', 2200);
+      beep([660, 880], 0.14, 'sine', 0.06);
+      if (v.mesh) { const m = v.mesh; m.position.y = 0.05; setTimeout(() => { m.position.y = 0; }, 120); }
+      return;
+    }
+    const fromPark = !!(v && v.parked && !v.locked);
+    const r = fxEnter0.apply(this, arguments);
+    if (fromPark && mode === 'drive' && current === v) fxTrackerStart(v);
+    return r;
+  };
+
+  // ---- the tracker: starts 5 s after the theft, lasts 2 min. Keep above 100 km/h or the police come ----
+  const FXT = { on: false, v: null, phase: '', t: 0, left: 0, slow: 0 };
+  const FXT_WAIT = 5, FXT_LEN = 120, FXT_MIN_KMH = 100, FXT_SLOW_S = 3, FXT_REWARD = 5000;
+  const fxChip = document.createElement('div'); fxChip.className = 'fx-chip'; fxChip.hidden = true;
+  fxChip.innerHTML = '<b id="fxTrT"></b><small id="fxTrS"></small>';
+  document.body.appendChild(fxChip);
+  function fxTrackerStart(v) { FXT.on = true; FXT.v = v; FXT.phase = 'wait'; FXT.t = 0; FXT.left = FXT_LEN; FXT.slow = 0; fxChip.hidden = true; }
+  function fxTrackerEnd(msg, kind) { FXT.on = false; FXT.v = null; FXT.phase = ''; fxChip.hidden = true; if (msg) toast(msg, kind || '', 3600); }
+  let fxTrTxt = '', fxTrSub = '', fxTrWarn = false;
+  function fxTrackerTick(dt) {
+    if (!FXT.on) return;
+    const v = FXT.v;
+    if (wastedT >= 0 || !v || v.dead || WORLD.id !== 'dubai') { fxTrackerEnd(''); return; }
+    if (mode !== 'drive' || current !== v) { fxTrackerEnd('You left the car. The tracker is no longer a problem.', 'win'); return; }
+    if (FXT.phase === 'wait') {
+      FXT.t += dt;
+      if (FXT.t >= FXT_WAIT) { FXT.phase = 'run'; fxChip.hidden = false; toast('TRACKER ON! Keep above ' + FXT_MIN_KMH + ' km/h for 2 minutes.', 'fail', 3600); beep([880, 700, 880], 0.3, 'square', 0.06); }
+      return;
+    }
+    const kmh = Math.abs(v.speed) * 3.6;
+    FXT.left -= dt;
+    if (kmh < FXT_MIN_KMH) FXT.slow += dt; else FXT.slow = 0;
+    if (FXT.slow > FXT_SLOW_S) {
+      fxTrackerEnd('The tracker alerted the police! They are chasing you.', 'fail');
+      stars = Math.max(stars, 3); wantedT = WANTED_TIME; lastCrime = performance.now() / 1000; policeSpawnCool = 1;
+      return;
+    }
+    if (FXT.left <= 0) {
+      fxTrackerEnd('Tracker destroyed! You are clean. +' + money(FXT_REWARD), 'win');
+      rcPay(FXT_REWARD, 60); persist(); beep([523, 659, 784], 0.4, 'sine', 0.09);
+      return;
+    }
+    const s = Math.ceil(FXT.left), tx = 'TRACKER ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    const warn = kmh < FXT_MIN_KMH, sub = warn ? 'SPEED UP! ' + Math.max(0, Math.ceil(FXT_SLOW_S - FXT.slow)) + ' s' : 'keep above ' + FXT_MIN_KMH + ' km/h';
+    if (tx !== fxTrTxt) { fxTrTxt = tx; $('fxTrT').textContent = tx; }
+    if (sub !== fxTrSub) { fxTrSub = sub; $('fxTrS').textContent = sub; }
+    if (warn !== fxTrWarn) { fxTrWarn = warn; fxChip.classList.toggle('warn', warn); }
+  }
+  const fxTraffic0 = updateTraffic;
+  updateTraffic = function (dt) {
+    fxTraffic0(dt);
+    fxTrackerTick(dt);
+    fxRampVis(dt);
+    if (WORLD.id === 'dubai') {
+      for (const t of traffic) if (fxInPark(t.x, t.z, 4)) { placeTraffic(t, false); }
+      for (const p of peds) if (p.state !== 'dead' && fxInPark(p.x, p.z, 2)) { placePed(p, false); }
+    }
+  };
+
+  // ---------------------------------------------------------------------------------------------
+  // 3. HUD: lower HP / FOOD bars, no weapon strip (one round gun button opens a Weapons panel), a big X on the phone
+  // ---------------------------------------------------------------------------------------------
+  const fxCss = document.createElement('style');
+  fxCss.textContent = [
+    '.weapons{display:none!important}',
+    // HP and FOOD tucked at the bottom of the screen
+    '.vitals{bottom:calc(4px + env(safe-area-inset-bottom,0px))!important;gap:2px!important}',
+    '.vitals .stars svg{width:12px!important;height:12px!important}',
+    '.vitals .hp{height:10px!important}.vitals .hp span{font-size:9px!important;line-height:10px!important}',
+    '@media (orientation:landscape){.vitals{left:36%!important}.vitals .hp{width:min(170px,24vw)!important}.speedo{bottom:calc(44px + env(safe-area-inset-bottom,0px))!important}}',
+    '@media (orientation:portrait){.vitals{left:50%!important;bottom:calc(5px + env(safe-area-inset-bottom,0px))!important}.vitals .hp{width:42vw!important}.mctl{--sb:calc(52px + env(safe-area-inset-bottom,0px))}.speedo{bottom:calc(118px + env(safe-area-inset-bottom,0px))!important}}',
+    // the tracker chip
+    '.fx-chip{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + 36px);z-index:5;display:flex;flex-direction:column;align-items:center;min-width:128px;padding:4px 12px;border-radius:12px;background:var(--panel);border:1px solid #ff9f1a;color:var(--ink);pointer-events:none}',
+    '.fx-chip[hidden]{display:none}.fx-chip b{font-family:var(--display);font-weight:400;font-size:16px;letter-spacing:.06em;line-height:1.1;font-variant-numeric:tabular-nums}.fx-chip small{font-weight:800;font-size:10px;letter-spacing:.05em;color:var(--muted)}',
+    '.fx-chip.warn{border-color:#ff3b30;background:rgba(120,16,16,.92);animation:fxflash .5s steps(2) infinite}.fx-chip.warn small{color:#fff}@keyframes fxflash{50%{filter:brightness(1.5)}}',
+    // the round weapons button
+    '.fx-gun{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:calc(50% - 22px);z-index:5;width:44px;height:44px;border-radius:50%;padding:0;border:2px solid rgba(255,255,255,.4);background:rgba(16,20,30,.78);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.4)}',
+    '.fx-gun svg{width:28px;height:15px;fill:currentColor}.fx-gun.armed{border-color:var(--accent);color:var(--accent)}.fx-gun i{position:absolute;right:-6px;bottom:-5px;min-width:18px;padding:0 4px;border-radius:9px;background:var(--accent);color:#1b1606;font:800 10px/16px var(--body);font-style:normal;text-align:center}.fx-gun i:empty{display:none}',
+    'body.menu-open .fx-gun,body.menu-open .fx-chip{display:none!important}',
+    '.fxwp{position:fixed;inset:0;z-index:9;background:rgba(8,10,16,.66);display:flex;align-items:center;justify-content:center}.fxwp[hidden]{display:none}',
+    '.fxwp-card{width:min(640px,calc(100% - 24px));max-height:calc(100% - 20px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 12px 12px}',
+    '.fxwp-h{display:flex;align-items:center;justify-content:space-between;padding:0 2px 8px;font-size:15px}.fxwp-h button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font-size:20px;font-weight:800;cursor:pointer}',
+    '.fxwp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;overflow-y:auto;-webkit-overflow-scrolling:touch}',
+    '.fxwp-c{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:78px;padding:8px 4px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);cursor:pointer;font:inherit;touch-action:manipulation}',
+    '.fxwp-c svg{width:50px;height:27px;fill:var(--muted)}.fxwp-c b{font-size:12px;line-height:1.1;text-align:center}.fxwp-c small{font-size:11px;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums}',
+    '.fxwp-c.on{border-color:var(--accent);background:rgba(255,201,60,.18)}.fxwp-c.on svg{fill:var(--accent)}.fxwp-c.empty small{color:#ff6b5f}',
+    // the phone: a clear close button at the top right
+    '@media (orientation:portrait){.fx-gun{left:auto;right:calc(124px + env(safe-area-inset-right,0px))}.fx-chip{left:50%;top:calc(60px + env(safe-area-inset-top,0px));transform:translateX(-50%)}}',
+    '.fx-phx{position:absolute;top:-12px;right:-12px;z-index:8;width:46px;height:46px;border-radius:50%;border:2px solid #fff;background:#d9382c;color:#fff;font-size:24px;line-height:1;font-weight:800;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.55);touch-action:manipulation}',
+    '.fx-phback{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.28)}.fx-phback[hidden]{display:none}',
+  ].join('\n');
+  document.head.appendChild(fxCss);
+
+  // ---- the weapons button and panel (reuses the combat weapon data) ----
+  const fxGun = document.createElement('button'); fxGun.className = 'fx-gun'; fxGun.id = 'fxGun'; fxGun.setAttribute('aria-label', 'Weapons');
+  fxGun.innerHTML = '<svg viewBox="0 0 40 22"><path d="' + ICONS.pistol + '"/></svg><i></i>';
+  document.body.appendChild(fxGun);
+  const fxWp = document.createElement('div'); fxWp.className = 'fxwp'; fxWp.hidden = true;
+  fxWp.innerHTML = '<div class="fxwp-card"><div class="fxwp-h"><b>WEAPONS</b><button type="button" aria-label="Close">&#10005;</button></div><div class="fxwp-grid"></div></div>';
+  document.body.appendChild(fxWp);
+  const fxWpGrid = fxWp.querySelector('.fxwp-grid');
+  const fxWpClose = () => { fxWp.hidden = true; };
+  function fxWpOpen() {
+    if (!started || wastedT >= 0 || phoneOpen || panelOpen || paused) return;
+    const items = [{ i: -1, name: 'Unarmed', icon: 'M6 9a2 2 0 012-2h9a3 3 0 013 3v4a6 6 0 01-6 6H10a4 4 0 01-4-4z', ammo: '' }];
+    WEAPONS.forEach((w, i) => { if (cmOwned(i)) { const a = cmAmmoOf(w); items.push({ i, name: w.name, icon: ICONS[w.id] || CM_ICON[w.id] || ICONS.pistol, ammo: a === Infinity ? 'Ammo: no limit' : 'Ammo: ' + a, empty: a <= 0 }); } });
+    fxWpGrid.innerHTML = items.map((it) => '<button type="button" class="fxwp-c' + (it.i === wi ? ' on' : '') + (it.empty ? ' empty' : '') + '" data-i="' + it.i + '"><svg viewBox="0 0 40 22"><path d="' + it.icon + '"/></svg><b>' + it.name + '</b><small>' + it.ammo + '</small></button>').join('');
+    fxWp.hidden = false;
+  }
+  fxGun.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); });
+  fxGun.addEventListener('click', (e) => { e.stopPropagation(); if (fxWp.hidden) fxWpOpen(); else fxWpClose(); });
+  fxWp.addEventListener('click', (e) => {
+    const b = e.target.closest('.fxwp-c');
+    if (b) { setWeapon(Number(b.dataset.i)); fxWpClose(); return; }
+    if (e.target === fxWp || e.target.closest('.fxwp-h button')) fxWpClose();
+  });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !fxWp.hidden) { fxWpClose(); e.stopPropagation(); } }, true);
+  let fxGunKey = '';
+  setInterval(() => {
+    const w = wi >= 0 ? WEAPONS[wi] : null, a = w ? cmAmmoOf(w) : 0, k = wi + ':' + a;
+    fxGun.hidden = !started || wastedT >= 0 || phoneOpen || (typeof INT === 'object' && INT.frozen);
+    const kd = mode === 'drive' && current ? current.spec.kind : '';
+    document.body.classList.toggle('fx-nofire', (kd === 'car' || kd === 'bike') && !current.spec.tank);   // no FIRE button in an ordinary car or bike
+    if (k === fxGunKey) return;
+    fxGunKey = k;
+    fxGun.classList.toggle('armed', wi >= 0);
+    fxGun.querySelector('path').setAttribute('d', w ? (ICONS[w.id] || CM_ICON[w.id] || ICONS.pistol) : ICONS.pistol);
+    fxGun.querySelector('i').textContent = !w ? '' : a === Infinity ? '\u221E' : String(a);
+  }, 300);
+
+  // ---- the phone: a big X, tap outside, and Escape (already handled by the game) ----
+  const fxPhone = $('phone'), fxPhX = document.createElement('button'), fxPhBack = document.createElement('div');
+  fxPhX.className = 'fx-phx'; fxPhX.type = 'button'; fxPhX.setAttribute('aria-label', 'Close phone'); fxPhX.innerHTML = '&#10005;';
+  fxPhone.appendChild(fxPhX);
+  fxPhBack.className = 'fx-phback'; fxPhBack.hidden = true; document.body.appendChild(fxPhBack);
+  const fxPhClose = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } if (phoneOpen) togglePhone(false); };
+  fxPhX.addEventListener('pointerdown', fxPhClose);
+  fxPhX.addEventListener('click', fxPhClose);
+  fxPhBack.addEventListener('pointerdown', fxPhClose);
+  new MutationObserver(() => { fxPhBack.hidden = fxPhone.hidden; }).observe(fxPhone, { attributes: true, attributeFilter: ['hidden'] });
+
+  // ---------------------------------------------------------------------------------------------
+  // 4. DRIVING HUD: only GET OUT, FORWARD, BACKWARD and BRAKE while driving a car or bike (MORE shows the rest)
+  // ---------------------------------------------------------------------------------------------
+  const fxCss2 = document.createElement('style');
+  fxCss2.textContent = [
+    '.mctl[data-ctx="car"] :is(#mNos,#mHorn,#mLights,#mDoor,#mCam,.mleft){display:none!important}',
+    'body.fx-nofire #fireBtn{display:none!important}',
+    'body.fx-more .mctl[data-ctx="car"] :is(#mNos,#mHorn,#mLights,#mDoor,#mCam){display:flex!important}',
+    'body.fx-more .mctl[data-ctx="car"] .mleft{display:flex!important}',
+    '#fxMore{position:fixed;left:var(--sl);top:42%;width:44px;height:44px;border-radius:50%;display:none;pointer-events:auto;font-size:18px;font-weight:800;letter-spacing:.1em}',
+    '.mctl[data-ctx="car"] #fxMore{display:flex}.mctl[data-ctx="car"] #fxMore.on{border-color:var(--accent);color:var(--accent)}',
+    // landscape row along the bottom: GET OUT, BRAKE, BACKWARD, FORWARD
+    '.mctl[data-ctx="car"] #mBrake{width:80px;height:80px;right:calc(var(--sr) + 106px);bottom:var(--sb)}',
+    '.mctl[data-ctx="car"] #mHb{width:80px;height:80px;right:calc(var(--sr) + 196px);bottom:var(--sb);background:radial-gradient(circle at 50% 35%,#ff6a5a,#a3121b);border-color:#ffb0b0}',
+    '.mctl[data-ctx="car"] #mGet{width:68px;height:68px;right:calc(var(--sr) + 286px);bottom:var(--sb)}',
+    '@media (orientation:portrait){',
+    '.mctl[data-ctx="car"] #mBrake{width:74px;height:74px;right:calc(var(--sr) + 96px);bottom:var(--sb)}',
+    '.mctl[data-ctx="car"] #mHb{width:72px;height:72px;right:calc(var(--sr) + 96px);bottom:calc(var(--sb) + 84px)}',
+    '.mctl[data-ctx="car"] #mGet{width:62px;height:62px;right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 100px)}}',
+  ].join('\n');
+  document.head.appendChild(fxCss2);
+  const fxMore = document.createElement('button');
+  fxMore.id = 'fxMore'; fxMore.className = 'mb'; fxMore.type = 'button'; fxMore.setAttribute('aria-label', 'More buttons'); fxMore.textContent = '\u22EF';
+  $('mctl').appendChild(fxMore);
+  fxMore.addEventListener('pointerdown', (e) => { e.preventDefault(); const on = !document.body.classList.contains('fx-more'); document.body.classList.toggle('fx-more', on); fxMore.classList.toggle('on', on); });
+  // labels: FORWARD / BACKWARD / BRAKE for cars and bikes (BRAKE is the hand brake: it stops without reversing)
+  const fxLbl = { acc: $('mAcc').querySelector('span'), back: $('mBrake').querySelector('span'), hb: $('mHb').querySelectorAll('span') };
+  let fxLblCtx = '';
+  function fxCtx(ctx) {
+    const car = ctx === 'car';
+    if (car === (fxLblCtx === 'car')) { fxLblCtx = ctx; return; }
+    fxLblCtx = ctx;
+    fxLbl.acc.textContent = car ? 'FORWARD' : 'RACE';
+    fxLbl.back.textContent = car ? 'BACKWARD' : 'BRAKE';
+    fxLbl.hb[0].textContent = car ? '\u25A0' : 'P'; fxLbl.hb[1].textContent = car ? 'BRAKE' : 'H-BRAKE';
+    if (!car) { document.body.classList.remove('fx-more'); fxMore.classList.remove('on'); }
+  }
+
+  if (location.hash === '#debug') window.__fx = { FXP, FXT, fxTrackerStart, fxTrackerTick, fxTrackerEnd, fxInPark, fxWpOpen, fxWpClose, fxParkedNear, staticPois, RC_PARK, rcRampMeshes, fxRampVis, get fxRampOn() { return fxRampOn; } };
+  // </FIXES>
   // <MOBILE>
   // ================= Mobile controls: a joystick on the left, big buttons on the right =================
   // Every action has an on-screen button. Keyboard keys still work silently for the Windows build, but no text names them.
@@ -20144,7 +20452,13 @@
   showBanner = function (title, sub, skip) { return banner0(mobileText(title, true), mobileText(sub, true), skip); };
   const setHint0 = setHint;
   // Hints that start with a key are actions: the INTERACT or GET IN button shows those, so the hint line stays clear
-  setHint = function (html) { if (html && /^\s*<kbd>E<\/kbd>/.test(html)) html = ''; return setHint0(mobileText(html)); };
+  setHint = function (html) {
+    if (html && /^\s*<kbd>E<\/kbd>/.test(html)) {
+      const m = /^\s*<kbd>E<\/kbd>\s*(unlock|steal) this car/.exec(html);   // car park theft: say what the next press does (see <FIXES>)
+      html = m ? 'Press E ' + (m[1] === 'steal' ? 'again ' : '') + 'to ' + m[1] + ' this car' : '';
+    }
+    return setHint0(mobileText(html));
+  };
   const hintLabel = (h) => (h ? h.replace(/<kbd>[^<]*<\/kbd>\s*/g, '').replace(/<[^>]+>/g, '').replace(/\s*\((?:E|P)\)/g, '').trim() : '');
 
   // ---- what the buttons and the joystick put into the game's controls ----
@@ -20328,7 +20642,7 @@
     const busy = !started || paused || wastedT >= 0 || panelOpen || phoneOpen || mapOpen || BM.open;
     const ctx = busy ? 'none' : mode === 'drive' && current ? (current.spec.heli ? 'heli' : 'car') : INT.active ? 'inside' : 'foot';
     if (ctx !== lastCtx) {
-      lastCtx = ctx; mctl.dataset.ctx = ctx;
+      lastCtx = ctx; mctl.dataset.ctx = ctx; fxCtx(ctx);
       if (ctx === 'none' && joyId === null) { MS.jx = MS.jy = 0; joyHome(); }
     }
     const drive = mode === 'drive' && !!current;
@@ -20342,7 +20656,7 @@
     }
     let get = '';
     if (ctx === 'car' || ctx === 'heli') get = 'GET OUT';
-    else if (ctx === 'foot') { const v = nearestVehicle(), t = v ? null : nearestTraffic(); if (v || t) get = 'GET IN'; }
+    else if (ctx === 'foot') { const v = nearestVehicle(), t = v ? null : nearestTraffic(); if (v || t) get = v && v.parked && !v.locked ? (v.fxUnl ? 'STEAL' : 'UNLOCK') : 'GET IN'; }
     if (get !== lastGet) { lastGet = get; getBtn.classList.toggle('near', !!get); getL.textContent = get || 'GET IN'; }
     if (!drive && MS.lights !== 'auto') { MS.lights = 'auto'; $('mLights').classList.remove('on'); }
     const doorOn = !!(drive && current._mDoor && current._mDoor.open);
