@@ -20788,9 +20788,9 @@
   // ---------------------------------------------------------------------------------------------
   // 4. A small army base in every foreign country
   // ---------------------------------------------------------------------------------------------
-  const GLR = { x0: 930, x1: 1070, z0: 290, z1: 430, gz0: 350, gz1: 370, cx: 1000, cz: 360 };
-  const GLR_GIN = { x: 944, z: 360 }, GLR_GOUT = { x: 914, z: 360 };
-  const glBaseChunk = (cx, cz) => WORLD.id !== 'dubai' && cx >= 12 && cx <= 13 && cz >= 4 && cz <= 5;
+  const GLR = { x0: 2210, x1: 2350, z0: 1570, z1: 1710, gz0: 1630, gz1: 1650, cx: 2280, cz: 1640 };
+  const GLR_GIN = { x: 2224, z: 1640 }, GLR_GOUT = { x: 2194, z: 1640 };
+  const glBaseChunk = (cx, cz) => WORLD.id !== 'dubai' && cx >= 28 && cx <= 29 && cz >= 20 && cz <= 21;   // far from the city so the whole city stays
   const glInBase = (x, z, m = 0) => WORLD.id !== 'dubai' && x > GLR.x0 - m && x < GLR.x1 + m && z > GLR.z0 - m && z < GLR.z1 + m;
   const glFlagMats = {};
   function glFlagMat(id) {
@@ -20804,10 +20804,10 @@
     const B = (w, h, d, m, wx, y, wz, ry) => { if (!g) return null; const b = box(w, h, d, m, wx - ox, y, wz - oz, g); if (ry) b.rotation.y = ry; return b; };
     const rect = (x0, x1, z0, z1, m, y) => { const a = Math.max(x0, X0), b = Math.min(x1, X1), c = Math.max(z0, Z0), d = Math.min(z1, Z1); if (g && a < b && c < d) plane(g, b - a, d - c, m, (a + b) / 2 - ox, y, (c + d) / 2 - oz); };
     if (g) { const gr = new THREE.Mesh(G.ground, MB_GROUND); gr.receiveShadow = true; g.add(gr); }
-    rect(GLR.x0 - 6, 1050, 355, 365, ASPHALT, 0.02);                 // road from the gate
-    rect(965, 1015, 298, 350, MB_PARADE, 0.025);                   // apron
-    rect(945, 975, 322, 342, MB_PARADE, 0.025);                    // helipad
-    rect(990, 1030, 392, 410, MB_PARADE, 0.025);                   // tank park
+    rect(GLR.x0 - 6, 2330, 1635, 1645, ASPHALT, 0.02);                 // road from the gate
+    rect(2245, 2295, 1578, 1630, MB_PARADE, 0.025);                   // apron
+    rect(2225, 2255, 1602, 1622, MB_PARADE, 0.025);                    // helipad
+    rect(2270, 2310, 1672, 1690, MB_PARADE, 0.025);                   // tank park
     const fenceRun = (ax, az, bx, bz, outward) => {
       const horiz = az === bz, lo = horiz ? Math.max(Math.min(ax, bx), X0) : Math.max(Math.min(az, bz), Z0), hi = horiz ? Math.min(Math.max(ax, bx), X1) : Math.min(Math.max(az, bz), Z1);
       if (hi - lo < 0.1) return;
@@ -20828,24 +20828,24 @@
     fenceRun(GLR.x1, GLR.z0, GLR.x1, GLR.z1, 1);
     fenceRun(GLR.x0, GLR.z0, GLR.x0, GLR.gz0, -1); fenceRun(GLR.x0, GLR.gz1, GLR.x0, GLR.z1, -1);
     // gate: two posts, a sign and a barrier
-    if (here(GLR.x0, 360)) {
-      B(1.2, 5.4, 1.2, MB_METAL, GLR.x0, 2.7, GLR.gz0 - 0.4); B(1.2, 5.4, 1.2, MB_METAL, GLR.x0, 2.7, GLR.gz1 + 0.4); B(1.0, 0.8, 21, MB_METAL, GLR.x0, 5.4, 360);
+    if (here(GLR.x0, 1640)) {
+      B(1.2, 5.4, 1.2, MB_METAL, GLR.x0, 2.7, GLR.gz0 - 0.4); B(1.2, 5.4, 1.2, MB_METAL, GLR.x0, 2.7, GLR.gz1 + 0.4); B(1.0, 0.8, 21, MB_METAL, GLR.x0, 5.4, 1640);
       col(GLR.x0, GLR.gz0 - 0.4, 1.2, 1.2, 5.4); col(GLR.x0, GLR.gz1 + 0.4, 1.2, 1.2, 5.4);
-      if (g) { const nm = (WORLD_DEFS[WORLD.id] || {}).country || 'ARMY'; sign(g, 14, 1.6, labelMat((nm.toUpperCase() + ' ARMY BASE').slice(0, 26), '#ffffff', '#2f3a22', 640, 72, 38), GLR.x0 - 1.1 - ox, 4.9, 360 - oz, -Math.PI / 2); sign(g, 9, 1.2, labelMat('RESTRICTED AREA', '#ffffff', '#b3141d', 480, 64, 34), GLR.x0 - 1.1 - ox, 3.6, 360 - oz, -Math.PI / 2); }
+      if (g) { const nm = (WORLD_DEFS[WORLD.id] || {}).country || 'ARMY'; sign(g, 14, 1.6, labelMat((nm.toUpperCase() + ' ARMY BASE').slice(0, 26), '#ffffff', '#2f3a22', 640, 72, 38), GLR.x0 - 1.1 - ox, 4.9, 1640 - oz, -Math.PI / 2); sign(g, 9, 1.2, labelMat('RESTRICTED AREA', '#ffffff', '#b3141d', 480, 64, 34), GLR.x0 - 1.1 - ox, 3.6, 1640 - oz, -Math.PI / 2); }
     }
     // guard hut, barracks, hangar, towers, fuel and crates
-    if (here(934, 340)) { B(5, 3.2, 4, MB_WALL, 934, 1.6, 340); B(5.4, 0.3, 4.4, MB_ROOF, 934, 3.3, 340); col(934, 340, 5, 4, 3.4); }
-    if (here(965, 410)) { B(34, 5, 20, MB_WALL, 965, 2.5, 410); B(35, 0.6, 21, MB_ROOF, 965, 5.3, 410); col(965, 410, 34, 20, 5.6); }
-    if (here(1042, 314)) {
-      B(44, 0.5, 36, MB_PARADE, 1042, 0.25, 314);
-      B(2, 14, 36, MB_HANGAR, 1063, 7, 314); B(44, 14, 2, MB_HANGAR, 1042, 7, 297); B(44, 14, 2, MB_HANGAR, 1042, 7, 331); B(46, 1.2, 38, MB_ROOF, 1042, 14.6, 314);
-      col(1063, 314, 2, 36, 14); col(1042, 297, 44, 2, 14); col(1042, 331, 44, 2, 14);
-      if (g) sign(g, 20, 2.4, labelMat('HANGAR 1', '#ffffff', '#2f3a22', 480, 64, 38), 1042 - ox, 11.4, 331.9 - oz, 0);
+    if (here(2214, 1620)) { B(5, 3.2, 4, MB_WALL, 2214, 1.6, 1620); B(5.4, 0.3, 4.4, MB_ROOF, 2214, 3.3, 1620); col(2214, 1620, 5, 4, 3.4); }
+    if (here(2245, 1690)) { B(34, 5, 20, MB_WALL, 2245, 2.5, 1690); B(35, 0.6, 21, MB_ROOF, 2245, 5.3, 1690); col(2245, 1690, 34, 20, 5.6); }
+    if (here(2322, 1594)) {
+      B(44, 0.5, 36, MB_PARADE, 2322, 0.25, 1594);
+      B(2, 14, 36, MB_HANGAR, 2343, 7, 1594); B(44, 14, 2, MB_HANGAR, 2322, 7, 1577); B(44, 14, 2, MB_HANGAR, 2322, 7, 1611); B(46, 1.2, 38, MB_ROOF, 2322, 14.6, 1594);
+      col(2343, 1594, 2, 36, 14); col(2322, 1577, 44, 2, 14); col(2322, 1611, 44, 2, 14);
+      if (g) sign(g, 20, 2.4, labelMat('HANGAR 1', '#ffffff', '#2f3a22', 480, 64, 38), 2322 - ox, 11.4, 1611.9 - oz, 0);
     }
-    for (const [x, z] of [[934, 294], [1066, 294], [934, 426], [1066, 426]]) if (here(x, z)) { B(2.4, 9, 2.4, MB_METAL, x, 4.5, z); B(4.2, 2.4, 4.2, MB_OLIVE, x, 10, z); B(4.8, 0.4, 4.8, MB_ROOF, x, 11.4, z); col(x, z, 2.4, 2.4, 9); }
-    for (const [x, z] of [[1050, 420], [1054, 420], [1050, 424], [950, 380], [953, 380]]) if (here(x, z)) { B(2.4, 1.6, 1.6, MB_CRATE, x, 0.8, z); col(x, z, 2.4, 1.6, 1.6); }
-    if (here(960, 345) && g) { B(0.2, 10, 0.2, MB_METAL, 958, 5, 345); const f = sign(g, 3.2, 2, glFlagMat(WORLD.id) /* the flag of the country you are in */, 959.7 - ox, 9, 345 - oz, 0); f.material = glFlagMat(WORLD.id); }
-    if (here(955, 332) && g) { sign(g, 14, 14, labelMat('H', '#ffffff', '#4f5a34', 128, 128, 100), 960 - ox, 0.06, 332 - oz, 0).rotation.x = -Math.PI / 2; }
+    for (const [x, z] of [[2214, 1574], [2346, 1574], [2214, 1706], [2346, 1706]]) if (here(x, z)) { B(2.4, 9, 2.4, MB_METAL, x, 4.5, z); B(4.2, 2.4, 4.2, MB_OLIVE, x, 10, z); B(4.8, 0.4, 4.8, MB_ROOF, x, 11.4, z); col(x, z, 2.4, 2.4, 9); }
+    for (const [x, z] of [[2330, 1700], [2334, 1700], [2330, 1704], [2230, 1660], [2233, 1660]]) if (here(x, z)) { B(2.4, 1.6, 1.6, MB_CRATE, x, 0.8, z); col(x, z, 2.4, 1.6, 1.6); }
+    if (here(2240, 1625) && g) { B(0.2, 10, 0.2, MB_METAL, 2238, 5, 1625); const f = sign(g, 3.2, 2, glFlagMat(WORLD.id) /* the flag of the country you are in */, 2239.7 - ox, 9, 1625 - oz, 0); f.material = glFlagMat(WORLD.id); }
+    if (here(2235, 1612) && g) { sign(g, 14, 14, labelMat('H', '#ffffff', '#4f5a34', 128, 128, 100), 2240 - ox, 0.06, 1612 - oz, 0).rotation.x = -Math.PI / 2; }
   }
   const GL_COLS = new Map();
   function glColsFor(cx, cz) { const k = WORLD.id + key(cx, cz); if (!GL_COLS.has(k)) { const c = []; glPlanBase(cx, cz, null, c); GL_COLS.set(k, c); } return GL_COLS.get(k); }
@@ -20881,14 +20881,14 @@
   function glBaseOn() {
     GLR.on = true; GLB.on = true; GLB.wid = WORLD.id; GLB.spawned = 0;
     const mk = (x, z, h, o) => { const s = makeSoldier(x, z, h, o); s.gl = true; return s; };
-    mk(940, 346, Math.PI / 2); mk(940, 374, Math.PI / 2);
-    const route = [[940, 300], [1056, 300], [1056, 420], [940, 420]];
-    let s = mk(944, 300, 0, { state: 'patrol', route }); s.ri = 1; s = mk(1056, 420, 0, { state: 'patrol', route }); s.ri = 3;
-    mk(1020, 340, Math.PI / 2); mk(1066, 294, 0, { y: 9.3, tower: true });
-    for (const x of [1000, 1030]) { const t = createVehicle(TANK, x, 400, Math.PI / 2); t.hp = t.maxHp = 2400; t.turretYaw = 0; t.recoil = 0; t.tankHome = { x, z: 400, h: Math.PI / 2 }; t.glA = { spd: 0, fireT: rand(2, 4), stuck: 0, rev: 0, chase: false }; GLB.tanks.push(t); }
+    mk(2220, 1626, Math.PI / 2); mk(2220, 1654, Math.PI / 2);
+    const route = [[2220, 1580], [2336, 1580], [2336, 1700], [2220, 1700]];
+    let s = mk(2224, 1580, 0, { state: 'patrol', route }); s.ri = 1; s = mk(2336, 1700, 0, { state: 'patrol', route }); s.ri = 3;
+    mk(2300, 1620, Math.PI / 2); mk(2346, 1574, 0, { y: 9.3, tower: true });
+    for (const x of [2280, 2310]) { const t = createVehicle(TANK, x, 1680, Math.PI / 2); t.hp = t.maxHp = 2400; t.turretYaw = 0; t.recoil = 0; t.tankHome = { x, z: 1680, h: Math.PI / 2 }; t.glA = { spd: 0, fireT: rand(2, 4), stuck: 0, rev: 0, chase: false }; GLB.tanks.push(t); }
     const nums = glNums();
-    const a1 = createVehicle(byNum.get(nums[0]), 990, 318, -Math.PI / 2); a1.glStolen = true; GLB.air.push(a1);
-    const a2 = createVehicle(byNum.get(nums[1]), 960, 332, Math.PI / 2); a2.glStolen = true; GLB.air.push(a2);
+    const a1 = createVehicle(byNum.get(nums[0]), 2270, 1598, -Math.PI / 2); a1.glStolen = true; GLB.air.push(a1);
+    const a2 = createVehicle(byNum.get(nums[1]), 2240, 1612, Math.PI / 2); a2.glStolen = true; GLB.air.push(a2);
   }
   function glBaseOff(all) {
     GLR.on = false; GLB.on = false; GLB.alarm = false;
@@ -20981,7 +20981,7 @@
       GLB.siren -= dt; if (GLB.siren <= 0 && bd < 220) { GLB.siren = 1.5; beep([523, 392], 0.6, 'sawtooth', clamp(0.06 - bd / 5000, 0.015, 0.06)); }
       let alive = 0; for (const o of army) if (o.gl && !o.dead) alive++;
       GLB.reinT -= dt;
-      if (GLB.reinT <= 0 && alive < 8 && GLB.spawned < 6) { GLB.reinT = 4; GLB.spawned++; const s = makeSoldier(962 + rand(-4, 4), 396, 0, { state: 'engage' }); s.gl = true; }
+      if (GLB.reinT <= 0 && alive < 8 && GLB.spawned < 6) { GLB.reinT = 4; GLB.spawned++; const s = makeSoldier(2242 + rand(-4, 4), 1676, 0, { state: 'engage' }); s.gl = true; }
     }
     glSoldiers(dt, combat);
     for (let i = GLB.tanks.length - 1; i >= 0; i--) { const t = GLB.tanks[i]; if (!vehicles.includes(t)) { GLB.tanks.splice(i, 1); continue; } if (t === current || t.dead) continue; glTankTick(t, dt, combat); }
@@ -21305,6 +21305,125 @@
   };
   if (location.hash === '#debug') window.__gl = { GL, GLJ, GLB, GLR, glOpenWorld, glCloseWorld, glSelect, glStartWF, glCanStartWF, glArrive, glKind, glStolen, glBaseOn, glAlarm, glSpawnJet, glHurtAir, glBearing, glMatches, glPlayerGun, glPlayerMissile, glFlares, glJetWanted, glAirspace, glInBase };
   // </GLOBE>
+  // <MILX>
+  // ================= Military base: a stealth bomber hangar, space rocket launch pads and a runway (all stealable and flyable) =================
+  // Both aircraft use the helicopter flight model (UP / DOWN climb, gas = forward), so the world flight from the big map works with them.
+  const MXS = [
+    { num: '8001', name: 'B-2 Stealth Bomber', group: 'Aircraft', kind: 'jet', heli: true, air: true, mxModel: 'b2', color: 0x34373d, len: 16, wid: 34, H: 4.2, max: 150, acc: 26, turn: 1.25, invincible: true, cam: [34, 10] },
+    { num: '8003', name: 'Space Rocket', group: 'Aircraft', kind: 'rocket', heli: true, air: true, rocket: true, mxModel: 'rocket', color: 0xeceef1, len: 8, wid: 5, H: 26, max: 260, acc: 60, turn: 1.0, invincible: true, cam: [46, 18] },
+  ];
+  for (const s of MXS) { if (!byNum.has(s.num)) { SPECS.push(s); byNum.set(s.num, s); } }
+  window.MX_API = { aircraftNums: MXS.map((s) => s.num) };
+  const MXA = { slots: [{ num: '8001', x: 1120, z: 470, h: -Math.PI / 2, r: 9 }, { num: '8003', x: 1000, z: 480, h: 0, r: 4 }, { num: '8003', x: 1030, z: 480, h: 0, r: 4 }], g: null, t: 0, hint: false };
+  const mxBodyM = new THREE.MeshPhongMaterial({ color: 0x34373d, shininess: 14, specular: 0x1e2024, side: THREE.DoubleSide });
+  const mxDark = mat(0x15171a), mxGlass = new THREE.MeshPhongMaterial({ color: 0x0e1a2a, shininess: 120, specular: 0x88aacc });
+  const mxWhite = paint(0xeceef1), mxRed = paint(0xb3202a), mxSteel = mat(0x6c727a);
+  const mxFlameM = new THREE.MeshBasicMaterial({ color: 0xff9a3a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+  function mxBuildB2(s) {
+    const g = new THREE.Group();
+    // outline: nose, right wing, saw-tooth trailing edge, left wing back to the nose
+    const out = [[0, -8], [8.5, -2.5], [17, 3.2], [15.4, 4.6], [9.6, 8.2], [5.6, 5.0], [0, 8.2], [-5.6, 5.0], [-9.6, 8.2], [-15.4, 4.6], [-17, 3.2], [-8.5, -2.5]];
+    const pos = [], topC = [0, 1.25, 0.5], botC = [0, 0.1, 0.5];
+    for (let i = 0; i < out.length; i++) {
+      const a = out[i], b = out[(i + 1) % out.length];
+      pos.push(topC[0], topC[1], topC[2], a[0], 0.15, a[1], b[0], 0.15, b[1]);
+      pos.push(botC[0], botC[1], botC[2], b[0], 0.15, b[1], a[0], 0.15, a[1]);
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
+    const body = new THREE.Mesh(geo, mxBodyM); body.position.y = 1.55; body.castShadow = true; g.add(body);
+    for (const sx of [-1, 1]) {
+      box(1.4, 0.5, 2.2, mxDark, sx * 2.2, 2.75, -1.2, g);              // engine intakes on top
+      box(0.9, 0.12, 1.6, mxGlass, sx * 0.8, 2.82, -4.6, g).rotation.x = -0.25;   // cockpit windows
+      box(2.2, 0.3, 0.8, mxDark, sx * 3.4, 1.75, 6.4, g);               // exhaust slots
+    }
+    for (const [x, z] of [[0, -4.2], [-3.2, 2.4], [3.2, 2.4]]) { put(g, new THREE.CylinderGeometry(0.55, 0.55, 0.5, 10).rotateZ(Math.PI / 2), mxDark, x, 0.55, z); box(0.18, 1.0, 0.18, mxSteel, x, 1.0, z, g); }
+    return { mesh: g, wheels: [], fronts: [], blink: [], seat: { y: 1.6, z: -3.5 }, wr: 1 };
+  }
+  function mxBuildRocket(s) {
+    const g = new THREE.Group();
+    put(g, new THREE.CylinderGeometry(1.8, 1.8, 19, 14), mxWhite, 0, 11.5, 0);
+    put(g, new THREE.ConeGeometry(1.8, 6, 14), mxRed, 0, 24, 0);
+    put(g, new THREE.CylinderGeometry(1.84, 1.84, 1.6, 14), mxRed, 0, 8, 0);
+    put(g, new THREE.CylinderGeometry(1.84, 1.84, 0.8, 14), mxDark, 0, 15, 0);
+    put(g, new THREE.CylinderGeometry(1.4, 2.2, 2, 12), mxSteel, 0, 1.2, 0);
+    put(g, new THREE.CylinderGeometry(0.7, 0.7, 0.2, 12).rotateX(Math.PI / 2), mxGlass, 0, 17.5, -1.82);
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, f = box(0.3, 4.6, 3.2, mxRed, Math.sin(a) * 2.9, 3.0, Math.cos(a) * 2.9, g); f.rotation.y = a; }
+    const flame = put(g, new THREE.ConeGeometry(1.5, 7, 12).rotateX(Math.PI), mxFlameM, 0, -2.4, 0); flame.visible = false;
+    return { mesh: g, wheels: [], fronts: [], blink: [], seat: { y: 8, z: 0 }, wr: 1, mxFlame: flame };
+  }
+  const mxBuildVehicle0 = buildVehicle;
+  buildVehicle = function (s, col) { return s.mxModel === 'b2' ? mxBuildB2(s) : s.mxModel === 'rocket' ? mxBuildRocket(s) : mxBuildVehicle0(s, col); };
+  // the rocket stands up; it leans forward as it climbs, and the flame burns while it flies
+  const mxHeli0 = updateHeli;
+  updateHeli = function (v, dt, inp) {
+    const s = v.spec;
+    if (s.rocket && v === current && inp.up) { const was = keys.space; keys.space = 1; mxHeli0(v, dt, inp); keys.space = was; }
+    else mxHeli0(v, dt, inp);
+    if (s.rocket) {
+      const air = v.y > (v.floorY || 0) + 0.5;
+      if (air && inp.up) v.y += Math.min(220, Math.max(0, v.speed)) * 0.55 * dt;
+      v.pitch = -clamp(Math.max(0, v.speed) / s.max, 0, 1) * 1.1;
+      if (v.mxFlame) { v.mxFlame.visible = air && v === current && !!inp.up; if (v.mxFlame.visible) v.mxFlame.scale.set(1, 0.8 + Math.random() * 0.5, 1); }
+    }
+  };
+  // ---- the base fittings: hangar, apron, runway, launch pads (one cheap group, shown only when you are near) ----
+  function mxBuildBase() {
+    const g = new THREE.Group();
+    const conc = mat(0x9b988e), apr = mat(0x8d8b84), run = mat(0x3b3c40), paintW = mat(0xe8e6dc), wall = mat(0xa4aab0), roof = mat(0x5f666d), steel = mat(0x6c727a);
+    plane(g, 146, 44, apr, 1163, 0.05, 470);                              // apron in front of the hangar
+    plane(g, 296, 12, run, 1088, 0.055, 498);                             // runway
+    for (let x = 960; x < 1220; x += 24) plane(g, 12, 0.7, paintW, x, 0.06, 498);
+    plane(g, 3, 12, paintW, 946, 0.06, 498); plane(g, 3, 12, paintW, 1230, 0.06, 498);
+    // hangar: back wall, two side walls, roof, open to the east (the plane drives out onto the apron)
+    box(1, 14, 40, wall, 1090, 7, 470, g); box(60, 14, 1, wall, 1120, 7, 452, g); box(60, 14, 1, wall, 1120, 7, 488, g); box(62, 1.2, 42, roof, 1120, 14.6, 470, g);
+    for (let i = 0; i < 3; i++) box(0.5, 0.3, 36, mat(0xfff1c8), 1105 + i * 22, 13.8, 470, g);
+    sign(g, 20, 2.4, labelMat('STEALTH BOMBER HANGAR', '#ffffff', '#2f3a22', 640, 72, 40), 1120, 11.2, 488.7, 0);
+    // launch pads with a gantry beside each rocket
+    for (const x of [1000, 1030]) {
+      plane(g, 16, 16, conc, x, 0.07, 480);
+      box(0.7, 22, 0.7, steel, x + 4.6, 11, 478.2, g); box(0.7, 22, 0.7, steel, x + 4.6, 11, 481.8, g);
+      for (let k = 0; k < 5; k++) box(0.5, 0.3, 3.8, mxRed, x + 4.6, 3 + k * 4, 480, g);
+      for (let k = 0; k < 5; k++) box(2.6, 0.25, 0.25, steel, x + 3.4, 4 + k * 4, 478.2, g);
+    }
+    sign(g, 14, 1.8, labelMat('ROCKET LAUNCH PADS', '#ffffff', '#b3202a', 560, 70, 40), 1015, 3.2, 489.2, 0);
+    return g;
+  }
+  function mxTick(dt) {
+    MXA.t -= dt; if (MXA.t > 0) return; MXA.t = 1.5;
+    if (WORLD.id !== 'dubai') { if (MXA.g) MXA.g.visible = false; return; }
+    const F = focus(), d = Math.hypot(F.x - 1100, F.z - 470);
+    if (!MXA.g && d < 800) { MXA.g = mxBuildBase(); scene.add(MXA.g); }
+    if (MXA.g) MXA.g.visible = d < 900;
+    if (d > 450 || INT.active) return;
+    for (const sl of MXA.slots) {
+      if (sl.v && vehicles.includes(sl.v) && !sl.v.dead) continue;
+      const v = createVehicle(byNum.get(sl.num), sl.x, sl.z, sl.h, {}); v.r = sl.r; v.mxBase = true; v.glStolen = true; sl.v = v;
+    }
+  }
+  const mxUD0 = updateDubai;
+  updateDubai = function (dt, now) { mxUD0(dt, now); if (started) { try { mxTick(dt); } catch (e) { console.error(e); } } };
+  const mxEnter0 = enter;
+  enter = function (v) {
+    mxEnter0(v);
+    if (v && v.spec && v.spec.mxModel && current === v) {
+      if (v.mxBase && inBase(v.x, v.z, 30) && !MILS.alarm) { try { raiseAlarm(); } catch (e) {} }
+      if (!MXA.hint) { MXA.hint = true; toast('Hold UP to climb above 300 m, then open the big map, tap World and pick a country. Tap WORLD FLIGHT to go there.', 'win', 6500); }
+    }
+  };
+  const mxPois0 = staticPois;
+  staticPois = function () {
+    const L = mxPois0();
+    if (WORLD.id === 'dubai' && !L.some((p) => p.n === 'Stealth Bomber Hangar')) {
+      L.push({ n: 'Stealth Bomber Hangar', x: 1120, z: 470, k: 'military', major: false });
+      L.push({ n: 'Rocket Launch Pads', x: 1015, z: 480, k: 'military', major: false });
+      L.push({ n: 'Base Runway', x: 1088, z: 498, k: 'military', major: false });
+    }
+    return L;
+  };
+  POI_WORDS.military += ' bomber b2 b-2 stealth rocket space jet runway hangar launch pad plane';
+  if (location.hash === '#debug') window.__milx = { MXA, mxTick, MXS };
+  // </MILX>
+
   // <MOBILE>
   // ================= Mobile controls: a joystick on the left, big buttons on the right =================
   // Every action has an on-screen button. Keyboard keys still work silently for the Windows build, but no text names them.
