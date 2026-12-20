@@ -17350,6 +17350,1354 @@
     heli: sysH, land: sysLandToggle, bolt: sysBolt, crashCool: sysCrash,
   };
   // </SYS>
+  // <LIFEX>
+  // ================= LIFEX: street life and events, pets and a falcon, mini-games, villa decor, property and business, fashion and decals =================
+  // Everything here is self-contained. It hooks the game by wrapping updateDubai, nearestDoor, openDoor, lifeHint, staticPois,
+  // createVehicle, applyMods, enterMansion and buildMallFloor. Names start with lx / LX.
+  const lxMerge = (d, s) => {
+    const o = {};
+    for (const k in d) { const dv = d[k], sv = s ? s[k] : undefined; o[k] = dv && typeof dv === 'object' && !Array.isArray(dv) ? lxMerge(dv, sv && typeof sv === 'object' ? sv : {}) : (sv !== undefined ? sv : dv); }
+    if (s) for (const k in s) if (!(k in o)) o[k] = s[k];
+    return o;
+  };
+  const LXS = save.lx = lxMerge({
+    pets: { have: {}, hunger: { cat: 100, dog: 100, falcon: 100 }, free: false, cool: 0 },
+    hi: { arcade: 0, hoops: 0, bowl: 0, jump: 0, bungee: 0 },
+    deco: { theme: -1, owned: [], pool: 0, shelf: 0, majlis: 0, garden: 0, art: 0 },
+    props: {}, style: { owned: [], watch: '', glasses: '', tattoo: '', chain: '' }, decals: {}, found: [], bumps: 0, tips: 0, events: 0,
+  }, save.lx || {});
+  if (!Array.isArray(LXS.deco.owned)) LXS.deco.owned = [];
+  if (!Array.isArray(LXS.style.owned)) LXS.style.owned = [];
+  if (!Array.isArray(LXS.found)) LXS.found = [];
+
+  // ---- shared geometry and little builders (one unit box, one cylinder, one sphere, one plane: nothing is allocated per piece) ----
+  const LXB = new THREE.BoxGeometry(1, 1, 1), LXCY = new THREE.CylinderGeometry(1, 1, 1, 10), LXSP = new THREE.SphereGeometry(1, 8, 6), LXPL = new THREE.PlaneGeometry(1, 1);
+  const LXTOR = new THREE.TorusGeometry(0.23, 0.02, 6, 18).rotateX(Math.PI / 2);
+  const LXSHARED = new Set([LXB, LXCY, LXSP, LXPL, LXTOR]);
+  const lxb = (w, h, d, m, x, y, z, parent) => { const o = new THREE.Mesh(LXB, m); o.scale.set(w, h, d); o.position.set(x, y, z); if (parent) parent.add(o); return o; };
+  const lxc = (r, h, m, x, y, z, parent) => { const o = new THREE.Mesh(LXCY, m); o.scale.set(r, h, r); o.position.set(x, y, z); if (parent) parent.add(o); return o; };
+  const lxs = (r, m, x, y, z, parent) => { const o = new THREE.Mesh(LXSP, m); o.scale.set(r, r, r); o.position.set(x, y, z); if (parent) parent.add(o); return o; };
+  const lxp = (w, h, m, x, y, z, ry, parent) => { const o = new THREE.Mesh(LXPL, m); o.scale.set(w, h, 1); o.position.set(x, y, z); o.rotation.y = ry || 0; if (parent) parent.add(o); return o; };
+  const lxBasicCache = new Map();
+  const lxBasic = (c) => { if (!lxBasicCache.has(c)) lxBasicCache.set(c, new THREE.MeshBasicMaterial({ color: c })); return lxBasicCache.get(c); };
+  const lxW = new THREE.Group(); scene.add(lxW);
+  const lxDisposeGroup = (g) => { g.traverse((o) => { if (o.geometry && !LXSHARED.has(o.geometry)) o.geometry.dispose(); }); if (g.parent) g.parent.remove(g); };
+  const lxDist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+  const lxPay = (n) => { if (save.cash < n) { toast('Not enough cash. You need ' + fmtMoney(n) + '.', 'fail'); return false; } save.cash -= n; persist(); return true; };
+  const lxGain = (n, xp) => { save.cash += Math.round(n); persist(); if (xp) addXP(xp); };
+  const lxBtn = (label, act, data, cls) => '<button class="b' + (cls ? ' ' + cls : '') + '" data-act="' + act + '"' + (data !== undefined ? ' data-d="' + data + '"' : '') + '>' + label + '</button>';
+  const lxRow = (name, sub, btn) => '<div class="row"><div class="nm">' + name + (sub ? '<small>' + sub + '</small>' : '') + '</div>' + (btn || '') + '</div>';
+  const lxNote = (t) => '<p class="note">' + t + '</p>';
+  const lxOnDubai = () => started && WORLD.id === 'dubai';
+
+  // ---- styles for the game overlay and the jump buttons ----
+  const lxStyle = document.createElement('style');
+  lxStyle.textContent = '#lxGame{position:fixed;inset:0;z-index:13;background:#0b0f1a;touch-action:none;user-select:none;-webkit-user-select:none}'
+    + '#lxGame canvas{width:100%;height:100%;display:block;touch-action:none}'
+    + '#lxQuit{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));min-width:88px;height:46px;border:0;border-radius:12px;background:#c8102e;color:#fff;font:800 15px sans-serif;z-index:2}'
+    + '#lxJ{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:12;display:flex;gap:12px;align-items:center}'
+    + '#lxJ button{min-width:128px;height:60px;border:0;border-radius:16px;font:900 17px sans-serif;color:#1b1606;background:#ffc93c;box-shadow:0 4px 14px rgba(0,0,0,.45)}'
+    + '#lxJ button.alt{background:#e9eef5;font-size:15px}'
+    + '#lxJ button.red{background:#ff5a5a;color:#fff}'
+    + '#lxJt{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:12;background:rgba(10,12,18,.72);color:#fff;font:800 15px sans-serif;padding:8px 16px;border-radius:12px;text-align:center;pointer-events:none}';
+  document.head.appendChild(lxStyle);
+
+  // ---- saving a little structure: the Life hub button inside Phone > Settings ----
+  (function () {
+    const gh = $('goHome'); if (!gh) return;
+    const hb = document.createElement('button'); hb.className = 'big-btn'; hb.id = 'lxHubBtn'; hb.textContent = 'Life: pets, business, style';
+    gh.parentNode.insertBefore(hb, gh.nextSibling);
+    hb.addEventListener('click', () => { if (phoneOpen) togglePhone(false); setTimeout(() => lxHub(), 60); });
+  })();
+
+  // ---- map pins: properties, jump booth, events and treasure hints ----
+  try { POI_COL.lxprop = '#8ee0a0'; POI_ICON.lxprop = '$'; POI_COL.lxev = '#ff5a5a'; POI_ICON.lxev = '!'; POI_COL.lxjump = '#ff9f1a'; POI_ICON.lxjump = 'J'; POI_COL.lxtr = '#ffd54a'; POI_ICON.lxtr = 'x'; POI_COL.lxfun = '#c792ff'; POI_ICON.lxfun = 'G'; } catch (e) {}
+  const LXPOIS = [];                       // permanent pins (properties, jump booth), added to staticPois once
+  const LXE = { cur: null, next: 70, hint: null };   // the street event that is running
+  const LXP = { objs: {}, falcon: null, mode: 'perch', t: 0, a: 0, scoutEnd: 0, scoutN: 0, lastT: -1, say: 0 };
+  const lxScouting = () => Date.now() < LXP.scoutEnd;
+  const staticPoisLX0 = staticPois;
+  staticPois = function () {
+    const L = staticPoisLX0();
+    if (WORLD.id !== 'dubai') return L;
+    if (!L.some((p) => p.k === 'lxjump')) for (const p of LXPOIS) L.push(p);
+    const sc = lxScouting();
+    for (const p of LXPOIS) p.major = p.k === 'lxjump' || sc || (p.prop && !!LXS.props[p.prop.id]);
+    // treasure hints show only while the falcon is scouting
+    for (let i = L.length - 1; i >= 0; i--) if (L[i].k === 'lxtr' || (L[i].k === 'lxev' && L[i] !== LXE.hint)) L.splice(i, 1);
+    if (sc) for (const t of LX_TREAS) if (!LXS.found.includes(t.id)) L.push({ n: 'Treasure hint', x: t.x, z: t.z, k: 'lxtr', major: true });
+    if (LXE.hint) L.push(LXE.hint);
+    return L;
+  };
+
+  // ================= Mini-games: a full-screen touch overlay (arcade, hoops, bowling) =================
+  const lxOv = document.createElement('div'); lxOv.id = 'lxGame'; lxOv.hidden = true;
+  lxOv.innerHTML = '<canvas id="lxCv"></canvas><button id="lxQuit">EXIT</button>';
+  document.body.appendChild(lxOv);
+  const lxCv = lxOv.querySelector('canvas'), lxCx = lxCv.getContext('2d');
+  const LXG = { cur: null, raf: 0, last: 0, w: 844, h: 390, dpr: 1, tap: 0 };
+  function lxResize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5), w = window.innerWidth, h = window.innerHeight;
+    LXG.w = w; LXG.h = h; LXG.dpr = dpr; lxCv.width = Math.round(w * dpr); lxCv.height = Math.round(h * dpr);
+  }
+  window.addEventListener('resize', () => { if (LXG.cur) lxResize(); });
+  function lxLoop() {
+    if (!LXG.cur) return;
+    LXG.raf = requestAnimationFrame(lxLoop);
+    const now = performance.now(), dt = Math.min(0.05, (now - LXG.last) / 1000); LXG.last = now;
+    lxStep(dt);
+  }
+  function lxStep(dt) {
+    const gm = LXG.cur; if (!gm) return;
+    try { gm.update(dt); lxCx.setTransform(LXG.dpr, 0, 0, LXG.dpr, 0, 0); gm.draw(lxCx, LXG.w, LXG.h); if (gm.state === 'result') lxDrawResult(lxCx, LXG.w, LXG.h, gm); } catch (e) { console.error(e); }
+  }
+  function lxOpenGame(gm) {
+    if (LXG.cur || uiBusy) return;
+    closePanel(); lxResize();
+    LXG.cur = gm; uiBusy = true; lxOv.hidden = false; gm.init(); LXG.last = performance.now();
+    cancelAnimationFrame(LXG.raf); LXG.raf = requestAnimationFrame(lxLoop);
+  }
+  function lxCloseGame() {
+    if (!LXG.cur) return;
+    cancelAnimationFrame(LXG.raf); LXG.cur = null; lxOv.hidden = true; uiBusy = false;
+  }
+  $('lxQuit').addEventListener('click', lxCloseGame);
+  const lxPt = (e) => { const r = lxCv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  lxCv.addEventListener('pointerdown', (e) => { if (!LXG.cur) return; e.preventDefault(); try { lxCv.setPointerCapture(e.pointerId); } catch (er) {} const [x, y] = lxPt(e); lxPtr('down', x, y); });
+  lxCv.addEventListener('pointermove', (e) => { if (!LXG.cur) return; const [x, y] = lxPt(e); lxPtr('move', x, y); });
+  lxCv.addEventListener('pointerup', (e) => { if (!LXG.cur) return; const [x, y] = lxPt(e); lxPtr('up', x, y); });
+  function lxPtr(t, x, y) {
+    const gm = LXG.cur; if (!gm) return;
+    if (gm.state === 'result') { if (t === 'down') { const b = gm.btns || []; for (const k of b) if (x > k.x && x < k.x + k.w && y > k.y && y < k.y + k.h) { if (k.id === 'again') { gm.init(); } else lxCloseGame(); } } return; }
+    gm.ptr(t, x, y);
+  }
+  // the end of a round: pay out, keep the high score, show the result card
+  function lxEnd(gm, score, per, cap) {
+    const best = LXS.hi[gm.key] || 0, isBest = score > best;
+    if (isBest) LXS.hi[gm.key] = score;
+    const pay = Math.min(cap, Math.round(score * per));
+    lxGain(pay, Math.max(2, Math.round(score / 2)));
+    gm.state = 'result'; gm.res = { score, pay, best: Math.max(best, score), isBest };
+    beep(isBest ? [523, 659, 784, 1047] : [523, 659], 0.5, 'sine', 0.08);
+  }
+  function lxDrawResult(g, w, h, gm) {
+    g.fillStyle = 'rgba(8,10,18,0.82)'; g.fillRect(0, 0, w, h);
+    const r = gm.res, cx = w / 2, cy = h / 2;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#ffc93c'; g.font = '900 30px sans-serif'; g.fillText(gm.title + ': ' + r.score + ' points', cx, cy - 70);
+    g.fillStyle = '#ffffff'; g.font = '700 18px sans-serif';
+    g.fillText('You earned ' + fmtMoney(r.pay) + ' and some XP', cx, cy - 32);
+    g.fillStyle = r.isBest ? '#7dffa0' : '#c8cfdc'; g.fillText(r.isBest ? 'New high score!' : 'High score: ' + r.best, cx, cy - 6);
+    gm.btns = [{ id: 'again', x: cx - 150, y: cy + 28, w: 140, h: 54, t: 'PLAY AGAIN', c: '#ffc93c' }, { id: 'exit', x: cx + 10, y: cy + 28, w: 140, h: 54, t: 'EXIT', c: '#e9eef5' }];
+    for (const b of gm.btns) { g.fillStyle = b.c; g.beginPath(); g.roundRect ? g.roundRect(b.x, b.y, b.w, b.h, 14) : g.rect(b.x, b.y, b.w, b.h); g.fill(); g.fillStyle = '#1b1606'; g.font = '900 17px sans-serif'; g.fillText(b.t, b.x + b.w / 2, b.y + b.h / 2); }
+  }
+  // games run in a fixed 800 x 400 box that is scaled to fit the screen
+  const lxFit = (w, h) => { const s = Math.min(w / 800, h / 400); return { s, ox: (w - 800 * s) / 2, oy: (h - 400 * s) / 2 }; };
+
+  // ---- 1. Reaction Rush: tap the glowing targets before they fade ----
+  const lxArcade = {
+    key: 'arcade', title: 'Reaction Rush', state: 'play',
+    init() { this.t = 20; this.score = 0; this.combo = 0; this.tg = []; this.sp = 0.2; this.state = 'play'; this.fx = []; this.res = null; },
+    update(dt) {
+      if (this.state !== 'play') return;
+      this.t -= dt; if (this.t <= 0) { lxEnd(this, this.score, 2.5, 160); return; }
+      this.sp -= dt;
+      if (this.sp <= 0 && this.tg.length < 4) { this.sp = Math.max(0.32, 0.75 - this.score * 0.01); this.tg.push({ x: 60 + Math.random() * (LXG.w - 120), y: 90 + Math.random() * (LXG.h - 150), life: 1.4, max: 1.4, gold: Math.random() < 0.14 }); }
+      for (let i = this.tg.length - 1; i >= 0; i--) { const q = this.tg[i]; q.life -= dt; if (q.life <= 0) { this.tg.splice(i, 1); this.combo = 0; } }
+      for (let i = this.fx.length - 1; i >= 0; i--) { this.fx[i].t -= dt; if (this.fx[i].t <= 0) this.fx.splice(i, 1); }
+    },
+    ptr(t, x, y) {
+      if (t !== 'down' || this.state !== 'play') return;
+      for (let i = this.tg.length - 1; i >= 0; i--) {
+        const q = this.tg[i];
+        if (Math.hypot(q.x - x, q.y - y) < 46) {
+          this.score += (q.gold ? 3 : 1) + (this.combo >= 4 ? 1 : 0); this.combo++; this.fx.push({ x: q.x, y: q.y, t: 0.4, c: q.gold ? '#ffd54a' : '#7dffa0' }); this.tg.splice(i, 1);
+          beep([660 + Math.min(this.combo, 8) * 60], 0.08, 'square', 0.04); return;
+        }
+      }
+      this.combo = 0;
+    },
+    draw(g, w, h) {
+      g.fillStyle = '#0b0f1a'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(120,90,255,0.18)'; g.lineWidth = 1;
+      for (let x = 0; x < w; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+      for (let y = 0; y < h; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+      for (const q of this.tg) {
+        const k = q.life / q.max, r = 22 + 18 * k;
+        g.fillStyle = q.gold ? 'rgba(255,213,74,0.25)' : 'rgba(80,220,255,0.22)'; g.beginPath(); g.arc(q.x, q.y, r + 8, 0, 7); g.fill();
+        g.fillStyle = q.gold ? '#ffd54a' : '#38d6ff'; g.beginPath(); g.arc(q.x, q.y, r * 0.62, 0, 7); g.fill();
+        g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(q.x, q.y, r, -Math.PI / 2, -Math.PI / 2 + k * 6.283); g.stroke();
+      }
+      for (const f of this.fx) { g.strokeStyle = f.c; g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, 20 + (0.4 - f.t) * 90, 0, 7); g.stroke(); }
+      g.fillStyle = '#fff'; g.font = '900 22px sans-serif'; g.textAlign = 'left'; g.textBaseline = 'top';
+      g.fillText('Score ' + this.score, 14, 12); g.fillText('Time ' + Math.max(0, Math.ceil(this.t)), 14, 40);
+      if (this.combo >= 3) { g.fillStyle = '#ffc93c'; g.fillText('Combo x' + this.combo, 14, 68); }
+      g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = '700 14px sans-serif'; g.fillText('Tap the blue circles. Gold is worth 3.', 14, h - 26);
+    },
+  };
+
+  // ---- 2. Hoops: drag back from the ball and let go to shoot ----
+  const lxHoops = {
+    key: 'hoops', title: 'Hoops', state: 'play',
+    init() { this.n = 10; this.score = 0; this.streak = 0; this.ball = null; this.drag = null; this.hy = 150; this.net = 0; this.msg = ''; this.msgT = 0; this.state = 'play'; this.res = null; this.wait = 0; },
+    toV(x, y) { const f = lxFit(LXG.w, LXG.h); return [(x - f.ox) / f.s, (y - f.oy) / f.s]; },
+    ptr(t, x, y) {
+      if (this.state !== 'play' || this.ball || this.wait > 0) return;
+      const [vx, vy] = this.toV(x, y);
+      if (t === 'down') this.drag = { sx: vx, sy: vy, cx: vx, cy: vy };
+      else if (t === 'move' && this.drag) { this.drag.cx = vx; this.drag.cy = vy; }
+      else if (t === 'up' && this.drag) {
+        const dx = this.drag.sx - this.drag.cx, dy = this.drag.sy - this.drag.cy, L = Math.min(170, Math.hypot(dx, dy)), k = L / (Math.hypot(dx, dy) || 1);
+        this.drag = null;
+        if (L < 24) return;
+        this.ball = { x: 110, y: 330, vx: dx * k * 5.0, vy: dy * k * 5.0, scored: false, px: 110, py: 330 }; this.n--;
+        beep([300], 0.1, 'sine', 0.05);
+      }
+    },
+    update(dt) {
+      if (this.state !== 'play') return;
+      this.msgT -= dt; this.net = Math.max(0, this.net - dt * 3); if (this.wait > 0) this.wait -= dt;
+      const b = this.ball; if (!b) { if (this.n <= 0 && this.wait <= 0) lxEnd(this, this.score, 8, 220); return; }
+      b.px = b.x; b.py = b.y; b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+      const rx = 640, ry = this.hy;
+      if (b.x > 672 && b.x < 690 && b.y > ry - 70 && b.y < ry + 14) { b.x = 672; b.vx *= -0.45; }
+      for (const ex of [rx - 31, rx + 31]) if (Math.hypot(b.x - ex, b.y - ry) < 13) { const nx = b.x - ex, ny = b.y - ry, d = Math.hypot(nx, ny) || 1; b.x = ex + nx / d * 13; b.y = ry + ny / d * 13; const dot = b.vx * nx / d + b.vy * ny / d; if (dot < 0) { b.vx -= 1.5 * dot * nx / d; b.vy -= 1.5 * dot * ny / d; } }
+      if (!b.scored && b.vy > 0 && b.py < ry && b.y >= ry && Math.abs(b.x - rx) < 27) {
+        b.scored = true; this.score++; this.streak++; this.net = 1; this.msg = this.streak >= 3 ? 'ON FIRE! +1' : 'SWISH!'; this.msgT = 1;
+        if (this.streak >= 3) this.score++;
+        beep([660, 880], 0.2, 'sine', 0.06); this.hy = 120 + Math.random() * 80;
+      }
+      if (b.y > 430 || b.x > 880 || b.x < -40) { if (!b.scored) { this.streak = 0; this.msg = 'Miss'; this.msgT = 0.7; } this.ball = null; this.wait = 0.5; }
+    },
+    draw(g, w, h) {
+      const f = lxFit(w, h);
+      g.fillStyle = '#16203a'; g.fillRect(0, 0, w, h);
+      g.save(); g.translate(f.ox, f.oy); g.scale(f.s, f.s);
+      g.fillStyle = '#1d2c52'; g.fillRect(0, 0, 800, 400); g.fillStyle = '#c8873a'; g.fillRect(0, 360, 800, 40);
+      g.strokeStyle = '#e8dcc0'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 360); g.lineTo(800, 360); g.stroke();
+      const ry = this.hy;
+      g.fillStyle = '#e9eef5'; g.fillRect(676, ry - 70, 8, 84); g.fillStyle = '#c8102e'; g.fillRect(676, ry - 6, 8, 12);
+      g.strokeStyle = '#ff7a1a'; g.lineWidth = 6; g.beginPath(); g.moveTo(609, ry); g.lineTo(671, ry); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 2; const sag = 8 + this.net * 10;
+      for (let i = 0; i <= 5; i++) { const x = 612 + i * 12; g.beginPath(); g.moveTo(x, ry + 3); g.lineTo(x + (i - 2.5) * 2, ry + 28 + sag * 0.4); g.stroke(); }
+      if (this.drag) {
+        const dx = this.drag.sx - this.drag.cx, dy = this.drag.sy - this.drag.cy, L = Math.min(170, Math.hypot(dx, dy)), k = L / (Math.hypot(dx, dy) || 1);
+        let px = 110, py = 330, vx = dx * k * 5, vy = dy * k * 5;
+        g.fillStyle = 'rgba(255,255,255,0.8)';
+        for (let i = 0; i < 14; i++) { vy += 900 * 0.06; px += vx * 0.06; py += vy * 0.06; g.beginPath(); g.arc(px, py, 3, 0, 7); g.fill(); }
+        g.fillStyle = '#7dffa0'; g.fillRect(24, 372, 120 * L / 170, 8);
+      }
+      const b = this.ball, bx = b ? b.x : 110, by = b ? b.y : 330;
+      if (b || this.wait <= 0) { g.fillStyle = '#e8742a'; g.beginPath(); g.arc(bx, by, 14, 0, 7); g.fill(); g.strokeStyle = '#6a2e10'; g.lineWidth = 2; g.beginPath(); g.arc(bx, by, 14, 0, 7); g.moveTo(bx - 14, by); g.lineTo(bx + 14, by); g.moveTo(bx, by - 14); g.lineTo(bx, by + 14); g.stroke(); }
+      g.restore();
+      g.fillStyle = '#fff'; g.font = '900 22px sans-serif'; g.textAlign = 'left'; g.textBaseline = 'top';
+      g.fillText('Baskets ' + this.score + '   Shots left ' + this.n, 14, 12);
+      g.fillStyle = 'rgba(255,255,255,0.65)'; g.font = '700 14px sans-serif'; g.fillText('Touch the screen, drag back like a slingshot, then let go.', 14, h - 24);
+      if (this.msgT > 0) { g.textAlign = 'center'; g.fillStyle = '#ffc93c'; g.font = '900 34px sans-serif'; g.fillText(this.msg, w / 2, h * 0.3); }
+    },
+  };
+
+  // ---- 3. Bowling: tap to stop the aim, tap to stop the power ----
+  const lxBowl = {
+    key: 'bowl', title: 'Bowling', state: 'play',
+    init() { this.frame = 1; this.roll = 1; this.pins = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; this.score = 0; this.phase = 'aim'; this.aim = 0; this.pow = 0; this.t = 0; this.ball = 0; this.msg = ''; this.msgT = 0; this.fall = []; this.state = 'play'; this.res = null; this.lock = { a: 0, p: 0 }; },
+    ptr(t) {
+      if (t !== 'down' || this.state !== 'play') return;
+      if (this.phase === 'aim') { this.lock.a = this.aim; this.phase = 'power'; beep([440], 0.06, 'square', 0.04); }
+      else if (this.phase === 'power') {
+        this.lock.p = this.pow; this.phase = 'roll'; this.ball = 0; beep([200], 0.2, 'sawtooth', 0.04);
+        const left = this.pins.filter((v) => v).length, err = Math.abs(this.lock.a) * 0.9 + Math.abs(this.lock.p - 0.88) * 1.0;
+        let hit = err < 0.12 ? left : Math.round(left * Math.pow(Math.max(0, 1 - err / 0.8), 1.3) + Math.random() * 1.4);
+        hit = Math.max(0, Math.min(left, hit)); this.hit = hit;
+        const ids = []; this.pins.forEach((v, i) => { if (v) ids.push(i); });
+        ids.sort(() => Math.random() - 0.5); this.down = ids.slice(0, hit);
+      }
+    },
+    update(dt) {
+      if (this.state !== 'play') return;
+      this.t += dt; this.msgT -= dt;
+      if (this.phase === 'aim') this.aim = Math.sin(this.t * 2.1) * 0.95;
+      else if (this.phase === 'power') this.pow = 0.5 + 0.5 * Math.sin(this.t * 3.0);
+      else if (this.phase === 'roll') {
+        this.ball += dt / 1.1;
+        if (this.ball >= 1) {
+          for (const i of this.down) { this.pins[i] = 0; this.fall.push({ i, t: 0.6 }); }
+          const left = this.pins.filter((v) => v).length;
+          this.score += this.hit + (left === 0 && this.roll === 1 ? 3 : 0);
+          this.msg = left === 0 ? (this.roll === 1 ? 'STRIKE!' : 'SPARE!') : this.hit ? this.hit + ' pins' : 'Gutter...'; this.msgT = 1.2;
+          beep(left === 0 ? [660, 880, 1100] : [330], 0.3, 'square', 0.05);
+          this.phase = 'wait'; this.wt = 1.3; this.nextRoll = left === 0 || this.roll === 2 ? 'frame' : 'second';
+        }
+      } else if (this.phase === 'wait') {
+        this.wt -= dt;
+        if (this.wt <= 0) {
+          if (this.nextRoll === 'second') { this.roll = 2; this.phase = 'aim'; }
+          else { this.frame++; if (this.frame > 5) { lxEnd(this, this.score, 3, 180); return; } this.roll = 1; this.pins = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; this.phase = 'aim'; }
+          this.fall.length = 0;
+        }
+      }
+      for (const f of this.fall) f.t -= dt;
+    },
+    draw(g, w, h) {
+      const f = lxFit(w, h);
+      g.fillStyle = '#10131f'; g.fillRect(0, 0, w, h);
+      g.save(); g.translate(f.ox, f.oy); g.scale(f.s, f.s);
+      g.fillStyle = '#c99a5a'; g.beginPath(); g.moveTo(330, 40); g.lineTo(470, 40); g.lineTo(640, 400); g.lineTo(160, 400); g.closePath(); g.fill();
+      g.strokeStyle = '#7a5a2e'; g.lineWidth = 3; g.beginPath(); g.moveTo(330, 40); g.lineTo(160, 400); g.moveTo(470, 40); g.lineTo(640, 400); g.stroke();
+      g.fillStyle = '#2a2d36'; g.beginPath(); g.moveTo(318, 40); g.lineTo(330, 40); g.lineTo(160, 400); g.lineTo(100, 400); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(470, 40); g.lineTo(482, 40); g.lineTo(700, 400); g.lineTo(640, 400); g.closePath(); g.fill();
+      const rows = [[0], [-1, 1], [-2, 0, 2], [-3, -1, 1, 3]]; let pi = 0;
+      for (let r = 0; r < 4; r++) for (const c of rows[r]) {
+        const i = 9 - pi; pi++;
+        const fl = this.fall.find((q) => q.i === i);
+        if (this.pins[i] || (fl && fl.t > 0)) { const px = 400 + c * 17, py = 70 + r * 22, tilt = fl ? (0.6 - fl.t) * 3 : 0; g.save(); g.translate(px, py); g.rotate(tilt * (c >= 0 ? 1 : -1)); g.globalAlpha = fl ? Math.max(0, fl.t / 0.6) : 1; g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(0, 0, 6, 11, 0, 0, 7); g.fill(); g.fillStyle = '#c8102e'; g.fillRect(-5, -3, 10, 3); g.restore(); }
+      }
+      const px0 = 400 + (this.phase === 'roll' || this.phase === 'wait' ? this.lock.a : this.phase === 'power' ? this.lock.a : this.aim) * 60;
+      if (this.phase === 'aim' || this.phase === 'power') {
+        const ax = 400 + (this.phase === 'aim' ? this.aim : this.lock.a) * 90;
+        g.fillStyle = '#ffc93c'; g.beginPath(); g.moveTo(ax, 330); g.lineTo(ax - 10, 350); g.lineTo(ax + 10, 350); g.closePath(); g.fill();
+        g.fillStyle = '#2a2d36'; g.beginPath(); g.arc(400 + (this.phase === 'aim' ? this.aim : this.lock.a) * 90, 372, 17, 0, 7); g.fill();
+      }
+      if (this.phase === 'roll' || this.phase === 'wait') {
+        const k = Math.min(1, this.ball), y = 372 - k * 290, x = 400 + this.lock.a * 90 * (1 - k * 0.7) + this.lock.a * -10 * k;
+        g.fillStyle = '#1d4fa8'; g.beginPath(); g.arc(x, y, 17 - k * 8, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - 3, y - 3, 2, 0, 7); g.fill();
+      }
+      g.restore();
+      if (this.phase === 'power') {
+        g.fillStyle = '#222a3c'; g.fillRect(w - 52, 70, 26, h - 150);
+        const top = 70, hh = h - 150; g.fillStyle = '#2a9a5a'; g.fillRect(w - 52, top + hh * (1 - 0.95), 26, hh * 0.15);
+        g.fillStyle = '#ffc93c'; g.fillRect(w - 58, top + hh * (1 - this.pow) - 3, 38, 6);
+      }
+      g.fillStyle = '#fff'; g.font = '900 22px sans-serif'; g.textAlign = 'left'; g.textBaseline = 'top';
+      g.fillText('Frame ' + Math.min(5, this.frame) + '/5   Ball ' + this.roll + '   Score ' + this.score, 14, 12);
+      g.fillStyle = 'rgba(255,255,255,0.65)'; g.font = '700 14px sans-serif';
+      g.fillText(this.phase === 'aim' ? 'Tap to stop the arrow.' : this.phase === 'power' ? 'Tap in the green zone for a strong roll.' : '', 14, h - 24);
+      if (this.msgT > 0) { g.textAlign = 'center'; g.fillStyle = '#ffc93c'; g.font = '900 34px sans-serif'; g.fillText(this.msg, w / 2, h * 0.3); }
+    },
+  };
+  const LX_GAMES = { arcade: lxArcade, hoops: lxHoops, bowl: lxBowl };
+
+  function lxFunPanel() {
+    let html = lxNote('Fun Zone. Quick games that pay a little cash and XP. Each game remembers your high score.');
+    html += lxRow('Reaction Rush', 'Arcade · tap targets · best ' + LXS.hi.arcade, lxBtn('Play', 'play', 'arcade'));
+    html += lxRow('Hoops', 'Basketball · drag and shoot · best ' + LXS.hi.hoops, lxBtn('Play', 'play', 'hoops'));
+    html += lxRow('Bowling', 'Five frames · best ' + LXS.hi.bowl, lxBtn('Play', 'play', 'bowl'));
+    openPanel('Fun Zone', html, (act, d) => { if (act === 'play') { closePanel(); lxOpenGame(LX_GAMES[d.d]); } });
+  }
+
+  // ================= Speech bubbles, pedestrians who talk, tip and get angry =================
+  const LXBUB = [];
+  for (let i = 0; i < 4; i++) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 56;
+    const t = new THREE.CanvasTexture(c), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false }));
+    s.scale.set(2.8, 0.61, 1); s.visible = false; lxW.add(s);
+    LXBUB.push({ s, c, t, until: 0, tgt: null, off: 2.35 });
+  }
+  let lxClock = 0;
+  function lxSay(tgt, text, secs, danger, off) {
+    if (!tgt) return;
+    let b = LXBUB.find((q) => q.tgt === tgt) || LXBUB.find((q) => !q.tgt);
+    if (!b) b = LXBUB.reduce((a, q) => (q.until < a.until ? q : a));
+    const g = b.c.getContext('2d'); g.clearRect(0, 0, 256, 56);
+    g.fillStyle = danger ? 'rgba(200,30,40,0.96)' : 'rgba(255,255,255,0.96)';
+    g.beginPath(); if (g.roundRect) g.roundRect(4, 3, 248, 40, 12); else g.rect(4, 3, 248, 40); g.fill();
+    g.beginPath(); g.moveTo(118, 42); g.lineTo(128, 54); g.lineTo(138, 42); g.fill();
+    g.fillStyle = danger ? '#ffffff' : '#12161f'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text.length > 24 ? text.slice(0, 24) : text, 128, 24);
+    b.t.needsUpdate = true; b.tgt = tgt; b.until = lxClock + secs; b.off = off || 2.35; b.s.visible = true;
+  }
+  function lxBubbleTick() {
+    for (const b of LXBUB) {
+      if (!b.tgt) continue;
+      if (lxClock > b.until || !b.tgt.parent) { b.tgt = null; b.s.visible = false; continue; }
+      const p = b.tgt.position; b.s.position.set(p.x, p.y + b.off, p.z);
+    }
+  }
+  const LX_CHAT = ['Nice weather today!', 'So hot today!', 'I love Dubai!', 'Nice car, my friend!', 'Where is the metro?', 'Traffic is crazy.', 'Salaam!', 'Look at the Burj!', 'Time for karak chai.', 'Going shopping!', 'Happy weekend!'];
+  const LX_ANGRY = ['Hey! Watch it!', 'Oi! Be careful!', 'Are you blind?!', 'Ouch! Move!', 'Excuse me?!'];
+  const LXN = { ped: null, ev: null, prop: null, jump: false, treas: null };   // what is near the player right now
+  function lxPedsTick(dt) {
+    LXP.say -= dt;
+    let best = null, bd = 1e9, chat = null;
+    const onFoot = mode === 'foot' && !INT.active;
+    for (let i = 0; i < peds.length; i++) {
+      const p = peds[i]; if (p.state === 'dead') continue;
+      if (p.lxA > 0) p.lxA -= dt;
+      if (p.lxFace > 0) { p.lxFace -= dt; p.hum.g.rotation.y = Math.atan2(-(P.x - p.x), -(P.z - p.z)); }
+      if (!onFoot) continue;
+      const dx = p.x - P.x, dz = p.z - P.z, d2 = dx * dx + dz * dz;
+      if (d2 < 0.72 && keys.up > 0.2 && !(p.lxA > 0)) {
+        p.lxA = 8; p.lxFace = 1.6; LXS.bumps++;
+        lxSay(p.hum.g, pick(LX_ANGRY), 2.2, true); beep([200, 150], 0.15, 'sawtooth', 0.03);
+      }
+      if (d2 < 3.3 && d2 < bd) { bd = d2; best = p; }
+      if (!chat && d2 > 6 && d2 < 150 && !(p.lxA > 0)) chat = p;
+    }
+    LXN.ped = onFoot && !panelOpen ? best : null;
+    if (onFoot && LXP.say <= 0 && chat && !LXBUB.every((b) => b.tgt)) { LXP.say = rand(3, 6); lxSay(chat.hum.g, pick(LX_CHAT), 2.6, false); }
+  }
+  function lxPedTalk(p) {
+    let html = lxNote('A friendly person stops to talk to you.');
+    html += lxRow('Say hello', 'A friendly chat · XP +2', lxBtn('Hello', 'hello'));
+    html += lxRow('Help carry the shopping bags', 'People often give a tip when you help', lxBtn('Help', 'help'));
+    html += lxRow('Give a gift of ' + fmtMoney(20), 'They will be very happy', lxBtn('Give', 'gift', undefined, 'alt'));
+    openPanel('Passer-by', html, (act) => {
+      closePanel();
+      if (act === 'hello') { lxSay(p.hum.g, pick(['Hello! Welcome to Dubai!', 'Salaam, my friend!', 'Have a nice day!']), 3, false); addXP(2); p.lxFace = 3; }
+      else if (act === 'help') {
+        p.lxFace = 3;
+        if (Math.random() < 0.65) { const tip = Math.round(rand(20, 90)); lxGain(tip, 8); LXS.tips++; lxSay(p.hum.g, 'Shukran! Here is a tip', 3, false); toast('You helped carry the bags and got a tip of ' + fmtMoney(tip) + '.', 'win'); beep([784, 988], 0.3, 'sine', 0.06); }
+        else { lxSay(p.hum.g, 'Thanks, you are kind!', 3, false); addXP(5); toast('They say thank you, but no tip this time.'); }
+      } else if (act === 'gift') { if (lxPay(20)) { lxSay(p.hum.g, 'Mashallah! Thank you!', 3, false); addXP(6); p.lxFace = 3; beep([660, 880], 0.25, 'sine', 0.06); } }
+    });
+  }
+
+  // ================= Treasure chests: hidden near the sidewalks; the falcon can show them on the map =================
+  const lxRP = (cx, cz, axis, side, off, lat) => (axis === 'z' ? { x: cx * CH + side * lat, z: cz * CH + off } : { x: cx * CH + off, z: cz * CH + side * lat });
+  const LX_TREAS = [[-2, 1, 'z', 1, -30], [1, 2, 'x', -1, 28], [4, -2, 'z', -1, 26], [-5, 3, 'x', 1, -26], [6, 1, 'z', 1, -28], [-3, -3, 'x', -1, 30], [2, 4, 'z', -1, 24], [-1, -2, 'x', 1, 26]]
+    .map((a, i) => Object.assign({ id: 't' + i, g: null }, lxRP(a[0], a[1], a[2], a[3], a[4], 10.6)));
+  const LX_GOLDM = new THREE.MeshPhongMaterial({ color: 0xd4a73c, shininess: 100, specular: 0xffe9a0, emissive: 0x3a2a00 });
+  for (const t of LX_TREAS) {
+    const g = new THREE.Group(); g.position.set(t.x, 0, t.z); g.visible = false;
+    lxb(0.8, 0.45, 0.5, mat(0x6a3a1a), 0, 0.23, 0, g); lxb(0.82, 0.18, 0.52, LX_GOLDM, 0, 0.55, 0, g); lxb(0.12, 0.2, 0.06, mat(0xf2f2f2), 0, 0.42, -0.27, g);
+    const beam = lxc(0.22, 7, new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 0, 3.6, 0, g); t.beam = beam;
+    lxW.add(g); t.g = g;
+  }
+  function lxTreasTick() {
+    const F = focus(), sc = lxScouting(), now = lxClock;
+    LXN.treas = null;
+    for (const t of LX_TREAS) {
+      const found = LXS.found.includes(t.id), d = lxDist(F.x, F.z, t.x, t.z);
+      t.g.visible = !found && d < (sc ? 160 : 40) && !INT.active;
+      if (!t.g.visible) continue;
+      t.g.rotation.y = now * 0.8; t.beam.visible = sc || d < 25;
+      if (d < 2.6 && !panelOpen) {
+        LXS.found.push(t.id); t.g.visible = false;
+        const cash = Math.round(rand(400, 1800)); lxGain(cash, 25); save.gems += 1; persist();
+        toast('You found a hidden treasure chest! ' + fmtMoney(cash) + ' and 1 gem.', 'win', 4200); beep([523, 659, 784, 1047, 1319], 0.7, 'sine', 0.08);
+        for (let i = 0; i < 12; i++) emit(t.x + rand(-0.4, 0.4), 0.8, t.z + rand(-0.4, 0.4), { color: 0xffd54a, vx: rand(-2, 2), vy: rand(2, 5), vz: rand(-2, 2), life: 0.9, size: 0.3, g: 7, add: true });
+      }
+    }
+  }
+
+  // ================= Pets: a cat, a dog and a falcon built from simple boxes =================
+  function lxLeg(parent, x, y, z, w, h, m) { const p = new THREE.Group(); p.position.set(x, y, z); lxb(w, h, w, m, 0, -h / 2, 0, p); parent.add(p); return p; }
+  function lxMkCat() {
+    const g = new THREE.Group(), fur = mat(0xd98a3a), pale = mat(0xf2d6a8), dk = mat(0x1b1b1f), legs = [];
+    lxb(0.2, 0.2, 0.52, fur, 0, 0.34, 0, g); lxb(0.2, 0.19, 0.18, fur, 0, 0.42, -0.3, g); lxb(0.1, 0.07, 0.04, pale, 0, 0.38, -0.4, g);
+    for (const s of [-1, 1]) { lxb(0.06, 0.09, 0.05, fur, s * 0.07, 0.56, -0.28, g); lxb(0.04, 0.04, 0.02, dk, s * 0.05, 0.44, -0.4, g); }
+    for (const [x, z] of [[-0.07, -0.18], [0.07, -0.18], [-0.07, 0.18], [0.07, 0.18]]) legs.push(lxLeg(g, x, 0.25, z, 0.06, 0.25, fur));
+    const tail = new THREE.Group(); tail.position.set(0, 0.4, 0.27); lxb(0.05, 0.05, 0.4, fur, 0, 0.12, 0.15, tail).rotation.x = 0.6; g.add(tail);
+    return { g, legs, tail, speed: 0, ph: 0, x: 0, z: 0, h: 0 };
+  }
+  function lxMkDog() {
+    const g = new THREE.Group(), fur = mat(0x8a5a2e), pale = mat(0xf0e6d2), dk = mat(0x1b1b1f), legs = [];
+    lxb(0.3, 0.3, 0.75, fur, 0, 0.5, 0, g); lxb(0.26, 0.24, 0.26, fur, 0, 0.66, -0.46, g); lxb(0.16, 0.12, 0.16, pale, 0, 0.6, -0.62, g); lxb(0.05, 0.04, 0.03, dk, 0, 0.64, -0.71, g);
+    for (const s of [-1, 1]) { lxb(0.07, 0.17, 0.1, dk, s * 0.14, 0.62, -0.44, g); lxb(0.04, 0.04, 0.02, dk, s * 0.06, 0.7, -0.59, g); }
+    for (const [x, z] of [[-0.1, -0.27], [0.1, -0.27], [-0.1, 0.27], [0.1, 0.27]]) legs.push(lxLeg(g, x, 0.36, z, 0.09, 0.36, fur));
+    const tail = new THREE.Group(); tail.position.set(0, 0.62, 0.38); lxb(0.06, 0.06, 0.34, fur, 0, 0.1, 0.12, tail).rotation.x = 0.8; g.add(tail);
+    return { g, legs, tail, speed: 0, ph: 0, x: 0, z: 0, h: 0 };
+  }
+  function lxMkFalcon() {
+    const g = new THREE.Group(), br = mat(0x6b4a2a), dk = mat(0x3a2a18), wh = mat(0xf0e8d8), yl = mat(0xe8c030);
+    lxb(0.17, 0.15, 0.38, br, 0, 0, 0, g); lxb(0.12, 0.1, 0.18, wh, 0, -0.04, -0.07, g);
+    lxb(0.11, 0.1, 0.11, dk, 0, 0.1, -0.22, g); lxb(0.04, 0.04, 0.06, yl, 0, 0.08, -0.3, g); lxb(0.1, 0.03, 0.2, dk, 0, 0.02, 0.28, g);
+    const wings = [];
+    for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(s * 0.09, 0.04, 0); lxb(0.5, 0.025, 0.24, br, s * 0.25, 0, 0.02, w); g.add(w); wings.push(w); }
+    return { g, wings };
+  }
+  const lxPetObj = (id) => { if (!LXP.objs[id]) { const o = id === 'cat' ? lxMkCat() : lxMkDog(); lxW.add(o.g); o.g.visible = false; LXP.objs[id] = o; o.fresh = true; } return LXP.objs[id]; };
+  function lxEnsureFalcon() { if (!LXP.falcon) { LXP.falcon = lxMkFalcon(); LXP.falcon.g.visible = false; lxW.add(LXP.falcon.g); } return LXP.falcon; }
+  function lxPetsTick(dt) {
+    // hunger follows the game clock (a pet needs food about every day and a half)
+    if (LXP.lastT < 0) LXP.lastT = GC.total;
+    const dm = GC.total - LXP.lastT; LXP.lastT = GC.total;
+    if (dm > 0 && dm < 600) for (const id in LXS.pets.have) if (LXS.pets.have[id]) LXS.pets.hunger[id] = Math.max(0, LXS.pets.hunger[id] - dm * (100 / 2000));
+    const on = lxOnDubai(), foot = mode === 'foot';
+    const f = Math.sin, c = Math.cos;
+    let idx = 0;
+    for (const id of ['cat', 'dog']) {
+      if (!LXS.pets.have[id]) continue;
+      const o = lxPetObj(id), side = idx++ === 0 ? -1 : 1;
+      o.g.visible = on;
+      if (!on) continue;
+      const hungry = LXS.pets.hunger[id] < 15;
+      if (foot) {
+        const sh = Math.sin(P.h), ch = Math.cos(P.h);
+        const tx = P.x + sh * 1.5 + ch * side * 1.0, tz = P.z + ch * 1.5 - sh * side * 1.0;   // behind and beside the player
+        let dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz);
+        if (d > 45 || o.fresh) { o.x = tx; o.z = tz; dx = dz = d = 0; o.fresh = false; }
+        const sp = d > 9 ? 8 : d > 1.3 ? (hungry ? 2.2 : 3.8) : 0;
+        if (sp > 0) { const k = Math.min(1, sp * dt / d); const r = resolve(o.x + dx * k, o.z + dz * k, 0.25); o.x = r.x; o.z = r.z; o.h = Math.atan2(-dx, -dz); }
+        o.speed = sp;
+      } else o.speed = 0;
+      o.ph += o.speed * dt * 3.2 + dt * 0.5;
+      const amt = o.speed > 0 ? 0.7 : 0;
+      for (let i = 0; i < 4; i++) o.legs[i].rotation.x = f(o.ph * 2 + (i === 1 || i === 2 ? Math.PI : 0)) * amt;
+      o.tail.rotation.y = f(lxClock * (o.speed > 0 ? 9 : 5)) * (hungry ? 0.1 : 0.55);
+      o.g.position.set(o.x, o.speed > 0 ? Math.abs(f(o.ph * 2)) * 0.03 : 0, o.z); o.g.rotation.y = o.h;
+      if (hungry && lxClock > (o.cry || 0)) { o.cry = lxClock + 40; lxSay(o.g, id === 'cat' ? 'Meow... I am hungry' : 'Woof... hungry!', 3, false, 1.0); }
+    }
+    // the falcon
+    if (LXS.pets.have.falcon) {
+      const fa = lxEnsureFalcon();
+      const scouting = lxScouting();
+      if (!scouting && LXP.scoutEnd > 0) { LXP.scoutEnd = 0; toast('Your falcon is back. It marked ' + LXP.scoutN + ' places on your map.', 'win', 4500); }
+      const mode2 = scouting ? 'scout' : LXS.pets.free ? 'free' : 'perch';
+      fa.g.visible = on && !(mode2 === 'perch' && !foot && !INT.active);
+      if (on) {
+        if (mode2 === 'perch') {
+          if (fa.g.parent !== player) { player.add(fa.g); fa.g.position.set(-0.4, 1.86, 0.02); fa.g.rotation.set(0, 0.5, 0); fa.g.scale.setScalar(0.85); }
+          fa.wings[0].rotation.z = 1.45; fa.wings[1].rotation.z = -1.45;
+          if (!foot) fa.g.visible = false;
+        } else {
+          if (fa.g.parent !== lxW) { lxW.add(fa.g); fa.g.scale.setScalar(1.4); fa.g.rotation.set(0, 0, 0); }
+          const F = focus(), r = mode2 === 'scout' ? 42 : 6.5, hgt = mode2 === 'scout' ? 38 : 9 + f(lxClock) * 1.2, sp = mode2 === 'scout' ? 0.5 : 0.85;
+          LXP.a += dt * sp;
+          fa.g.position.set(F.x + c(LXP.a) * r, (F.y || 0) + hgt, F.z + f(LXP.a) * r);
+          fa.g.rotation.y = -LXP.a;
+          const fl = f(lxClock * 11) * 0.7; fa.wings[0].rotation.z = fl; fa.wings[1].rotation.z = -fl;
+          if (INT.active) fa.g.visible = false;
+        }
+      }
+    }
+  }
+  function lxFeed(id) {
+    const cost = id === 'falcon' ? 25 : 15;
+    if (LXS.pets.hunger[id] > 92) { toast('It is not hungry right now.'); return; }
+    if (!lxPay(cost)) return;
+    LXS.pets.hunger[id] = Math.min(100, LXS.pets.hunger[id] + 55); persist(); addXP(3);
+    const tgt = id === 'falcon' ? lxEnsureFalcon().g : lxPetObj(id).g;
+    lxSay(tgt, id === 'falcon' ? 'Kree! Thank you' : id === 'cat' ? 'Purr... yum!' : 'Woof woof! Yum!', 3, false, 1.0);
+    toast('You fed your ' + id + '. ' + id[0].toUpperCase() + id.slice(1) + ' is happy.', 'win'); beep([660, 880], 0.2, 'sine', 0.05);
+  }
+  function lxSendFalcon() {
+    if (!LXS.pets.have.falcon) return;
+    if (lxScouting()) { toast('The falcon is already out scouting.'); return; }
+    if (LXS.pets.hunger.falcon < 20) { toast('The falcon is too hungry to fly. Feed it first.', 'fail'); return; }
+    if (Date.now() < LXS.pets.cool) { toast('The falcon is resting. Try again in ' + Math.ceil((LXS.pets.cool - Date.now()) / 1000) + ' seconds.', 'fail'); return; }
+    LXS.pets.hunger.falcon = Math.max(0, LXS.pets.hunger.falcon - 18);
+    LXP.scoutEnd = Date.now() + 60000; LXS.pets.cool = Date.now() + 100000; persist();
+    LXP.scoutN = LX_TREAS.filter((t) => !LXS.found.includes(t.id)).length + LXPOIS.length;
+    lxEnsureFalcon().g.visible = true;
+    toast('Your falcon flies out! For one minute the map shows treasure hints, your properties and fun places.', 'win', 5200); beep([880, 1175, 1480], 0.5, 'sine', 0.06);
+  }
+  const LX_PETDEF = { cat: ['Cat', 500, 'A playful orange cat that follows you around.'], dog: ['Dog', 800, 'A loyal dog that runs behind you.'], falcon: ['Falcon (baaz)', 5000, 'Perches on your shoulder. Send it to scout the city.'] };
+  function lxPetsPanel() {
+    let html = lxNote('Adopt a pet and feed it. Hungry pets slow down. Your falcon can scout the city for treasure.');
+    for (const id of ['cat', 'dog', 'falcon']) {
+      const d = LX_PETDEF[id];
+      if (!LXS.pets.have[id]) { html += lxRow(d[0], d[2] + ' · ' + fmtMoney(d[1]), lxBtn('Adopt', 'adopt', id)); continue; }
+      const h = Math.round(LXS.pets.hunger[id]);
+      html += lxRow(d[0], 'Food ' + h + '% ' + (h < 20 ? '(hungry!)' : ''), lxBtn('Feed ' + fmtMoney(id === 'falcon' ? 25 : 15), 'feed', id, 'alt'));
+    }
+    if (LXS.pets.have.falcon) {
+      html += lxRow('Send falcon to scout', lxScouting() ? 'Scouting now: ' + Math.ceil((LXP.scoutEnd - Date.now()) / 1000) + ' s left' : 'Reveals map pins for one minute', lxBtn('Send', 'scout'));
+      html += lxRow('Falcon flight', LXS.pets.free ? 'Circling above you' : 'Perched on your shoulder', lxBtn(LXS.pets.free ? 'Perch' : 'Fly free', 'free', undefined, 'alt'));
+    }
+    openPanel('Pets and falcon', html, (act, d) => {
+      if (act === 'adopt') { const def = LX_PETDEF[d.d]; if (lxPay(def[1])) { LXS.pets.have[d.d] = 1; LXS.pets.hunger[d.d] = 100; persist(); if (d.d !== 'falcon') lxPetObj(d.d); toast('You adopted a ' + def[0].toLowerCase() + '!', 'win'); beep([523, 659, 784], 0.5, 'sine', 0.06); addXP(20); } }
+      else if (act === 'feed') lxFeed(d.d);
+      else if (act === 'scout') { lxSendFalcon(); closePanel(); return; }
+      else if (act === 'free') { LXS.pets.free = !LXS.pets.free; persist(); }
+      lxPetsPanel();
+    });
+  }
+
+  // ================= Street events: accident, wedding baraat, street performer, car meet =================
+  // Only one runs at a time, it is built near you (a few dozen boxes), shown as a red pin on the map, and removed when you leave it behind.
+  const LXSOL = [];
+  function lxSolidReg(s) {
+    const c = chunks.get(key(Math.round((s.col.minX + s.col.maxX) / 2 / CH), Math.round((s.col.minZ + s.col.maxZ) / 2 / CH)));
+    if (c && c.cols && !(c.lxs && c.lxs.has(s))) { c.cols.push(s.col); (c.lxs = c.lxs || new Set()).add(s); }
+  }
+  function lxSolid(x, z, w, d, h) { const s = { col: { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h }, dead: false }; LXSOL.push(s); lxSolidReg(s); return s; }
+  function lxSolidDrop(s) {
+    s.dead = true; const i = LXSOL.indexOf(s); if (i >= 0) LXSOL.splice(i, 1);
+    for (const c of chunks.values()) if (c.lxs && c.lxs.has(s)) { const j = c.cols.indexOf(s.col); if (j >= 0) c.cols.splice(j, 1); c.lxs.delete(s); }
+  }
+  const LX_CARC = [0xc8102e, 0x1d4fa8, 0xf2c230, 0x2a8a4a, 0xe8e8e8, 0x1a1a1f, 0xff7a1a, 0x8a2be2];
+  function lxCar(parent, col, x, z, ry) {
+    const c = new THREE.Group(); c.position.set(x, 0, z); c.rotation.y = ry;
+    lxb(1.9, 0.6, 4.3, mat(col), 0, 0.62, 0, c); lxb(1.6, 0.5, 2.2, GLASS, 0, 1.15, 0.25, c);
+    lxb(1.7, 0.08, 0.4, mat(0x101012), 0, 0.95, -1.9, c);
+    for (const sx of [-1, 1]) { lxb(0.3, 0.14, 0.06, lxBasic(0xfff1c0), sx * 0.65, 0.7, -2.16, c); lxb(0.3, 0.12, 0.06, lxBasic(0xc8102e), sx * 0.65, 0.7, 2.16, c); }
+    for (const sx of [-1, 1]) for (const sz of [-1.4, 1.4]) { const w = lxc(0.36, 0.25, TIRE, sx * 0.95, 0.36, sz, c); w.rotation.z = Math.PI / 2; }
+    parent.add(c); return c;
+  }
+  const lxGlowCache = new Map();
+  const lxGlow = (c) => { if (!lxGlowCache.has(c)) lxGlowCache.set(c, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })); return lxGlowCache.get(c); };
+  function lxPerson(parent, x, z, face, o) {
+    const h = makeHuman(pick(SHIRTS), pick(PANTS), pick(SKINS), false);
+    if (o) dressHuman(h, o);
+    h.g.position.set(x, 0, z); h.g.rotation.y = face; parent.add(h.g); return h;
+  }
+  const lxFaceTo = (dx, dz) => Math.atan2(-dx, -dz);
+  // find a quiet stretch of road ahead of you (between junctions, not the sea, the base, your villa or the Burj)
+  function lxRoadPoint(minD, maxD) {
+    const F = focus();
+    for (let i = 0; i < 16; i++) {
+      const alongZ = Math.random() < 0.5, d = rand(minD, maxD) * (Math.random() < 0.5 ? -1 : 1), k = Math.round(rand(-1, 1));
+      let x, z;
+      if (alongZ) { x = (Math.round(F.x / CH) + k) * CH; z = F.z + d; } else { z = (Math.round(F.z / CH) + k) * CH; x = F.x + d; }
+      if (z < SEA_EDGE + 60) continue;
+      const m = alongZ ? ((z % CH) + CH) % CH : ((x % CH) + CH) % CH;
+      if (m < 22 || m > CH - 22) continue;
+      if (inBase(x, z, 40) || (x > -90 && x < 10 && z > -60 && z < 20) || lxDist(x, z, BK.x, BK.z) < 90) continue;
+      return { x, z, alongZ, h: alongZ ? 0 : Math.PI / 2, side: Math.random() < 0.5 ? -1 : 1 };
+    }
+    return null;
+  }
+
+  function lxEvAccident(p) {
+    const g = new THREE.Group(); lxW.add(g);
+    const off = p.alongZ ? [1.7, 4.8] : [4.8, 1.7];
+    const c1 = lxCar(g, pick(LX_CARC), p.x, p.z, p.h + 0.55), c2 = lxCar(g, pick(LX_CARC), p.x + off[0], p.z + off[1], p.h - 0.65);
+    c2.rotation.z = 0.1; lxb(1.7, 0.1, 1.2, mat(0x111111), 0, 0.96, -1.5, c1);
+    const vx = p.x + (p.alongZ ? -4.2 : 2.2), vz = p.z + (p.alongZ ? 2.2 : -4.2);
+    const vic = lxPerson(g, vx, vz, lxFaceTo(p.x - vx, p.z - vz), null); vic.armL.rotation.x = -2.6;
+    const ev = { type: 'accident', name: 'Street accident', verb: 'help the injured driver', g, x: p.x, z: p.z, ix: vx, iz: vz, ir: 4.5, t: 0, done: false, endT: 0, sm: 0, say: 2, vic, solids: [lxSolid(p.x, p.z, 3.4, 3.4, 1.4), lxSolid(p.x + off[0], p.z + off[1], 3.4, 3.4, 1.4)], c1, c2 };
+    ev.upd = (dt) => {
+      const F = focus(), near = lxDist(F.x, F.z, p.x, p.z) < 130;
+      ev.sm -= dt; ev.say -= dt;
+      if (!ev.done && near && ev.sm <= 0) {
+        ev.sm = 0.2;
+        emit(p.x + rand(-0.3, 0.3), 1.2, p.z + rand(-0.3, 0.3), { color: 0x3c3c3c, vy: rand(1.4, 2.4), vx: rand(-0.3, 0.6), life: 2.6, size: 1.1, grow: 1.7, op: 0.7 });
+        if (Math.random() < 0.3) emit(p.x + rand(-0.3, 0.3), 1.0, p.z + rand(-0.3, 0.3), { color: 0xff8a1a, vy: rand(1, 2), life: 0.5, size: 0.5, g: 0, add: true });
+        if (Math.random() < 0.35) emit(p.x + off[0] + rand(-0.3, 0.3), 1.2, p.z + off[1] + rand(-0.3, 0.3), { color: 0x555555, vy: rand(1.2, 2), life: 2.2, size: 0.9, grow: 1.4, op: 0.6 });
+      }
+      if (!ev.done && ev.say <= 0 && lxDist(P.x, P.z, vx, vz) < 28) { ev.say = 5; lxSay(vic.g, 'Help! Please help me!', 3.5, true); }
+    };
+    ev.interact = () => {
+      let html = lxNote('Two cars have crashed. A driver is hurt and needs help. Helping pays a reward and XP.');
+      html += lxRow('Give first aid', 'You wrap a bandage and keep him calm', lxBtn('Help', 'aid'));
+      html += lxRow('Call an ambulance', 'Safe and quick', lxBtn('Call', 'amb', undefined, 'alt'));
+      html += lxRow('Pull him away from the car', 'A little risky, but he will be very thankful', lxBtn('Pull', 'pull', undefined, 'alt'));
+      openPanel('Street accident', html, (act) => {
+        closePanel(); if (ev.done) return;
+        const pay = act === 'aid' ? rand(300, 520) : act === 'amb' ? rand(200, 360) : rand(380, 650), xp = act === 'pull' ? 70 : act === 'aid' ? 60 : 45;
+        lxGain(pay, xp); LXS.events++; ev.done = true; ev.endT = 9; LXS.tips++;
+        lxSay(vic.g, 'Thank you! You saved me!', 4, false); vic.armL.rotation.x = 0;
+        toast(act === 'amb' ? 'The ambulance arrives. The driver gives you ' + fmtMoney(pay) + ' as thanks.' : 'You helped the driver. He gives you ' + fmtMoney(pay) + ' as thanks.', 'win', 4600); beep([523, 659, 784], 0.5, 'sine', 0.06);
+      });
+    };
+    return ev;
+  }
+
+  function lxEvWedding(p) {
+    const g = new THREE.Group(); lxW.add(g);
+    const hd = p.h + (Math.random() < 0.5 ? 0 : Math.PI), ux = -Math.sin(hd), uz = -Math.cos(hd), px = -uz, pz = ux;
+    const items = [];
+    const put2 = (o, along, across, y) => { items.push({ o, along, across, y: y || 0 }); };
+    for (let i = 0; i < 3; i++) {
+      const c = lxCar(g, i === 0 ? 0xf6f2e8 : pick([0xe8e8e8, 0x1a1a1f, 0xf6f2e8]), 0, 0, hd);
+      lxb(1.9, 0.14, 0.6, mat(0xff8a1a), 0, 0.96, -1.5, c); lxb(0.14, 0.6, 3.6, mat(0xf2c230), 0.96, 0.7, 0, c); lxb(0.14, 0.6, 3.6, mat(0xf2c230), -0.96, 0.7, 0, c);
+      for (const sx of [-1, 1]) lxb(0.12, 0.12, 0.12, lxBasic(0xff4fd8), sx * 0.9, 1.35, -1.0, c);
+      put2(c, -i * 7.5, 0);
+    }
+    const drum = lxPerson(g, 0, 0, 0, null); put2(drum.g, 6, 0.9); lxb(0.5, 0.35, 0.35, mat(0x8a4a1a), 0, 0.8, -0.35, drum.upper);
+    const dancers = [];
+    for (let i = 0; i < 6; i++) { const d = lxPerson(g, 0, 0, 0, pick([null, OUTFITS[1], OUTFITS[4], OUTFITS[7]])); dancers.push(d); put2(d.g, 9 + (i >> 1) * 2.2 - 1, (i % 2 ? 1 : -1) * (1.5 + (i % 3) * 0.6)); }
+    const ev = { type: 'wedding', name: 'Wedding procession', verb: 'join the wedding dance', g, x: p.x, z: p.z, ix: p.x, iz: p.z, ir: 8, t: 0, done: false, endT: 0, s: 0, joined: false, beat: 0, mel: 0, solids: [] };
+    ev.upd = (dt) => {
+      ev.s += 2.1 * dt;
+      for (const it of items) it.o.position.set(p.x + ux * (it.along + ev.s) + px * it.across, it.y, p.z + uz * (it.along + ev.s) + pz * it.across);
+      for (const it of items) if (it.o === drum.g || dancers.some((d) => d.g === it.o)) it.o.rotation.y = hd + Math.PI;
+      ev.ix = p.x + ux * (8 + ev.s); ev.iz = p.z + uz * (8 + ev.s);
+      if (LXE.hint) { LXE.hint.x = ev.ix; LXE.hint.z = ev.iz; }
+      const ph = lxClock * 6;
+      dancers.forEach((d, i) => { const q = ph + i * 1.3; animWalk(d, q * 1.5, 0.25); d.armL.rotation.x = -2.4 + Math.sin(q) * 0.5; d.armR.rotation.x = -2.4 + Math.sin(q + Math.PI) * 0.5; d.g.position.y = Math.abs(Math.sin(q * 0.8)) * 0.14; });
+      drum.armL.rotation.x = -1.1 + Math.sin(ph * 2.2) * 0.35; drum.armR.rotation.x = -1.1 + Math.sin(ph * 2.2 + 1.6) * 0.35;
+      const dd = lxDist(P.x, P.z, ev.ix, ev.iz);
+      if (dd < 55 && !INT.active) {
+        ev.beat -= dt; ev.mel -= dt;
+        if (ev.beat <= 0) { ev.beat = 0.34; beep([(Math.round(lxClock / 0.34) % 4 === 0) ? 95 : 150], 0.09, 'square', 0.03 * (1 - dd / 60)); }
+        if (ev.mel <= 0) { ev.mel = 2.7; beep([523, 622, 659, 784], 0.5, 'triangle', 0.03 * (1 - dd / 60)); }
+        if (Math.random() < dt * 0.4) emit(ev.ix + rand(-3, 3), 2.6, ev.iz + rand(-3, 3), { color: pick([0xff4fd8, 0xffc93c, 0x5affb0]), vy: 2, life: 1.2, size: 0.3, g: -1, add: true });
+      }
+      if (ev.s > 200) ev.endT = 0.01, ev.done = true;
+    };
+    ev.interact = () => {
+      let html = lxNote('A wedding baraat is passing by with music and dancing. Join in!');
+      html += lxRow('Join the dance', 'Dance with the guests, XP +30 and sweets', lxBtn('Dance', 'dance'));
+      html += lxRow('Give a shagun gift ' + fmtMoney(100), 'A blessing for the couple, XP +45', lxBtn('Give', 'gift', undefined, 'alt'));
+      openPanel('Wedding procession', html, (act) => {
+        closePanel();
+        if (act === 'dance') { if (ev.joined) { toast('You already danced. Enjoy the music!'); return; } ev.joined = true; addXP(30); addFood(25); lxSay(dancers[0].g, 'Come, dance with us!', 3, false); toast('You dance with the guests and eat sweets. Food +25.', 'win'); beep([523, 659, 784, 1047], 0.6, 'triangle', 0.06); }
+        else if (act === 'gift') { if (ev.gift) { toast('You already gave a gift.'); return; } if (lxPay(100)) { ev.gift = true; addXP(45); lxSay(dancers[1].g, 'Mubarak! Thank you!', 3, false); toast('The family thanks you for the gift.', 'win'); } }
+      });
+    };
+    return ev;
+  }
+
+  function lxEvBand(p) {
+    const g = new THREE.Group(); lxW.add(g);
+    const lat = 9.5 * p.side, sx = p.alongZ ? p.x + lat : p.x, sz = p.alongZ ? p.z : p.z + lat;
+    const fx = p.alongZ ? -p.side : 0, fz = p.alongZ ? 0 : -p.side;   // facing the road
+    const man = lxPerson(g, sx, sz, lxFaceTo(fx, fz), OUTFITS[1]); man.armL.rotation.x = -1.2; man.armR.rotation.x = -0.9;
+    lxb(0.18, 0.7, 0.14, mat(0x7a4a1a), -0.1, 0.7, -0.42, man.upper); lxb(0.34, 0.3, 0.12, mat(0x8a5a2a), -0.1, 0.45, -0.45, man.upper);
+    lxb(0.7, 0.1, 0.45, mat(0x2a2a30), sx + fx * 1.2, 0.05, sz + fz * 1.2, g); lxb(0.6, 0.04, 0.35, mat(0xd8b24a), sx + fx * 1.2, 0.12, sz + fz * 1.2, g);
+    const aud = [];
+    for (let i = 0; i < 4; i++) {
+      const ax = sx + fx * (3.2 + (i % 2) * 0.8) + (p.alongZ ? 0 : (i - 1.5) * 1.1), az = sz + fz * (3.2 + (i % 2) * 0.8) + (p.alongZ ? (i - 1.5) * 1.1 : 0);
+      aud.push(lxPerson(g, ax, az, lxFaceTo(sx - ax, sz - az), null));
+    }
+    const ev = { type: 'band', name: 'Street performer', verb: 'listen to the street performer', g, x: sx, z: sz, ix: sx, iz: sz, ir: 6, t: 0, done: false, endT: 0, mel: 0, note: 0, say: 3, tipped: 0, solids: [] };
+    ev.upd = (dt) => {
+      const dd = lxDist(P.x, P.z, sx, sz);
+      man.armR.rotation.x = -0.9 + Math.sin(lxClock * 7) * 0.12;
+      aud.forEach((a, i) => { a.g.position.y = Math.abs(Math.sin(lxClock * 4 + i)) * 0.05; });
+      if (dd < 40 && !INT.active) {
+        ev.mel -= dt; ev.note -= dt;
+        if (ev.mel <= 0) { ev.mel = 4.2; beep([392, 440, 494, 587, 523, 440], 1.6, 'triangle', 0.04 * (1 - dd / 45)); }
+        if (ev.note <= 0) { ev.note = 0.5; emit(sx + rand(-0.4, 0.4), 2.1, sz + rand(-0.4, 0.4), { color: 0xffe28a, vy: 1.6, vx: rand(-0.4, 0.4), life: 1.4, size: 0.35, g: -0.5, add: true }); }
+        ev.say -= dt; if (ev.say <= 0 && dd < 20) { ev.say = 7; lxSay(pick(aud).g, pick(['Wow, beautiful!', 'Play more!', 'What a voice!']), 2.6, false); }
+      }
+    };
+    ev.interact = () => {
+      let html = lxNote('A street performer plays the oud and sings. The crowd loves it. You can leave a tip.');
+      html += lxRow('Tip ' + fmtMoney(10), 'XP +3', lxBtn('Tip', 't1'));
+      html += lxRow('Tip ' + fmtMoney(50), 'XP +12', lxBtn('Tip', 't2', undefined, 'alt'));
+      html += lxRow('Tip ' + fmtMoney(200), 'XP +40 · a song for you', lxBtn('Tip', 't3', undefined, 'alt'));
+      openPanel('Street performer', html, (act) => {
+        const amt = act === 't1' ? 10 : act === 't2' ? 50 : 200; if (!lxPay(amt)) return;
+        closePanel(); addXP(act === 't1' ? 3 : act === 't2' ? 12 : 40); ev.tipped += amt;
+        lxSay(man.g, act === 't3' ? 'A song just for you, friend!' : 'Shukran, my friend!', 3.2, false); beep(act === 't3' ? [523, 659, 784, 1047, 784, 659] : [659, 784], 0.8, 'triangle', 0.06);
+      });
+    };
+    return ev;
+  }
+
+  function lxEvMeet(p) {
+    const g = new THREE.Group(); lxW.add(g);
+    const lat = 5.3 * p.side, ux = p.alongZ ? 0 : 1, uz = p.alongZ ? 1 : 0, solids = [];
+    const neon = [0x2a8cff, 0xff2fb4, 0x2aff7a, 0x9a4aff, 0xff2a2a, 0xffffff];
+    for (let i = 0; i < 6; i++) {
+      const al = (i - 2.5) * 5.6, cx = p.alongZ ? p.x + lat : p.x + al, cz = p.alongZ ? p.z + al : p.z + lat;
+      const c = lxCar(g, pick(LX_CARC), cx, cz, p.h + (i % 2 ? 0.0 : Math.PI));
+      const gl = lxp(2.7, 5.2, lxGlow(neon[i]), 0, 0.07, 0, 0, c); gl.rotation.x = -Math.PI / 2;
+      if (i % 3 === 0) lxb(1.9, 0.08, 0.5, mat(0x111114), 0, 1.45, 1.9, c);
+      solids.push(lxSolid(cx, cz, p.alongZ ? 2.6 : 5.0, p.alongZ ? 5.0 : 2.6, 1.4));
+    }
+    const lat2 = 8.4 * p.side, crowd = [];
+    for (let i = 0; i < 5; i++) {
+      const al = (i - 2) * 4.5, cx = p.alongZ ? p.x + lat2 : p.x + al, cz = p.alongZ ? p.z + al : p.z + lat2;
+      crowd.push(lxPerson(g, cx, cz, lxFaceTo(p.alongZ ? -p.side : 0, p.alongZ ? 0 : -p.side), OUTFITS[i === 1 ? 6 : 0]));
+    }
+    const ev = { type: 'meet', name: 'Car meet', verb: 'join the car meet', g, x: p.x, z: p.z, ix: p.x + (p.alongZ ? lat2 : 0), iz: p.z + (p.alongZ ? 0 : lat2), ir: 8, t: 0, done: false, endT: 0, say: 3, solids, prize: false };
+    ev.upd = (dt) => {
+      ev.say -= dt;
+      if (ev.say <= 0 && lxDist(P.x, P.z, p.x, p.z) < 30) { ev.say = 6; lxSay(pick(crowd).g, pick(['Nice build!', 'Look at that wheel!', 'So loud!', 'Clean car!']), 2.6, false); }
+      crowd.forEach((c, i) => { c.armR.rotation.x = Math.sin(lxClock * 2 + i) * 0.06; });
+    };
+    ev.interact = () => {
+      const mine = save.owned ? save.owned.length : 1;
+      let html = lxNote('Car lovers gather with glowing cars. Admire them, rev up, or enter the little contest.');
+      html += lxRow('Admire the cars', 'XP +8', lxBtn('Look', 'look'));
+      html += lxRow('Rev the engine', 'Make some noise · XP +4', lxBtn('Rev', 'rev', undefined, 'alt'));
+      html += lxRow('Enter the contest', ev.prize ? 'Already entered' : 'You own ' + mine + ' car' + (mine > 1 ? 's' : '') + ': the prize is bigger with more', ev.prize ? '' : lxBtn('Enter', 'prize'));
+      openPanel('Car meet', html, (act) => {
+        if (act === 'look') { addXP(8); lxSay(pick(crowd).g, 'Nice to see you here!', 2.5, false); toast('What a line-up of cars!'); }
+        else if (act === 'rev') { addXP(4); beep([80, 120, 160], 0.7, 'sawtooth', 0.07); lxSay(pick(crowd).g, 'Woooo!', 2.2, false); }
+        else if (act === 'prize' && !ev.prize) { ev.prize = true; const pay = Math.round(120 + mine * 60 + rand(0, 200)); lxGain(pay, 50); LXS.events++; toast('You won a prize in the car contest: ' + fmtMoney(pay) + '!', 'win', 4200); beep([523, 659, 784, 1047], 0.6, 'sine', 0.07); }
+        closePanel();
+      });
+    };
+    return ev;
+  }
+
+  const LX_EVT = { accident: [lxEvAccident, 'A street accident was reported nearby. Look for the red pin on the map.', 'Street accident'], wedding: [lxEvWedding, 'A wedding procession is passing nearby with music. See the red pin on the map.', 'Wedding procession'], band: [lxEvBand, 'A street performer is playing nearby. See the red pin on the map.', 'Street performer'], meet: [lxEvMeet, 'A car meet has started nearby. See the red pin on the map.', 'Car meet'] };
+  let lxEvOrder = 0;
+  function lxSpawnEvent(type) {
+    if (LXE.cur) return null;
+    const p = lxRoadPoint(70, 120); if (!p) return null;
+    type = type || ['accident', 'band', 'wedding', 'meet'][lxEvOrder++ % 4];
+    const def = LX_EVT[type], ev = def[0](p);
+    LXE.cur = ev; LXE.hint = { n: def[2], x: ev.ix, z: ev.iz, k: 'lxev', major: true };
+    toast(def[1], 'win', 5000); beep([880, 660, 880], 0.3, 'sine', 0.05);
+    return ev;
+  }
+  function lxEndEvent() {
+    const ev = LXE.cur; if (!ev) return;
+    for (const s of ev.solids || []) lxSolidDrop(s);
+    lxDisposeGroup(ev.g); LXE.cur = null; LXE.hint = null; LXN.ev = null; LXE.next = rand(100, 170);
+  }
+  function lxEventTick(dt) {
+    const ev = LXE.cur;
+    if (!ev) {
+      if (!lxOnDubai() || INT.active || panelOpen || LXG.cur || LXJ.on || phoneOpen) return;
+      LXE.next -= dt; if (LXE.next <= 0) { LXE.next = 40; if (!lxSpawnEvent()) LXE.next = 10; }
+      return;
+    }
+    ev.t += dt; ev.upd(dt);
+    const F = focus();
+    if (ev.done) { ev.endT -= dt; if (ev.endT <= 0) lxEndEvent(); return; }
+    if (lxDist(F.x, F.z, ev.ix, ev.iz) > 340 || ev.t > 480 || WORLD.id !== 'dubai') { lxEndEvent(); return; }
+    LXN.ev = mode === 'foot' && !INT.active && !panelOpen && lxDist(P.x, P.z, ev.ix, ev.iz) < ev.ir ? ev : null;
+  }
+
+  // ================= Burj Khalifa Sky Jump: base jump with a parachute, or a bungee dive =================
+  const LXJB = { x: BK.x + 11, z: BK.z + 34 }, JTOP = 520;
+  const LXJ = { on: false, phase: '', kind: '', y: 0, vy: 0, t: 0, flips: 0, rotV: 0, rot: 0, x: 0, z: 0, ret: null, openY: 0, minY: 1e9, cam: [0, 0, 0, 0, 0, 0], ui: 0 };
+  const jumpBoard = new THREE.Group(); jumpBoard.position.set(BK.x, JTOP, BK.z + 14); jumpBoard.visible = false; lxW.add(jumpBoard);
+  lxb(3.6, 0.5, 16, mat(0x2a2d33), 0, 0, 0, jumpBoard); lxb(3.0, 0.08, 15, mat(0xc8102e), 0, 0.3, 0, jumpBoard);
+  for (const s of [-1, 1]) lxb(0.12, 1.1, 14, MAT.rail, s * 1.75, 0.8, -1, jumpBoard);
+  const chuteG = new THREE.Group(); chuteG.visible = false; lxW.add(chuteG);
+  { const cm = lxs(1, mat(0xe8423f), 0, 3.4, 0, chuteG); cm.scale.set(3.3, 1.5, 3.3); lxs(1, mat(0xf4f4f4), 0, 3.5, 0, chuteG).scale.set(1.1, 1.52, 3.32);
+    for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) { const l = lxb(0.03, 3.4, 0.03, mat(0xdddddd), x * 0.5, 1.7, z * 0.5, chuteG); l.rotation.set(z * 0.1, 0, -x * 0.1); } }
+  const jumpBooth = new THREE.Group(); jumpBooth.position.set(LXJB.x, 0, LXJB.z); lxW.add(jumpBooth);
+  lxb(5.5, 0.3, 4, mat(0x2a2d33), 0, 0.15, 0, jumpBooth); lxb(5.5, 0.06, 4, mat(0xff9f1a), 0, 0.32, 0, jumpBooth);
+  lxc(0.12, 6, MAT.rail, -2.4, 3, 0, jumpBooth); lxc(0.12, 6, MAT.rail, 2.4, 3, 0, jumpBooth);
+  lxb(5.8, 1.5, 0.2, labelMat('SKY JUMP · BURJ KHALIFA', '#ffffff', '#c8102e', 512, 128, 44), 0, 5.4, 0, jumpBooth).material = labelMat('SKY JUMP · BURJ KHALIFA', '#ffffff', '#c8102e', 512, 128, 44);
+  { const cm = lxs(1, mat(0xff9f1a), 0, 7.2, 0, jumpBooth); cm.scale.set(1.6, 0.8, 1.6); }
+  lxb(1.4, 1.1, 0.8, mat(0x3a2418), 0, 0.85, 1.2, jumpBooth); lxb(1.5, 0.1, 0.9, mat(0xd8b24a), 0, 1.45, 1.2, jumpBooth);
+  LXPOIS.push({ n: 'Burj Khalifa Sky Jump', x: LXJB.x, z: LXJB.z, k: 'lxjump', major: true });
+  const jEl = document.createElement('div'); jEl.id = 'lxJ'; jEl.hidden = true; document.body.appendChild(jEl);
+  const jTx = document.createElement('div'); jTx.id = 'lxJt'; jTx.hidden = true; document.body.appendChild(jTx);
+  jEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) lxJumpAct(b.dataset.a); });
+  function lxJumpUI() {
+    const p = LXJ.phase;
+    jEl.hidden = !(p === 'top' || p === 'fall'); jTx.hidden = !LXJ.on || p === 'end';
+    if (p === 'top') jEl.innerHTML = '<button data-a="jump">JUMP!</button><button class="alt" data-a="back">BACK</button>';
+    else if (p === 'fall') jEl.innerHTML = LXJ.kind === 'base' ? '<button class="red" data-a="chute">OPEN CHUTE</button>' : '<button data-a="flip">FLIP!</button>';
+  }
+  function lxJumpPanel() {
+    let html = lxNote('Jump from the top of the Burj Khalifa! Base jump: fall freely, then open your parachute before you hit the ground (the longer you wait, the more points, but not too late!). Bungee: dive, bounce and tap FLIP for tricks.');
+    html += lxRow('Base jump with parachute', fmtMoney(150) + ' · best ' + LXS.hi.jump, lxBtn('Jump', 'base'));
+    html += lxRow('Bungee dive', fmtMoney(100) + ' · best ' + LXS.hi.bungee, lxBtn('Dive', 'bungee', undefined, 'alt'));
+    openPanel('Burj Khalifa Sky Jump', html, (act) => { if (act === 'base' || act === 'bungee') lxJumpStart(act); });
+  }
+  function lxJumpStart(kind) {
+    if (LXJ.on || INT.active || mode !== 'foot' || uiBusy) { if (mode !== 'foot') toast('Get out of your vehicle first.'); return; }
+    const price = kind === 'base' ? 150 : 100; if (!lxPay(price)) return;
+    closePanel();
+    fadeThen(() => {
+      Object.assign(LXJ, { on: true, kind, phase: 'top', ret: { x: P.x, z: P.z, h: P.h }, x: BK.x, z: BK.z + 20, y: JTOP, vy: 0, t: 0, flips: 0, rotV: 0, rot: 0, openY: 0, minY: 1e9 });
+      P.x = LXJ.x; P.z = LXJ.z; P.h = Math.PI;
+      INT.frozen = true; INT.camFn = lxJumpCam; jumpBoard.visible = true;
+      player.rotation.order = 'YXZ'; player.position.set(LXJ.x, JTOP + 0.3, LXJ.z); player.rotation.set(0, Math.PI, 0);
+      snapCam = true; lxJumpUI(); toast('You stand on the Sky Jump board, 520 m up. Tap JUMP when you are ready.', 'win', 4500);
+    }, 400);
+  }
+  const lxJumpCam = () => LXJ.cam;
+  function lxJumpAct(a) {
+    if (!LXJ.on) return;
+    if (a === 'back' && LXJ.phase === 'top') { lxJumpEnd(null); return; }
+    if (a === 'jump' && LXJ.phase === 'top') { LXJ.phase = 'fall'; LXJ.t = 0; LXJ.vy = 4; LXJ.z += 0.6; lxJumpUI(); beep([300, 220, 160], 0.5, 'sine', 0.06); }
+    else if (a === 'chute' && LXJ.phase === 'fall' && LXJ.kind === 'base') {
+      if (LXJ.y < 30) return;
+      LXJ.openY = LXJ.y; LXJ.phase = 'chute'; LXJ.t = 0; chuteG.visible = true; lxJumpUI(); beep([440, 330], 0.4, 'sine', 0.06);
+    } else if (a === 'flip' && LXJ.phase === 'fall' && LXJ.kind === 'bungee' && LXJ.rotV <= 0.5 && LXJ.flips < 6) { LXJ.flips++; LXJ.rotV = 1; beep([660 + LXJ.flips * 80], 0.12, 'square', 0.05); }
+  }
+  function lxJumpTick(dt) {
+    if (!LXJ.on) return;
+    if (LXJ.phase === 'end') return;
+    LXJ.t += dt;
+    const ph = LXJ.phase, c = LXJ.cam;
+    if (ph === 'fall') {
+      if (LXJ.kind === 'base') {
+        LXJ.vy = Math.max(-62, LXJ.vy - 24 * dt); LXJ.y += LXJ.vy * dt; LXJ.z += 4 * dt;
+        if (LXJ.y <= 1.2) { LXJ.y = 1.2; lxJumpFinish(0, 'Too late! You did not open the parachute.'); }
+      } else {
+        LXJ.vy -= 24 * dt;
+        const stretch = (JTOP - 110) - LXJ.y;
+        if (stretch > 0) LXJ.vy += (1.9 * stretch - 0.35 * LXJ.vy) * dt;
+        LXJ.y += LXJ.vy * dt; LXJ.z += 1.2 * dt; LXJ.minY = Math.min(LXJ.minY, LXJ.y);
+        if (LXJ.t > 11) lxJumpFinish(40 + LXJ.flips * 25 + Math.round((JTOP - LXJ.minY) / 10), 'Great bungee dive!');
+      }
+    } else if (ph === 'chute') {
+      const tv = -Math.max(10, Math.min(34, LXJ.y / 5));
+      LXJ.vy += (tv - LXJ.vy) * Math.min(1, dt * 2.2); LXJ.y += LXJ.vy * dt; LXJ.z += 3 * dt;
+      if (LXJ.y <= 0.2) {
+        const fell = JTOP - LXJ.openY, bonus = LXJ.openY > 80 && LXJ.openY < 170 ? 10 : 0;
+        lxJumpFinish(Math.round((LXJ.openY < 60 ? 0.5 : 1) * fell / 10) + bonus, bonus ? 'Perfect timing!' : LXJ.openY < 60 ? 'Close one! You opened it very low.' : 'Safe landing!');
+      }
+    }
+    if (LXJ.phase === 'end') return;
+    const x = LXJ.x, y = LXJ.y, z = LXJ.z;
+    P.x = x; P.z = z;
+    if (LXJ.rotV > 0) { LXJ.rotV -= dt * 2; LXJ.rot += dt * 12.5; }
+    player.position.set(x, Math.max(0.05, y), z);
+    if (ph === 'top') { player.rotation.set(0, Math.PI, 0); c[0] = x - 4; c[1] = y + 2.3; c[2] = z - 7; c[3] = x; c[4] = y + 0.6; c[5] = z + 12; }
+    else if (ph === 'chute') {
+      player.rotation.set(0, Math.PI, 0); chuteG.position.set(x, y, z); armL.rotation.x = armR.rotation.x = -2.9; legL.rotation.x = 0.15; legR.rotation.x = -0.1;
+      c[0] = x + 3; c[1] = y + 2; c[2] = z - 10; c[3] = x; c[4] = y + 0.5; c[5] = z + 3;
+    } else {
+      const pitch = LXJ.kind === 'base' ? -1.3 : -0.2 - LXJ.rot;
+      player.rotation.set(pitch, Math.PI, 0);
+      armL.rotation.z = -1.3; armR.rotation.z = 1.3; legL.rotation.z = -0.4; legR.rotation.z = 0.4; armL.rotation.x = armR.rotation.x = 0;
+      c[0] = x + 2; c[1] = y + (LXJ.kind === 'base' ? 5 : 3); c[2] = z - (LXJ.kind === 'base' ? 9 : 12); c[3] = x; c[4] = y - (LXJ.kind === 'base' ? 8 : 1); c[5] = z + 2;
+    }
+    LXJ.ui -= dt;
+    if (LXJ.ui <= 0) { LXJ.ui = 0.1; jTx.textContent = ph === 'top' ? 'Burj Khalifa · 520 m up' : 'Height ' + Math.max(0, Math.round(y)) + ' m · ' + Math.round(Math.abs(LXJ.vy) * 3.6) + ' km/h' + (LXJ.kind === 'bungee' ? ' · flips ' + LXJ.flips : ''); }
+  }
+  function lxJumpFinish(score, msg) {
+    if (LXJ.phase === 'end') return;
+    lxJumpEnd({ score, msg });
+  }
+  function lxJumpEnd(res) {
+    LXJ.phase = 'end'; jEl.hidden = true; jTx.hidden = true;
+    fadeThen(() => {
+      INT.frozen = false; INT.camFn = null; LXJ.on = false; jumpBoard.visible = false; chuteG.visible = false;
+      resetPose(); player.rotation.order = 'XYZ'; P.x = LXJB.x - 3.5; P.z = LXJB.z + 5; P.h = Math.PI; player.position.set(P.x, 0, P.z); player.rotation.set(0, P.h, 0);
+      armL.rotation.z = armR.rotation.z = legL.rotation.z = legR.rotation.z = 0; snapCam = true; updateChunks(P.x, P.z);
+      if (!res) return;
+      const key2 = LXJ.kind === 'base' ? 'jump' : 'bungee', best = LXS.hi[key2], isBest = res.score > best;
+      if (isBest) LXS.hi[key2] = res.score;
+      const pay = res.score > 0 ? Math.min(260, 30 + res.score * 3) : 0;
+      lxGain(pay, Math.round(res.score / 2));
+      openPanel('Sky Jump result', lxNote(res.msg) + lxRow('Points: ' + res.score, isBest ? 'New high score!' : 'High score: ' + Math.max(best, res.score), '') + lxRow('You earned ' + fmtMoney(pay), 'Plus XP', lxBtn('Again', 'again')), (act) => { if (act === 'again') lxJumpPanel(); });
+      if (res.score > 0) beep([523, 659, 784], 0.5, 'sine', 0.07);
+    }, 500);
+  }
+
+  // ================= Property and business: shopfronts around Dubai that you can buy, staff and upgrade =================
+  const LX_TYPE = {
+    flat: { col: 0xcfbf9a, awn: 0x3a6ea5, tag: 'FLAT FOR RENT' }, shop: { col: 0xd9c8a0, awn: 0xc8102e, tag: 'SHOP' }, cafe: { col: 0xe8d8b8, awn: 0x2a8a4a, tag: 'CAFE' },
+    restaurant: { col: 0xd8b890, awn: 0xff7a1a, tag: 'RESTAURANT' }, showroom: { col: 0xe8ecf2, awn: 0x1a1a1f, tag: 'CAR SHOWROOM' }, gym: { col: 0xb8c0cc, awn: 0x8a2be2, tag: 'GYM' }, salon: { col: 0xf0d8e0, awn: 0xe86fa0, tag: 'SALON' },
+  };
+  const LX_PROPS = [
+    ['marinaflat', 'Marina Flat', 'flat', 180000, 1500, -6, 3, 'z', 1, 22], ['jumflat', 'Jumeirah Flat', 'flat', 240000, 2000, -3, -3, 'z', -1, 22], ['dtflat', 'Downtown Flat', 'flat', 320000, 2700, 1, 2, 'x', 1, 22],
+    ['corner', 'Corner Store', 'shop', 90000, 800, -2, 1, 'z', 1, -22], ['phones', 'Phone Shop', 'shop', 120000, 1100, -4, 2, 'x', -1, 22],
+    ['karak', 'Karak Cafe', 'cafe', 140000, 1300, 2, -2, 'z', 1, 22], ['chai', 'Creek Chai Corner', 'cafe', 110000, 1000, 7, -1, 'x', 1, -22],
+    ['mandi', 'Mandi House', 'restaurant', 260000, 2300, 5, 3, 'z', -1, -22], ['shawarma', 'Shawarma Palace', 'restaurant', 200000, 1800, -1, 3, 'x', 1, 22],
+    ['showroom', 'My Car Showroom', 'showroom', 650000, 6000, 0, 2, 'x', -1, 22], ['gym', 'Iron Gym', 'gym', 280000, 2400, 3, 3, 'z', 1, 22], ['salon', 'Royal Salon', 'salon', 170000, 1500, -3, 4, 'x', 1, -22],
+  ].map((a) => {
+    const pos = lxRP(a[5], a[6], a[7], a[8], a[9], 11.6), yaw = a[7] === 'z' ? (a[8] > 0 ? -Math.PI / 2 : Math.PI / 2) : (a[8] > 0 ? Math.PI : 0);
+    return { id: a[0], n: a[1], type: a[2], price: a[3], base: a[4], x: pos.x, z: pos.z, yaw, axis: a[7], g: null, board: null, boardOwned: null };
+  });
+  function lxBuildProp(p) {
+    const T = LX_TYPE[p.type], g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = p.yaw; g.visible = false;
+    lxb(7, 3.8, 3.2, mat(T.col), 0, 1.9, 0, g); lxb(7.3, 0.25, 3.5, mat(0x4a4d55), 0, 3.9, 0, g);
+    lxb(4.6, 2.1, 0.1, GLASS, -0.6, 1.35, 1.62, g); lxb(1.3, 2.4, 0.12, mat(0x2a2d33), 2.4, 1.2, 1.62, g); lxb(0.1, 0.5, 0.06, GOLD, 2.0, 1.2, 1.7, g);
+    const aw = lxb(7.2, 0.14, 1.5, mat(T.awn), 0, 2.85, 2.25, g); aw.rotation.x = 0.22;
+    lxp(6.4, 1.0, labelMat(p.n.toUpperCase(), '#ffffff', '#14212e', 512, 80, 40), 0, 3.45, 1.64, 0, g);
+    lxp(5.4, 0.45, labelMat(T.tag, '#ffd54a', '#14212e', 512, 64, 36), -0.6, 2.35, 1.66, 0, g);
+    lxc(0.06, 2.6, MAT.rail, 3.9, 1.3, 2.6, g);
+    p.board = lxp(2.2, 1.0, labelMat('FOR SALE', '#ffffff', '#c8102e', 256, 96, 52), 3.9, 2.6, 2.62, 0, g);
+    lxW.add(g); p.g = g;
+    p.sol = lxSolid(p.x, p.z, p.axis === 'z' ? 3.4 : 7.2, p.axis === 'z' ? 7.2 : 3.4, 4);
+  }
+  for (const p of LX_PROPS) { lxBuildProp(p); LXPOIS.push({ n: p.n, x: p.x, z: p.z, k: 'lxprop', major: false, prop: p }); }
+  const lxPropSt = (p) => LXS.props[p.id] || null;
+  const lxRate = (p) => { const s = lxPropSt(p); if (!s) return 0; return Math.max(0, p.base * (1 + 0.45 * (s.lvl - 1)) * (1 + 0.12 * s.staff) - s.staff * 40); };
+  const lxPend = (p) => { const s = lxPropSt(p); if (!s) return 0; return lxRate(p) * Math.min(48, Math.max(0, GC.total - s.last) / 60); };
+  const lxMaxStaff = (s) => 3 + 2 * s.lvl;
+  function lxCollect(p, quiet) {
+    const s = lxPropSt(p), pend = Math.floor(lxPend(p)); if (!s || pend < 1) return 0;
+    s.last = GC.total; lxGain(pend, Math.max(1, Math.round(pend / 600)));
+    if (!quiet) { toast('You collected ' + fmtMoney(pend) + ' from ' + p.n + '.', 'win', 3500); beep([784, 988], 0.3, 'sine', 0.06); }
+    return pend;
+  }
+  function lxPropPanel(p) {
+    const s = lxPropSt(p), T = LX_TYPE[p.type];
+    let html;
+    if (!s) {
+      html = lxNote(T.tag.charAt(0) + T.tag.slice(1).toLowerCase() + ' for sale. It earns about ' + fmtMoney(lxRateFor(p, 1, 0)) + ' every game hour. Staff and upgrades earn more.');
+      html += lxRow(p.n, 'Price ' + fmtMoney(p.price), lxBtn('Buy', 'buy'));
+      html += lxRow('Show on the map', 'Set a destination', lxBtn('GPS', 'gps', undefined, 'alt'));
+    } else {
+      const pend = Math.floor(lxPend(p));
+      html = lxNote(p.n + ' is yours. Level ' + s.lvl + ' of 5, ' + s.staff + ' staff. Profit: ' + fmtMoney(lxRate(p)) + ' per game hour.');
+      html += lxRow('Waiting to collect', fmtMoney(pend), lxBtn('Collect', 'collect', undefined, pend < 1 ? '' : ''));
+      html += lxRow('Upgrade to level ' + (s.lvl + 1), s.lvl >= 5 ? 'Maximum level' : fmtMoney(Math.round(p.price * 0.2 * s.lvl)) + ' · more profit', s.lvl >= 5 ? '' : lxBtn('Upgrade', 'up', undefined, 'alt'));
+      html += lxRow('Hire staff (' + s.staff + '/' + lxMaxStaff(s) + ')', s.staff >= lxMaxStaff(s) ? 'Full team' : fmtMoney(3000 + s.staff * 1500) + ' · +12% profit each', s.staff >= lxMaxStaff(s) ? '' : lxBtn('Hire', 'hire', undefined, 'alt'));
+      html += lxRow('Sell this property', 'Get ' + fmtMoney(Math.round(p.price * 0.7)) + ' back', lxBtn('Sell', 'sell', undefined, 'alt'));
+    }
+    openPanel(p.n, html, (act) => {
+      if (act === 'buy') { if (lxPay(p.price)) { LXS.props[p.id] = { lvl: 1, staff: 0, last: GC.total }; persist(); addXP(80); toast('You bought ' + p.n + '! It is yours now.', 'win', 4200); beep([523, 659, 784, 1047], 0.6, 'sine', 0.07); lxPropSigns(); } }
+      else if (act === 'gps') { closePanel(); setWaypoint({ n: p.n, x: p.x, z: p.z }); return; }
+      else if (act === 'collect') { if (!lxCollect(p)) toast('Nothing to collect yet. Profit builds up over game time.'); }
+      else if (act === 'up') { if (s && s.lvl < 5 && lxPay(Math.round(p.price * 0.2 * s.lvl))) { lxCollect(p, true); s.lvl++; persist(); addXP(30); toast(p.n + ' is now level ' + s.lvl + '.', 'win'); } }
+      else if (act === 'hire') { if (s && s.staff < lxMaxStaff(s) && lxPay(3000 + s.staff * 1500)) { lxCollect(p, true); s.staff++; persist(); addXP(10); toast('You hired a new worker.', 'win'); } }
+      else if (act === 'sell') { lxCollect(p, true); lxGain(Math.round(p.price * 0.7)); delete LXS.props[p.id]; persist(); toast('You sold ' + p.n + '.'); lxPropSigns(); }
+      lxPropPanel(p);
+    });
+  }
+  const lxRateFor = (p, lvl, staff) => p.base * (1 + 0.45 * (lvl - 1)) * (1 + 0.12 * staff) - staff * 40;
+  function lxPropSigns() {
+    for (const p of LX_PROPS) {
+      const own = !!lxPropSt(p); if (p.boardOwned === own) continue; p.boardOwned = own;
+      p.board.material = own ? labelMat('SOLD · MINE', '#ffffff', '#1f8a4c', 256, 96, 44) : labelMat('FOR SALE', '#ffffff', '#c8102e', 256, 96, 52);
+    }
+  }
+  function lxBizPanel() {
+    let own = 0, pend = 0, perH = 0, html = '';
+    for (const p of LX_PROPS) if (lxPropSt(p)) { own++; pend += Math.floor(lxPend(p)); perH += lxRate(p); }
+    html += lxNote('Buy shops, flats and restaurants. They earn profit as game time passes. Walk into your own shopfront to collect, or collect here. Staff and upgrades raise the profit.');
+    html += lxRow('Your business', own + ' properties · ' + fmtMoney(perH) + ' per game hour', own ? lxBtn('Collect all ' + fmtMoney(pend), 'all') : '');
+    const F = focus();
+    for (const p of LX_PROPS.slice().sort((a, b) => lxDist(F.x, F.z, a.x, a.z) - lxDist(F.x, F.z, b.x, b.z))) {
+      const s = lxPropSt(p);
+      html += lxRow(p.n, s ? 'Level ' + s.lvl + ' · ' + s.staff + ' staff · ' + fmtMoney(Math.floor(lxPend(p))) + ' waiting' : 'For sale ' + fmtMoney(p.price) + ' · ' + fmtDist(lxDist(F.x, F.z, p.x, p.z)), lxBtn(s ? 'Manage' : 'View', 'open', p.id, s ? '' : 'alt'));
+    }
+    openPanel('Business', html, (act, d) => {
+      if (act === 'all') { let t = 0; for (const p of LX_PROPS) t += lxCollect(p, true); if (t) { toast('You collected ' + fmtMoney(t) + ' from your business.', 'win'); beep([784, 988], 0.3, 'sine', 0.06); } else toast('Nothing to collect yet.'); lxBizPanel(); }
+      else if (act === 'open') lxPropPanel(LX_PROPS.find((q) => q.id === d.d));
+    });
+  }
+  let lxPropT = 0;
+  function lxPropTick(dt) {
+    const F = focus(), dub = WORLD.id === 'dubai';
+    lxPropT -= dt;
+    for (const p of LX_PROPS) p.g.visible = dub && !INT.active && Math.abs(p.x - F.x) < 150 && Math.abs(p.z - F.z) < 150;
+    LXN.prop = null;
+    if (!dub || INT.active || mode !== 'foot') return;
+    let bd = 1e9;
+    for (const p of LX_PROPS) {
+      const d = lxDist(P.x, P.z, p.x, p.z); if (d < 5 && d < bd) { bd = d; LXN.prop = p; }
+    }
+    const p = LXN.prop;
+    if (p && lxPropSt(p) && d2ok(p) && !panelOpen && lxPropT <= 0) { lxPropT = 6; if (lxPend(p) >= 20) lxCollect(p); }
+  }
+  const d2ok = (p) => lxDist(P.x, P.z, p.x, p.z) < 4.6;
+
+  // ================= Villa decorating: eight themes, pool party lights, a trophy shelf, a majlis corner and plants =================
+  const LX_THEMES = [
+    { n: 'Classic Gold', wall: 0xe8d9b0, rug: ['#1d2a5a', '#d4a73c'], cush: 0xd4a73c, lamp: 0xd4a73c, price: 2500 },
+    { n: 'Modern White', wall: 0xf2f2f2, rug: ['#e8e8e8', '#9aa0a8'], cush: 0x2f86b8, lamp: 0xcfd4da, price: 2000 },
+    { n: 'Royal Blue', wall: 0x2a4a8a, rug: ['#102a5a', '#c8d4f0'], cush: 0xf2c230, lamp: 0xf2c230, price: 3000 },
+    { n: 'Desert Sand', wall: 0xd8bf8e, rug: ['#9a6a3a', '#f0dfb0'], cush: 0xa0522d, lamp: 0xb8863a, price: 2200 },
+    { n: 'Emerald Majlis', wall: 0x1f6a4a, rug: ['#0f4a30', '#e3cf8a'], cush: 0xe3cf8a, lamp: 0xe3cf8a, price: 3200 },
+    { n: 'Sunset Orange', wall: 0xe8803a, rug: ['#8a3a1a', '#ffd9a0'], cush: 0xfff1c8, lamp: 0xffb04a, price: 2400 },
+    { n: 'Midnight Black', wall: 0x23262c, rug: ['#14161a', '#c8a24a'], cush: 0xc8a24a, lamp: 0xc8a24a, price: 3600 },
+    { n: 'Rose Pink', wall: 0xe8a0b8, rug: ['#a83a68', '#ffe0ec'], cush: 0xffffff, lamp: 0xffd0e0, price: 2600 },
+  ];
+  const LX_POOL = [['Off', 0], ['Party colours', 1200], ['Blue glow', 900], ['Pink glow', 900], ['Gold glow', 1100]];
+  const LX_EXTRA = { shelf: ['Trophy shelf', 3000, 'Shows your cars as little models, plus trophies and badges'], majlis: ['Majlis corner', 4500, 'Low seating with cushions in your theme'], garden: ['Indoor garden', 2500, 'Plants in every corner'] };
+  const LXD = { g: null, t: 0, key: '', rugs: new Map() };
+  function lxDecorBuild(it) {
+    if (!it) return;
+    if (LXD.g) lxDisposeGroup(LXD.g);
+    const g = LXD.g = new THREE.Group(); it.g.add(g);
+    const th = LX_THEMES[LXS.deco.theme], D = LXS.deco;
+    if (th) {
+      lxp(17.6, 4.6, mat(th.wall), 13, 2.35, 14.96, Math.PI, g);
+      let rug = LXD.rugs.get(D.theme); if (!rug) { rug = lam(texCarpet(8, 5.4, th.rug[0], th.rug[1])); LXD.rugs.set(D.theme, rug); }
+      plane(g, 8, 5.4, rug, 13, 0.06, 11.4);
+      for (const [x, z, ry] of [[11.3, 8.4, 0], [14.7, 8.4, 0], [7.2, 11.6, Math.PI / 2], [18.8, 11.6, -Math.PI / 2]]) {
+        const pv = new THREE.Group(); pv.position.set(x, 0, z); pv.rotation.y = ry; g.add(pv);
+        for (const s of [-1, 1]) lxb(0.55, 0.45, 0.16, mat(th.cush), s * 0.85, 0.92, -0.22, pv).rotation.x = -0.3;
+      }
+      for (const [x, z] of [[6, 5.6], [20.6, 6.6]]) { lxc(0.05, 1.8, MAT.rail, x, 0.9, z, g); lxc(0.3, 0.42, lxBasic(th.lamp), x, 1.9, z, g); lxc(0.22, 0.05, mat(0x2a2d33), x, 0.03, z, g); }
+    }
+    if (D.majlis) {
+      const c = th ? th.cush : 0x8a2a2a;
+      lxb(4.2, 0.35, 1.0, mat(0x3a2a22), 19.1, 0.2, 6.0, g); lxb(4.2, 0.55, 0.25, mat(c), 19.1, 0.65, 5.45, g);
+      for (let i = 0; i < 4; i++) lxb(0.7, 0.2, 0.7, mat(c), 17.7 + i * 0.95, 0.46, 6.0, g);
+      lxc(0.5, 0.3, GOLD, 19.1, 0.2, 7.3, g);
+    }
+    if (D.garden) for (const [x, z] of [[4.6, 14.2], [21.4, 2.6], [4.6, 3.6], [14, 3.4]]) { lxc(0.4, 0.6, mat(0x8a5a3a), x, 0.3, z, g); lxs(0.6, mat(0x2f7a33), x, 1.15, z, g).scale.y = 0.85; lxs(0.35, mat(0x3f9a43), x + 0.2, 1.6, z, g); }
+    if (D.shelf) {
+      const wood = mat(0x5a3a22);
+      lxb(0.14, 3.2, 5.0, wood, 21.9, 1.7, -4, g); lxp(2.6, 0.4, labelMat('TROPHY SHELF', '#12161f', '#e8c76a', 256, 48, 26), 21.82, 3.55, -4, -Math.PI / 2, g);
+      for (const y of [0.9, 1.7, 2.5]) lxb(0.5, 0.06, 4.6, wood, 21.65, y, -4, g);
+      const cars = (save.owned || []).slice(0, 9);
+      cars.forEach((num, i) => {
+        const sp = byNum.get(num), row = Math.floor(i / 3), z = -4 + ((i % 3) - 1) * 1.4, y = 0.96 + row * 0.8;
+        lxb(0.16, 0.08, 0.36, mat(sp ? sp.color : 0x888888), 21.65, y + 0.1, z, g); lxb(0.12, 0.06, 0.18, GLASS, 21.65, y + 0.17, z + 0.02, g);
+        for (const s of [-1, 1]) lxb(0.03, 0.03, 0.05, TIRE, 21.65 + s * 0.07, y + 0.05, z + 0.11, g);
+      });
+      const cups = Math.min(4, Math.floor((save.done || 0) / 3) + 1);
+      for (let i = 0; i < cups; i++) { const z = -5.6 + i * 0.9; lxc(0.07, 0.2, GOLD, 21.65, 3.0, z, g); lxs(0.1, GOLD, 21.65, 3.17, z, g); }
+      const lvl = lvlOf(save.xp || 0);
+      for (let i = 0; i < Math.min(6, lvl); i++) lxc(0.1, 0.02, GOLD, 21.6, 3.0, -2.4 + i * 0.22, g).rotation.z = Math.PI / 2;
+    }
+    LXD.key = JSON.stringify([D.theme, D.majlis, D.garden, D.shelf, (save.owned || []).length]);
+  }
+  // pool party lights: a string of bulbs round the pool, outside the villa
+  const lxPool = { g: new THREE.Group(), mats: [0, 1, 2, 3].map(() => new THREE.MeshBasicMaterial({ color: 0xffffff })), style: -1 };
+  lxPool.g.visible = false; lxW.add(lxPool.g);
+  {
+    const pts = [], X0 = -64.6, X1 = -53.4, Z0 = -33.6, Z1 = -18.4;
+    for (let x = X0; x <= X1; x += 1.4) { pts.push([x, Z0]); pts.push([x, Z1]); }
+    for (let z = Z0 + 1.4; z < Z1; z += 1.4) { pts.push([X0, z]); pts.push([X1, z]); }
+    pts.forEach((p, i) => lxs(0.12, lxPool.mats[i % 4], p[0], 2.45 - Math.sin(((p[0] - X0) / (X1 - X0)) * Math.PI) * 0.0, p[1], lxPool.g));
+    for (const [x, z] of [[X0, Z0], [X1, Z0], [X0, Z1], [X1, Z1]]) lxc(0.06, 2.5, MAT.rail, x, 1.25, z, lxPool.g);
+  }
+  function lxPoolTick(dt) {
+    const st = LXS.deco.pool;
+    const F = focus();
+    lxPool.g.visible = st > 0 && WORLD.id === 'dubai' && !INT.active && Math.abs(F.x + 59) < 130 && Math.abs(F.z + 26) < 130;
+    if (!lxPool.g.visible) return;
+    LXD.t += dt;
+    if (st === 1) for (let i = 0; i < 4; i++) lxPool.mats[i].color.setHSL((LXD.t * 0.25 + i * 0.25) % 1, 1, 0.55);
+    else if (lxPool.style !== st) { const c = st === 2 ? 0x2a8cff : st === 3 ? 0xff2fb4 : 0xffc93c; for (const m of lxPool.mats) m.color.setHex(c); }
+    lxPool.style = st;
+  }
+  function lxVillaPrep() {
+    const it = INTERIORS.get('home:villa') || buildMansionInterior();
+    if (!it._lx) {
+      it._lx = 1;
+      it.spot(12.5, 5.3, 1.5, 'decorate the villa (furniture shop)', () => lxDecorPanel());
+      it.spot(6.2, 7.2, 1.6, 'look after your pets (feed, falcon)', () => lxPetsPanel());
+      lxb(0.9, 0.18, 0.7, mat(0x8a4a2a), 5.4, 0.1, 6.6, it.g); lxb(0.7, 0.1, 0.5, mat(0xe8c76a), 5.4, 0.2, 6.6, it.g);
+      lxc(0.16, 0.08, mat(0xc8102e), 6.5, 0.05, 7.5, it.g); lxc(0.16, 0.08, mat(0x2f86b8), 6.9, 0.05, 7.5, it.g);
+      lxb(0.9, 0.06, 0.06, mat(0x6b4a2f), 4.4, 1.5, 8.2, it.g);
+    }
+    if (LXD.key !== JSON.stringify([LXS.deco.theme, LXS.deco.majlis, LXS.deco.garden, LXS.deco.shelf, (save.owned || []).length])) lxDecorBuild(it);
+    return it;
+  }
+  const enterMansionLX0 = enterMansion;
+  enterMansion = function (via) { try { lxVillaPrep(); } catch (e) { console.error(e); } enterMansionLX0(via); };
+  function lxDecorPanel() {
+    const inVilla = INT.active && INT.active.key === 'home:villa';
+    let html = lxNote(inVilla ? 'Furniture shop. Pick a theme for the living room (wall, rug, cushions and lamps) and add extras. Everything is saved.' : 'Go inside your villa to see your changes. You can still shop here.');
+    html += '<p class="note"><b>Themes</b></p>';
+    LX_THEMES.forEach((t, i) => {
+      const own = LXS.deco.owned.includes('t' + i), on = LXS.deco.theme === i;
+      html += lxRow(t.n, on ? 'In use' : own ? 'Owned' : fmtMoney(t.price), on ? '' : lxBtn(own ? 'Use' : 'Buy', 'theme', i, own ? 'alt' : ''));
+    });
+    if (LXS.deco.theme >= 0) html += lxRow('Plain walls', 'Remove the theme', lxBtn('Remove', 'theme', -1, 'alt'));
+    html += '<p class="note"><b>Pool party lights</b></p>';
+    LX_POOL.forEach((pl, i) => { const own = i === 0 || LXS.deco.owned.includes('p' + i), on = LXS.deco.pool === i; html += lxRow(pl[0], on ? 'In use' : own ? 'Owned' : fmtMoney(pl[1]), on ? '' : lxBtn(own ? 'Use' : 'Buy', 'pool', i, own ? 'alt' : '')); });
+    html += '<p class="note"><b>Extras</b></p>';
+    for (const k in LX_EXTRA) {
+      const e = LX_EXTRA[k], own = LXS.deco.owned.includes(k), on = !!LXS.deco[k];
+      html += lxRow(e[0], e[2] + (own ? '' : ' · ' + fmtMoney(e[1])), lxBtn(!own ? 'Buy' : on ? 'Hide' : 'Show', 'extra', k, own ? 'alt' : ''));
+    }
+    openPanel('Villa decor', html, (act, d) => {
+      const v = d.d;
+      if (act === 'theme') { const i = +v; if (i < 0) LXS.deco.theme = -1; else { if (!LXS.deco.owned.includes('t' + i)) { if (!lxPay(LX_THEMES[i].price)) return; LXS.deco.owned.push('t' + i); addXP(20); } LXS.deco.theme = i; } }
+      else if (act === 'pool') { const i = +v; if (i > 0 && !LXS.deco.owned.includes('p' + i)) { if (!lxPay(LX_POOL[i][1])) return; LXS.deco.owned.push('p' + i); addXP(10); } LXS.deco.pool = i; }
+      else if (act === 'extra') { if (!LXS.deco.owned.includes(v)) { if (!lxPay(LX_EXTRA[v][1])) return; LXS.deco.owned.push(v); LXS.deco[v] = 1; addXP(15); } else LXS.deco[v] = LXS.deco[v] ? 0 : 1; }
+      persist(); if (INTERIORS.get('home:villa')) lxDecorBuild(INTERIORS.get('home:villa'));
+      beep([523, 659], 0.2, 'sine', 0.05); lxDecorPanel();
+    });
+  }
+
+  // ================= Mall Fun Zone: a little arcade corner on floors 1, 2 and 4 =================
+  const buildMallFloorLX0 = buildMallFloor;
+  buildMallFloor = function (n) {
+    const it = buildMallFloorLX0(n);
+    try { if (n === 1 || n === 2 || n === 4) lxFunZone(it); } catch (e) { console.error(e); }
+    return it;
+  };
+  function lxFunZone(it) {
+    const X = -24, Z = -10, cols = [0xff3b6b, 0x38d6ff, 0xffd23f, 0x7dffa0];
+    for (let i = 0; i < 4; i++) {
+      const x = X - 5 + i * 3.4;
+      it.box(1.5, 2.4, 1.2, mat(0x1d2a4a), x, 1.2, Z - 3, true); it.box(1.2, 0.9, 0.06, lxBasic(cols[i]), x, 1.7, Z - 2.38); it.box(1.2, 0.2, 0.5, mat(0x111418), x, 1.0, Z - 2.5);
+      it.box(0.2, 0.2, 0.2, lxBasic(cols[(i + 2) % 4]), x - 0.3, 1.12, Z - 2.3); it.cyl(0.07, 0.3, mat(0xc8102e), x + 0.3, 1.2, Z - 2.3, false, 6);
+    }
+    it.cyl(0.12, 4.2, MAT.rail, X + 11, 2.1, Z - 3, true, 8); it.box(0.15, 1.5, 2.4, mat(0xf4f4f4), X + 11, 4.6, Z - 3); it.box(0.1, 0.6, 1.0, mat(0xc8102e), X + 11.05, 4.4, Z - 3);
+    it.cyl(0.55, 0.06, mat(0xff7a1a), X + 10.2, 3.95, Z - 3, false, 14);
+    for (let r = 0; r < 3; r++) for (let c = 0; c <= r; c++) it.cyl(0.14, 0.5, mat(0xf4f4f4), X - 6 + (c - r / 2) * 0.5, 0.25, Z + 1.8 + r * 0.45, false, 8);
+    it.box(2.2, 0.05, 6, mat(0xc99a5a), X - 6, 0.06, Z + 4.4);
+    it.sign(11, 1.4, 'FUN ZONE · ARCADE · HOOPS · BOWLING', '#ffffff', '#5a2ea0', X + 1, 5.6, Z - 3.9, 0, 40);
+    it.spot(X + 1, Z - 0.5, 3.4, 'play the Fun Zone games (arcade, hoops, bowling)', () => lxFunPanel());
+  }
+
+  // ================= Fashion: clothes, watches, sunglasses, tattoos and chains =================
+  const LX_OUTFITS = [
+    { id: 'lx_biker', name: 'Biker Jacket and Jeans', shirt: 0x16161a, pants: 0x2b3a55, head: 'cap', cap: 0x16161a, price: 1100 },
+    { id: 'lx_hawaii', name: 'Hawaii Shirt and Shorts', shirt: 0xe8423f, pants: 0xf2e2b8, price: 300 },
+    { id: 'lx_camo', name: 'Desert Camo', shirt: 0x6b7a4a, pants: 0x5a6b3a, head: 'cap', cap: 0x6b7a4a, price: 640 },
+    { id: 'lx_pinkhood', name: 'Pink Hoodie', shirt: 0xe86fa0, pants: 0x3b3b3b, price: 380 },
+    { id: 'lx_neon', name: 'Neon Sport Kit', shirt: 0x2aff7a, pants: 0x14151a, price: 450 },
+    { id: 'lx_pearl', name: 'Pearl Kandura', robe: 0xe9e6dc, head: 'ghutra', price: 900 },
+    { id: 'lx_royal', name: 'Royal Blue Bisht', robe: 0x1d2a6a, head: 'ghutra', price: 6800 },
+    { id: 'lx_denim', name: 'Denim Jacket Combo', shirt: 0x3a5f93, pants: 0x1f2a3d, price: 520 },
+    { id: 'lx_white', name: 'All White Casual', shirt: 0xf4f4f4, pants: 0xf0ece0, price: 360 },
+    { id: 'lx_gold', name: 'Gold Party Jacket', shirt: 0xd4a73c, pants: 0x14151a, price: 2400 },
+  ];
+  for (const o of LX_OUTFITS) if (!outfitById.has(o.id)) { OUTFITS.push(o); outfitById.set(o.id, o); }
+  const LX_STYLE = {
+    watch: [['steel', 'Steel Watch', 1450, 0xc9ced6], ['diver', 'Black Diver Watch', 3900, 0x1a1a1a], ['smart', 'Blue Smart Watch', 1200, 0x2a6fd1], ['gold', 'Gold Dress Watch', 18500, 0xd4a73c], ['rose', 'Rose Gold Chrono', 38000, 0xe0a08a]],
+    glasses: [['avi', 'Aviator Shades', 780, 0x15171c], ['wrap', 'Blue Sport Wrap', 520, 0x1d4fa8], ['cat', 'Pink Cat-Eye', 1150, 0xe86fa0], ['round', 'Round Gold Frames', 900, 0xd4a73c], ['shield', 'Black Shield', 1600, 0x050507]],
+    tattoo: [['sleeve', 'Dark Sleeve (right arm)', 900, 0], ['tribal', 'Tribal Stripes (right arm)', 650, 0], ['flag', 'UAE Flag Band (left arm)', 500, 0], ['star', 'Gold Star (chest)', 400, 0], ['dragon', 'Red Dragon (left arm)', 1200, 0], ['falcon', 'Falcon Wing (right arm)', 1000, 0]],
+    chain: [['gold', 'Gold Chain', 3200, 0xd4a73c], ['silver', 'Silver Chain', 900, 0xd8dde2], ['pearl', 'Pearl Necklace', 3800, 0xf4efe6], ['black', 'Black Cord', 150, 0x15171c]],
+  };
+  const lxStyObjs = [];
+  function lxStyleApply() {
+    for (const o of lxStyObjs) if (o.parent) o.parent.remove(o);
+    lxStyObjs.length = 0;
+    const S = LXS.style, add = (o) => { lxStyObjs.push(o); return o; };
+    const find = (cat, id) => (LX_STYLE[cat].find((q) => q[0] === id) || null);
+    const w = find('watch', S.watch);
+    if (w) { add(lxb(0.17, 0.07, 0.17, mat(w[3]), 0, -0.52, 0, armL)); add(lxb(0.03, 0.09, 0.09, mat(0xf2f2f2), -0.09, -0.52, 0, armL)); }
+    const gl = find('glasses', S.glasses);
+    if (gl) { const lens = mat(0x0c0d10);
+      for (const s of [-1, 1]) { add(lxb(0.13, 0.08, 0.03, lens, s * 0.085, 0.04, -0.2, PL.head)); add(lxb(0.02, 0.015, 0.2, mat(gl[3]), s * 0.165, 0.05, -0.1, PL.head)); }
+      add(lxb(0.06, 0.02, 0.03, mat(gl[3]), 0, 0.055, -0.205, PL.head)); add(lxb(0.29, 0.018, 0.028, mat(gl[3]), 0, 0.083, -0.2, PL.head)); }
+    const tt = S.tattoo, dk = mat(0x1d3a52);
+    if (tt === 'sleeve') add(lxb(0.155, 0.4, 0.155, dk, 0, -0.22, 0, armR));
+    else if (tt === 'tribal') for (let i = 0; i < 4; i++) add(lxb(0.152, 0.035, 0.152, mat(0x111418), 0, -0.1 - i * 0.1, 0, armR));
+    else if (tt === 'flag') { add(lxb(0.152, 0.05, 0.152, mat(0x00732f), 0, -0.2, 0, armL)); add(lxb(0.152, 0.05, 0.152, mat(0xf4f4f4), 0, -0.25, 0, armL)); add(lxb(0.152, 0.05, 0.152, mat(0x111111), 0, -0.3, 0, armL)); add(lxb(0.152, 0.15, 0.04, mat(0xff0000), 0, -0.25, 0.055, armL)); }
+    else if (tt === 'star') add(lxb(0.1, 0.1, 0.02, mat(0xf2c230), 0.12, 0.52, -0.16, PL.upper));
+    else if (tt === 'dragon') { add(lxb(0.152, 0.34, 0.152, mat(0x8a1a1a), 0, -0.22, 0, armL)); add(lxb(0.156, 0.08, 0.156, mat(0x111111), 0, -0.12, 0, armL)); add(lxb(0.156, 0.06, 0.156, mat(0xf2c230), 0, -0.34, 0, armL)); }
+    else if (tt === 'falcon') { add(lxb(0.152, 0.3, 0.152, mat(0x3a2a18), 0, -0.2, 0, armR)); add(lxb(0.156, 0.06, 0.156, mat(0xf0e8d8), 0, -0.14, 0, armR)); add(lxb(0.156, 0.04, 0.156, mat(0xf0e8d8), 0, -0.3, 0, armR)); }
+    const ch = find('chain', S.chain);
+    if (ch) { const m = new THREE.Mesh(LXTOR, mat(ch[3])); m.scale.set(1.05, 1, 1.0); m.position.set(0, 0.66, 0); PL.upper.add(m); add(m); }
+  }
+  let lxStyleTab = 'watch';
+  function lxStylePanel(tab) {
+    if (tab) lxStyleTab = tab;
+    const t = lxStyleTab, tabs = [['watch', 'Watches'], ['glasses', 'Glasses'], ['tattoo', 'Tattoos'], ['chain', 'Chains'], ['clothes', 'Clothes']];
+    let html = '<div style="display:flex;gap:6px;flex-wrap:wrap">' + tabs.map((q) => '<button class="b' + (q[0] === t ? '' : ' alt') + '" data-act="tab" data-d="' + q[0] + '">' + q[1] + '</button>').join('') + '</div>';
+    if (t === 'clothes') {
+      html += lxNote('New outfits. More clothes are sold at Fashion Avenue in the Dubai Mall.');
+      for (const o of LX_OUTFITS) { const own = save.outfits.includes(o.id), on = save.outfit === o.id; html += lxRow(o.name, on ? 'Wearing' : own ? 'Owned' : fmtMoney(o.price), on ? '' : lxBtn(own ? 'Wear' : 'Buy', 'cl', o.id, own ? 'alt' : '')); }
+    } else {
+      html += lxNote(t === 'tattoo' ? 'Tattoos show on your arm or chest. You can remove them any time.' : 'Wear it and it shows on your character.');
+      const none = LXS.style[t] === '';
+      html += lxRow('None', none ? 'Wearing nothing' : 'Take it off', none ? '' : lxBtn('Remove', 'wear', '', 'alt'));
+      for (const q of LX_STYLE[t]) { const key2 = t + ':' + q[0], own = LXS.style.owned.includes(key2), on = LXS.style[t] === q[0]; html += lxRow(q[1], on ? 'Wearing' : own ? 'Owned' : fmtMoney(q[2]), on ? '' : lxBtn(own ? 'Wear' : 'Buy', 'wear', q[0], own ? 'alt' : '')); }
+    }
+    openPanel('Style', html, (act, d) => {
+      if (act === 'tab') lxStyleTab = d.d;
+      else if (act === 'wear') {
+        const id = d.d || '';
+        if (id) { const q = LX_STYLE[t].find((r) => r[0] === id), key2 = t + ':' + id; if (!LXS.style.owned.includes(key2)) { if (!lxPay(q[2])) return; LXS.style.owned.push(key2); addXP(8); toast('Bought ' + q[1] + '.', 'win'); } }
+        LXS.style[t] = id; persist(); lxStyleApply();
+      } else if (act === 'cl') { const o = outfitById.get(d.d); if (!save.outfits.includes(o.id)) { if (!lxPay(o.price)) return; save.outfits.push(o.id); persist(); toast('Bought ' + o.name + '.', 'win'); } wearOutfit(o.id); }
+      lxStylePanel();
+    });
+  }
+
+  // ================= Vehicle decals: flames, stripes, numbers and logos on both sides of a car =================
+  const LX_DECALS = [['flames', 'Flames', 1500], ['stripes', 'Racing Stripes', 800], ['n7', 'Number 7', 700], ['n99', 'Number 99', 700], ['star', 'Star Logo', 900], ['check', 'Checker Band', 1000], ['wave', 'Wave Swoosh', 1100], ['uae', 'UAE Flag Badge', 600]];
+  const LX_DCOL = [['White', 0xffffff], ['Black', 0x111111], ['Red', 0xc8102e], ['Yellow', 0xf2c230], ['Blue', 0x2a8cff], ['Orange', 0xff7a1a]];
+  const lxDecalMats = new Map();
+  function lxDecalMat(id, col) {
+    const k = id + col;
+    if (lxDecalMats.has(k)) return lxDecalMats.get(k);
+    const css = '#' + col.toString(16).padStart(6, '0');
+    const tex = canvasTex(256, 128, (g) => {
+      g.clearRect(0, 0, 256, 128); g.fillStyle = css; g.strokeStyle = css;
+      if (id === 'flames') { for (let i = 0; i < 7; i++) { const x = 4 + i * 34, hgt = 50 + (i % 3) * 22; g.beginPath(); g.moveTo(x, 110); g.quadraticCurveTo(x + 14, 110 - hgt * 0.5, x + 40, 110 - hgt); g.quadraticCurveTo(x + 36, 110 - hgt * 0.3, x + 70, 110); g.closePath(); g.fill(); } g.fillRect(0, 100, 256, 18); }
+      else if (id === 'stripes') { g.fillRect(0, 26, 256, 22); g.fillRect(0, 58, 256, 10); }
+      else if (id === 'n7' || id === 'n99') { g.fillStyle = col === 0xffffff ? '#111111' : '#ffffff'; g.beginPath(); g.arc(128, 64, 56, 0, 7); g.fill(); g.fillStyle = css; g.font = '900 78px Arial Black, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(id === 'n7' ? '7' : '99', 128, 70); }
+      else if (id === 'star') { g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 26 : 60, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(128 + Math.cos(a) * r, 64 + Math.sin(a) * r); } g.closePath(); g.fill(); }
+      else if (id === 'check') { for (let r = 0; r < 3; r++) for (let c = 0; c < 16; c++) if ((r + c) % 2 === 0) g.fillRect(c * 16, 32 + r * 22, 16, 22); }
+      else if (id === 'wave') { g.beginPath(); g.moveTo(0, 90); g.bezierCurveTo(60, 20, 120, 110, 256, 30); g.lineTo(256, 58); g.bezierCurveTo(130, 134, 70, 52, 0, 120); g.closePath(); g.fill(); }
+      else if (id === 'uae') { g.fillStyle = '#ff0000'; g.fillRect(70, 34, 30, 60); g.fillStyle = '#00732f'; g.fillRect(100, 34, 86, 20); g.fillStyle = '#ffffff'; g.fillRect(100, 54, 86, 20); g.fillStyle = '#111111'; g.fillRect(100, 74, 86, 20); }
+    });
+    const m = new THREE.MeshLambertMaterial({ map: tex, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    lxDecalMats.set(k, m); return m;
+  }
+  function lxDecalApply(v) {
+    if (!v || !v.mesh) return;
+    for (const o of v._lxD || []) if (o.parent) o.parent.remove(o);
+    v._lxD = [];
+    const d = LXS.decals[v.spec.num];
+    if (!d || v.spec.kind !== 'car' || v.spec.heli || v.dead) return;
+    let dm; try { dm = measure(v); } catch (e) { return; }
+    const m = lxDecalMat(d.id, d.col);
+    let wd = dm.L * 0.5, ht = wd / 2; const maxH = Math.max(0.2, (dm.belt - dm.cl) * 0.95);
+    if (ht > maxH) { ht = maxH; wd = ht * 2; }
+    for (const s of [-1, 1]) {
+      const o = lxp(wd, ht, m, s * (dm.side + 0.015), dm.cl + (dm.belt - dm.cl) * 0.5, dm.L * 0.02, s * Math.PI / 2, v.mesh);
+      v._lxD.push(o);
+    }
+  }
+  const createVehicleLX0 = createVehicle;
+  createVehicle = function (s, x, z, h, opts) { const v = createVehicleLX0(s, x, z, h, opts); try { if (LXS.decals[s.num]) lxDecalApply(v); } catch (e) {} return v; };
+  const applyModsLX0 = applyMods;
+  applyMods = function (v) { applyModsLX0(v); try { if (v && LXS.decals[v.spec.num]) lxDecalApply(v); } catch (e) {} };
+  let lxDecSel = { id: 'flames', col: 0xffffff };
+  function lxDecalTarget() {
+    if (mode === 'drive' && current && !current.spec.heli && current.spec.kind === 'car') return current;
+    if (typeof VX !== 'undefined' && VX.last && vehicles.includes(VX.last) && VX.last.spec.kind === 'car' && lxDist(VX.last.x, VX.last.z, P.x, P.z) < 30) return VX.last;
+    let best = null, bd = 25;
+    for (const v of vehicles) { if (v.dead || v.ai || v.police || v.spec.heli || v.spec.kind !== 'car') continue; const d = lxDist(v.x, v.z, P.x, P.z); if (d < bd) { bd = d; best = v; } }
+    return best;
+  }
+  function lxDecalPanel() {
+    const v = lxDecalTarget();
+    if (!v) { openPanel('Car decals', lxNote('Stand next to one of your cars, or sit in it, and open this again. Decals go on cars only.') + lxBtn('OK', 'close'), () => closePanel()); return; }
+    const cur = LXS.decals[v.spec.num];
+    let html = lxNote('Stickers for the ' + v.spec.name + (cur ? ' (now: ' + (LX_DECALS.find((q) => q[0] === cur.id) || ['', cur.id])[1] + ')' : ' (no decal yet)') + '. Pick a colour, then a decal. Changing colour is free.');
+    html += '<div style="display:flex;gap:6px;flex-wrap:wrap">' + LX_DCOL.map((c, i) => '<button class="b' + (c[1] === lxDecSel.col ? '' : ' alt') + '" data-act="col" data-d="' + i + '">' + c[0] + '</button>').join('') + '</div>';
+    for (const q of LX_DECALS) html += lxRow(q[1], cur && cur.id === q[0] ? 'On the car now' : fmtMoney(q[2]), lxBtn(cur && cur.id === q[0] ? 'Recolour' : 'Apply', 'dec', q[0], 'alt'));
+    if (cur) html += lxRow('Remove the decal', 'Back to plain paint', lxBtn('Remove', 'rm', undefined, 'alt'));
+    openPanel('Car decals', html, (act, d) => {
+      if (act === 'col') { lxDecSel.col = LX_DCOL[+d.d][1]; if (LXS.decals[v.spec.num]) { LXS.decals[v.spec.num].col = lxDecSel.col; persist(); lxDecalApply(v); } }
+      else if (act === 'dec') { const q = LX_DECALS.find((r) => r[0] === d.d), has = cur && cur.id === q[0]; if (!has && !lxPay(q[2])) return; LXS.decals[v.spec.num] = { id: q[0], col: lxDecSel.col }; persist(); lxDecalApply(v); toast('Decal applied.', 'win'); addXP(have(has) ? 0 : 10); }
+      else if (act === 'rm') { delete LXS.decals[v.spec.num]; persist(); lxDecalApply(v); }
+      lxDecalPanel();
+    });
+    function have(x) { return x; }
+  }
+
+  // ================= The Life hub (Phone > Settings > Life) =================
+  function lxHub() {
+    let own = 0, pend = 0;
+    for (const p of LX_PROPS) if (lxPropSt(p)) { own++; pend += Math.floor(lxPend(p)); }
+    const pets = ['cat', 'dog', 'falcon'].filter((id) => LXS.pets.have[id]).length;
+    let html = lxNote('Your life in Dubai. The Fun Zone games are inside the Dubai Mall. The Sky Jump booth is next to the Burj Khalifa. Shopfronts for sale and street events show as pins on the map.');
+    html += lxRow('Pets and falcon', pets + ' of 3 adopted · feed them and send the falcon scouting', lxBtn('Open', 'pets'));
+    html += lxRow('Business', own + ' properties · ' + fmtMoney(pend) + ' waiting', lxBtn('Open', 'biz'));
+    html += lxRow('Style', 'Watches, sunglasses, tattoos, chains and clothes', lxBtn('Open', 'style'));
+    html += lxRow('Car decals', 'Flames, stripes, numbers and logos', lxBtn('Open', 'decal'));
+    html += lxRow('Villa decor', 'Themes, pool lights, trophy shelf', lxBtn('Open', 'decor'));
+    html += lxRow('High scores', 'Arcade ' + LXS.hi.arcade + ' · Hoops ' + LXS.hi.hoops + ' · Bowling ' + LXS.hi.bowl + ' · Jump ' + LXS.hi.jump + ' · Bungee ' + LXS.hi.bungee, '');
+    openPanel('Life', html, (act) => {
+      if (act === 'pets') lxPetsPanel(); else if (act === 'biz') lxBizPanel(); else if (act === 'style') lxStylePanel();
+      else if (act === 'decal') lxDecalPanel(); else if (act === 'decor') lxDecorPanel();
+    });
+  }
+
+  // ================= Hooks into the game =================
+  const LXDOOR = { kind: '', lx: 1, name: '', verb: '', ev: null, prop: null, ped: null };
+  const nearestDoorLX0 = nearestDoor;
+  nearestDoor = function (x, z) {
+    const d = nearestDoorLX0(x, z); if (d) return d;
+    if (WORLD.id !== 'dubai' || INT.active || mode !== 'foot' || LXJ.on || Math.abs(x - P.x) > 1 || Math.abs(z - P.z) > 1) return null;
+    if (LXN.jump) { LXDOOR.kind = 'lxjump'; LXDOOR.name = 'Sky Jump'; LXDOOR.verb = 'try the Burj Khalifa Sky Jump'; return LXDOOR; }
+    if (LXN.ev) { LXDOOR.kind = 'lxev'; LXDOOR.ev = LXN.ev; LXDOOR.name = LXN.ev.name; LXDOOR.verb = LXN.ev.verb; return LXDOOR; }
+    if (LXN.prop) { LXDOOR.kind = 'lxprop'; LXDOOR.prop = LXN.prop; LXDOOR.name = LXN.prop.n; LXDOOR.verb = (lxPropSt(LXN.prop) ? 'manage ' : 'see the for-sale shopfront: ') + LXN.prop.n; return LXDOOR; }
+    if (LXN.ped) { LXDOOR.kind = 'lxped'; LXDOOR.ped = LXN.ped; LXDOOR.name = 'a passer-by'; LXDOOR.verb = 'talk to the passer-by'; return LXDOOR; }
+    return null;
+  };
+  const openDoorLX0 = openDoor;
+  openDoor = function (d) {
+    if (d && d.lx) {
+      if (d.kind === 'lxjump') lxJumpPanel(); else if (d.kind === 'lxev') d.ev.interact(); else if (d.kind === 'lxprop') lxPropPanel(d.prop); else if (d.kind === 'lxped') lxPedTalk(d.ped);
+      return;
+    }
+    openDoorLX0(d);
+  };
+  const lifeHintLX0 = lifeHint;
+  lifeHint = function () {
+    if (started && !phoneOpen && !panelOpen && !uiBusy && !mapOpen && !INT.active && mode === 'foot' && WORLD.id === 'dubai') {
+      const d = nearestDoor(P.x, P.z); if (d && d.lx) return '<kbd>E</kbd> ' + d.verb;
+    }
+    return lifeHintLX0();
+  };
+
+  let lxSolT = 0, lxSignT = 0;
+  function lxTick(dt) {
+    lxClock += dt;
+    lxBubbleTick();
+    if (!started) return;
+    const dub = WORLD.id === 'dubai';
+    lxPetsTick(dt);
+    if (!dub) {
+      if (LXE.cur) lxEndEvent();
+      for (const p of LX_PROPS) p.g.visible = false;
+      for (const t of LX_TREAS) t.g.visible = false;
+      jumpBooth.visible = false; lxPool.g.visible = false;
+      return;
+    }
+    lxPedsTick(dt);
+    lxEventTick(dt);
+    lxTreasTick();
+    lxPropTick(dt);
+    lxPoolTick(dt);
+    lxJumpTick(dt);
+    const F = focus();
+    jumpBooth.visible = !INT.active && Math.abs(F.x - LXJB.x) < 160 && Math.abs(F.z - LXJB.z) < 160;
+    LXN.jump = !INT.active && mode === 'foot' && !LXJ.on && !panelOpen && lxDist(P.x, P.z, LXJB.x, LXJB.z) < 4.2;
+    lxSolT -= dt; if (lxSolT <= 0) { lxSolT = 1; for (const s of LXSOL) lxSolidReg(s); }
+    lxSignT -= dt; if (lxSignT <= 0) { lxSignT = 2; lxPropSigns(); }
+  }
+  const updateDubaiLX0 = updateDubai;
+  updateDubai = function (dt, now) { updateDubaiLX0(dt, now); try { lxTick(dt); } catch (e) { console.error(e); } };
+
+  lxStyleApply(); lxPropSigns();
+  if (location.hash === '#debug') window.__lifex = { LXS, LXE, LXP, LXJ, LXN, LXG, LXSOL, LXBUB, LXD, lxPool, LX_PROPS, LX_TREAS, LXPOIS, LX_GAMES, LXJB, JTOP, lxHub, lxPetsPanel, lxBizPanel, lxPropPanel, lxStylePanel, lxDecalPanel, lxDecorPanel, lxFunPanel, lxJumpPanel, lxJumpStart, lxJumpAct, lxOpenGame, lxCloseGame, lxStep, lxSpawnEvent, lxEndEvent, lxPedTalk, lxSendFalcon, lxFeed, lxCollect, lxDecorBuild, lxVillaPrep, lxStyleApply, lxDecalApply, lxDecalTarget, lxPtr, lxSay, lxFunZone, jumpBooth, jumpBoard, lxPend, lxRate };
+  // </LIFEX>
   // <MOBILE>
   // ================= Mobile controls: a joystick on the left, big buttons on the right =================
   // Every action has an on-screen button. Keyboard keys still work silently for the Windows build, but no text names them.
