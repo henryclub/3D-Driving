@@ -7307,15 +7307,21 @@
   const padHeli = () => save.owned.find(isHeliNum) || null;
   const inMechanic = (num) => !!(save.mechJob && save.mechJob.num === num);
   spawnHomeVehicles = function () {
-    for (const v of vehicles.slice()) if (v.home && v !== current && !v.inShop) removeVehicle(v);
-    const pad = padHeli();
+    const pad = padHeli(), order = homeOrder();
+    // Only tidy up leftovers: wrecks, cars you no longer own and doubles.
+    // A car you drove away stays exactly where you left it.
+    const seen = new Set();
+    for (const v of vehicles.slice()) {
+      if (!v.home || v === current || v.inShop || v.spec.heli) continue;
+      if (v.dead || !save.owned.includes(v.spec.num) || seen.has(v.spec.num)) { removeVehicle(v); continue; }
+      seen.add(v.spec.num); v.owned = true;
+    }
     for (const v of vehicles.slice()) if (v.spec.heli && v.owned && !v.dead && v !== current && v.spec.num !== pad && Math.hypot(v.x + 34, v.z + 35) < 6) removeVehicle(v);
-    const taken = new Set(vehicles.filter((v) => v.home).map((v) => v.spec.num));
-    let i = 0;
-    for (const num of homeOrder()) {
-      if (i >= HOME_SLOTS.length) break;
+    const taken = new Set(vehicles.filter((v) => v.home && !v.dead).map((v) => v.spec.num));
+    for (let i = 0; i < order.length && i < HOME_SLOTS.length; i++) {
+      const num = order[i];
       if (taken.has(num) || inMechanic(num)) continue;
-      const [x, z, h] = HOME_SLOTS[i++];
+      const [x, z, h] = HOME_SLOTS[i];
       const v = createVehicle(byNum.get(num), x, z, h, { home: true });
       v.owned = true;
     }
@@ -7330,7 +7336,7 @@
     if (WORLD.id !== 'dubai' || INT.active) return;
     const F = focus();
     if (Math.hypot(F.x + 40, F.z + 25) > 80) return;
-    const missing = homeOrder().filter((n) => !inMechanic(n) && !vehicles.some((v) => v.spec.num === n && !v.dead));
+    const missing = homeOrder().slice(0, HOME_SLOTS.length).filter((n) => !inMechanic(n) && !vehicles.some((v) => v.spec.num === n && !v.dead));
     const pad = padHeli();
     if (missing.length || (pad && !vehicles.some((v) => v.spec.num === pad && !v.dead))) spawnHomeVehicles();
   }
@@ -20471,6 +20477,7 @@
     if (!v || !v.spec) return false;
     if (v.glStolen) return true;
     const s = v.spec;
+    if (v.owned) return false;   // your own aircraft is never a stolen one
     if (s.air) return true;
     if (s.heli && (s.num === '6005' || s.num === '6006' || /army|apache|hawk|military/i.test(s.name || ''))) return true;
     try { if (window.MX_API && MX_API.isMilitaryAir && MX_API.isMilitaryAir(v)) return true; } catch (e) {}
@@ -21027,7 +21034,9 @@
   }
   function glHurtAir(d) {
     if (!(mode === 'drive' && current && glIsAir(current)) || wastedT >= 0) return;
-    const v = current; if (v.glHp === undefined) v.glHp = GL_AIRHP;
+    const v = current;
+    if (v.spec.invincible) return;   // helicopters are bullet-proof
+    if (v.glHp === undefined) { v.glMax = GL_AIRHP * (/b-?2|bomber/i.test(v.spec.name || '') ? 5 : v.spec.rocket ? 2.5 : 1); v.glHp = v.glMax; }
     v.glHp -= d; $('hurt').style.opacity = 1; setTimeout(() => { $('hurt').style.opacity = 0; }, 120); shake = Math.max(shake, 0.4);
     if (v.glHp <= 0) {
       v.glHp = 0; glFx(v.x, v.y, v.z, true); toast('Your aircraft was shot down!', 'fail', 3500);
@@ -21051,7 +21060,7 @@
     $('glJet').hidden = true; $('glWarn').hidden = true;
   }
   function glAirspace(F) {
-    if (WORLD.id === 'dubai') return typeof baseDist === 'function' && baseDist(F.x, F.z) < 150;
+    if (WORLD.id === 'dubai') return typeof inBase === 'function' && inBase(F.x, F.z, -0.5);   // only when you are really inside the base
     return glInBase(F.x, F.z, 120);
   }
   function glJetWanted() {
@@ -21281,7 +21290,7 @@
     $('glFlare').hidden = !(air && (GLJ.incoming || (jets && GLJ.flareCd <= 0)));
     $('glFlare').textContent = GLJ.flareCd > 0 ? 'FLARES ' + Math.ceil(GLJ.flareCd) : 'FLARES';
     $('glJet').hidden = !(air && jets);
-    if (air && jets) { $('glJetT').textContent = 'ENEMY JETS ' + GLJ.list.filter((j) => !j.dead).length; $('glJetHp').style.width = clamp((current.glHp === undefined ? GL_AIRHP : current.glHp) / GL_AIRHP * 100, 0, 100) + '%'; }
+    if (air && jets) { $('glJetT').textContent = 'ENEMY JETS ' + GLJ.list.filter((j) => !j.dead).length; $('glJetHp').style.width = clamp((current.glHp === undefined ? 100 : current.glHp / (current.glMax || GL_AIRHP) * 100), 0, 100) + '%'; }
     $('glWarn').hidden = !(air && GLJ.incoming);
   }
   const glUpd0 = updateDubai;
@@ -21400,6 +21409,7 @@
     for (const sl of MXA.slots) {
       if (sl.v && vehicles.includes(sl.v) && !sl.v.dead) continue;
       const v = createVehicle(byNum.get(sl.num), sl.x, sl.z, sl.h, {}); v.r = sl.r; v.mxBase = true; v.glStolen = true; sl.v = v;
+      if (/b-?2/i.test(v.spec.name)) { v.hp = v.maxHp = 1500; v.glMax = v.glHp = GL_AIRHP * 5; } else { v.hp = v.maxHp = 500; v.glMax = v.glHp = GL_AIRHP * 2.5; }
     }
   }
   const mxUD0 = updateDubai;
@@ -21408,7 +21418,7 @@
   enter = function (v) {
     mxEnter0(v);
     if (v && v.spec && v.spec.mxModel && current === v) {
-      if (v.mxBase && inBase(v.x, v.z, 30) && !MILS.alarm) { try { raiseAlarm(); } catch (e) {} }
+      if (v.mxBase && inBase(v.x, v.z, -0.5) && !MILS.alarm) { try { raiseAlarm(); } catch (e) {} }
       if (!MXA.hint) { MXA.hint = true; toast('Hold UP to climb above 300 m, then open the big map, tap World and pick a country. Tap WORLD FLIGHT to go there.', 'win', 6500); }
     }
   };
@@ -21426,6 +21436,31 @@
   if (location.hash === '#debug') window.__milx = { MXA, mxTick, MXS };
   // </MILX>
 
+  // <UIFIT>
+  // Cleaner phone screen, bullet-proof helicopters.
+  (function uiFit() {
+    for (const s of SPECS) if (s.heli && !s.air && !s.flyer && !s.balloon && !s.chute) s.invincible = true;   // every helicopter is bullet-proof
+    const st = document.createElement('style');
+    st.textContent = '@media (pointer: coarse) {'
+      + '#lvlChip, .map-legend, #timeNext, .hint, #placeChip .label { display: none !important; }'
+      + '.hud-top { padding-top: calc(6px + env(safe-area-inset-top, 0px)); gap: 6px; }'
+      + '.hud-top .col { gap: 4px; }'
+      + '.hud-top .chip { padding: 3px 8px; border-radius: 9px; max-width: min(190px, 34vw); }'
+      + '.hud-top .chip .label { font-size: 8px; letter-spacing: 0.1em; }'
+      + '.hud-top .chip .value { font-size: 12px; }'
+      + '.hud-top .chip.small .value { font-size: 11px; }'
+      + '.hud-top .timechip .value { font-size: 13px; }'
+      + '.hud-top .cash { font-size: 12px; padding: 2px 8px; border-radius: 8px; }'
+      + '.hud-top .map { width: 74px; height: 74px; }'
+      + '.pause-btn { width: 36px; height: 36px; } .pause-btn svg { width: 18px; height: 18px; }'
+      + '.mleft { top: calc(78px + env(safe-area-inset-top, 0px)); flex-direction: row; gap: 6px; }'
+      + '.mutil, .sysb { width: 38px !important; height: 38px !important; border-radius: 11px; font-size: 0 !important; } .mutil svg, .sysb svg { width: 20px; height: 20px; }'
+      + '#sysAlt { top: 56px !important; font-size: 10px !important; padding: 2px 8px !important; }'
+      + '.toast { max-width: 62vw; font-size: 12px; padding: 5px 10px; }'
+      + '}';
+    document.head.appendChild(st);
+  })();
+  // </UIFIT>
   // <MOBILE>
   // ================= Mobile controls: a joystick on the left, big buttons on the right =================
   // Every action has an on-screen button. Keyboard keys still work silently for the Windows build, but no text names them.
