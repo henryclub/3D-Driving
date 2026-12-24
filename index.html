@@ -21441,7 +21441,9 @@
   (function uiFit() {
     for (const s of SPECS) if (s.heli && !s.air && !s.flyer && !s.balloon && !s.chute) s.invincible = true;   // every helicopter is bullet-proof
     const st = document.createElement('style');
-    st.textContent = '@media (pointer: coarse) {'
+    st.textContent = 'body.cm-bar .hint { bottom: auto !important; height: auto !important; }'   // the tall black box under the boss bar
+      + '@media (pointer: coarse), (max-width: 900px) {'
+      + '#sysRadioBtn, #sysPhotoBtn { display: none !important; }'
       + '#lvlChip, .map-legend, #timeNext, .hint, #placeChip .label { display: none !important; }'
       + '.hud-top { padding-top: calc(6px + env(safe-area-inset-top, 0px)); gap: 6px; }'
       + '.hud-top .col { gap: 4px; }'
