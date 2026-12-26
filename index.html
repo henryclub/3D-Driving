@@ -13238,9 +13238,10 @@
         if (!lot.metro) { const m = plane(g, 14, 2.4, MC_ZEBRA, s * 9.6, 0.035, 0); m.rotation.y = Math.PI / 2; }
       }
     } else {
-      // the beach road's arm towards the sea ends in bollards
-      for (let i = -3; i <= 3; i++) { box(0.45, 0.9, 0.45, MAT.white, i * 2, 0.45, -38.6, g); box(0.47, 0.18, 0.47, mat(0xd33a2c), i * 2, 0.7, -38.6, g); }
-      cols.push({ minX: ox - 7, maxX: ox + 7, minZ: oz - 39, maxZ: oz - 38.2, h: 1 });
+      // the beach road's arm towards the sea ends in bollards, except where a causeway leaves it (Burj Al Arab, Palm Jumeirah, the airport)
+      const causeway = WORLD.id === 'dubai' && (ox === -160 || ox === 240 || ox === 720);
+      if (!causeway) for (let i = -3; i <= 3; i++) { box(0.45, 0.9, 0.45, MAT.white, i * 2, 0.45, -38.6, g); box(0.47, 0.18, 0.47, mat(0xd33a2c), i * 2, 0.7, -38.6, g); }
+      if (!causeway) cols.push({ minX: ox - 7, maxX: ox + 7, minZ: oz - 39, maxZ: oz - 38.2, h: 1 });
     }
     if (lot.bus && !beach) {
       const x = 9.7, z = 26;
