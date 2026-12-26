@@ -2118,8 +2118,8 @@
     car('1305', 'Bugatti Chiron', 'Supercars', 'super', 0x1d3f8f, [4.544, 2.038, 1.212, 2.711, 0.36, 0.11], 'chiron', { roof: 0x111111, tail: 'bar', max: 94, acc: 25, turn: 2.2 }),
     // Game-only hypercar: 1990 km/h flat out, past 2100 km/h on nitro
     car('1306', 'Koenigsegg Jesko', 'Supercars', 'super', 0xf4f4f4, [4.61, 2.03, 1.21, 2.7, 0.36, 0.1], 'koenigsegg', { roof: 0x111111, rim: 0x1a1a1a, tail: 'round', extras: ['spoiler'], max: 1990 / 3.6, nos: 1.06, acc: 75, turn: 2.6 }),
-    // Game-only flying car: 10,000 km/h on the ground, flies at 2,000 km/h, can climb walls, indestructible
-    car('1307', 'Tesla Roadster', 'Supercars', 'roadster', 0x9a9ea5, [4.6, 2.0, 1.12, 2.65, 0.36, 0.11], 'tesla', { roof: 0x2a2d33, rim: 0x1e1f23, tail: 'bar', max: 5000 / 3.6, nos: 1.0, acc: 420, turn: 2.8, flyer: true }),
+    // Game-only flying car: Jesko-like speed on the ground, flies at 2,000 km/h, can climb walls, indestructible
+    car('1307', 'Tesla Roadster', 'Supercars', 'roadster', 0x9a9ea5, [4.6, 2.0, 1.12, 2.65, 0.36, 0.11], 'tesla', { roof: 0x2a2d33, rim: 0x1e1f23, tail: 'bar', max: 1990 / 3.6, nos: 1.06, acc: 75, turn: 2.6, flyer: true }),
     // ---- showroom models (bought at the brand showrooms) ----
     car('1401', 'Lamborghini Urus', 'SUVs', 'suv', 0xf2b705, [5.112, 2.016, 1.638, 3.003, 0.4, 0.17], 'custom', { lux2: true, max: 72, acc: 18, turn: 2.0, rim: 0x1c1c20 }),
     car('1402', 'Lamborghini Aventador', 'Supercars', 'super', 0xff6a00, [4.797, 2.03, 1.136, 2.7, 0.36, 0.1], 'custom', { lux2: true, max: 86, acc: 23, turn: 2.2 }),
@@ -21036,7 +21036,7 @@
     if (!(mode === 'drive' && current && glIsAir(current)) || wastedT >= 0) return;
     const v = current;
     if (v.spec.invincible) return;   // helicopters are bullet-proof
-    if (v.glHp === undefined) { v.glMax = GL_AIRHP * (/b-?2|bomber/i.test(v.spec.name || '') ? 5 : v.spec.rocket ? 2.5 : 1); v.glHp = v.glMax; }
+    if (v.glHp === undefined) { v.glMax = GL_AIRHP * (/b-?2|bomber/i.test(v.spec.name || '') ? 2 : v.spec.rocket ? 1.5 : 1); v.glHp = v.glMax; }
     v.glHp -= d; $('hurt').style.opacity = 1; setTimeout(() => { $('hurt').style.opacity = 0; }, 120); shake = Math.max(shake, 0.4);
     if (v.glHp <= 0) {
       v.glHp = 0; glFx(v.x, v.y, v.z, true); toast('Your aircraft was shot down!', 'fail', 3500);
@@ -21409,7 +21409,7 @@
     for (const sl of MXA.slots) {
       if (sl.v && vehicles.includes(sl.v) && !sl.v.dead) continue;
       const v = createVehicle(byNum.get(sl.num), sl.x, sl.z, sl.h, {}); v.r = sl.r; v.mxBase = true; v.glStolen = true; sl.v = v;
-      if (/b-?2/i.test(v.spec.name)) { v.hp = v.maxHp = 1500; v.glMax = v.glHp = GL_AIRHP * 5; } else { v.hp = v.maxHp = 500; v.glMax = v.glHp = GL_AIRHP * 2.5; }
+      if (/b-?2/i.test(v.spec.name)) { v.hp = v.maxHp = 1500; v.glMax = v.glHp = GL_AIRHP * 2; } else { v.hp = v.maxHp = 500; v.glMax = v.glHp = GL_AIRHP * 1.5; }
     }
   }
   const mxUD0 = updateDubai;
@@ -21440,6 +21440,7 @@
   // Cleaner phone screen, bullet-proof helicopters.
   (function uiFit() {
     for (const s of SPECS) if (s.heli && !s.air && !s.flyer && !s.balloon && !s.chute) s.invincible = true;   // every helicopter is bullet-proof
+    for (const s of SPECS) if (s.air) s.invincible = false;   // the B-2, rockets and jets can be shot down
     const st = document.createElement('style');
     st.textContent = 'body.cm-bar .hint { bottom: auto !important; height: auto !important; }'   // the tall black box under the boss bar
       + '@media (pointer: coarse), (max-width: 900px) {'
