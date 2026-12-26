@@ -1327,6 +1327,23 @@
 
   const HOTEL_NAMES = ['Palace Downtown', 'Marina Pearl Hotel', 'Jumeirah Sands Resort', 'Oasis Grand Hotel', 'Skyline Suites', 'Creek Heritage Hotel', 'Royal Palm Hotel', 'Desert Rose Resort', 'Gulf View Hotel', 'Sheikh Zayed Inn'];
   const MOSQUE_NAMES = ['Al Noor Masjid', 'Jumeirah Masjid', 'Al Farooq Masjid', 'Al Salam Masjid', 'Sheikh Rashid Masjid', 'Al Rahma Masjid'];
+  // every country gets mosque names that fit it (Dubai keeps the Gulf names)
+  const MOSQUE_BY_COUNTRY = {
+    india: ['Jama Masjid', 'Juma Masjid', 'Moti Masjid', 'Noorani Masjid', 'Madina Masjid', 'Quba Masjid', 'Sunni Masjid'],
+    pakistan: ['Jamia Masjid', 'Madni Masjid', 'Ghousia Masjid', 'Faisal Town Masjid', 'Rehmania Masjid', 'Siddiq Masjid'],
+    uk: ['Central Mosque', 'Riverside Mosque', 'Abbey Road Mosque', 'Islamic Centre Mosque', 'Park Lane Mosque', 'High Street Mosque'],
+    us: ['Masjid An-Nur', 'Islamic Center Mosque', 'Community Mosque', 'Masjid Al-Iman', 'Main Street Mosque', 'Unity Mosque'],
+    france: ['Central Mosque', 'Grande Mosque', 'Al-Fath Mosque', 'Mosque of the Garden', 'Belleville Mosque', 'Seine Mosque'],
+    japan: ['Tokyo Camii', 'Otsuka Mosque', 'Islamic Centre Mosque', 'Sakura Mosque', 'Kobe Mosque', 'Harbour Mosque'],
+    egypt: ['Al-Nour Mosque', 'Al-Hussein Mosque', 'Sayyida Zeinab Mosque', 'Al-Fath Mosque', 'Al-Rahman Mosque', 'Nile Mosque'],
+    turkey: ['Fatih Camii', 'Yeni Camii', 'Merkez Camii', 'Eyup Camii', 'Sehzade Camii', 'Bosphorus Camii'],
+    singapore: ['Masjid Al-Falah', 'Masjid Jamae', 'Masjid Al-Ikhlas', 'Masjid Hajjah Fatimah', 'Masjid Bencoolen', 'Masjid An-Nur'],
+    australia: ['Central Mosque', 'Islamic Society Mosque', 'Gallipoli Mosque', 'Harbour Mosque', 'Park Mosque', 'Southside Mosque'],
+    china: ['Great Mosque', 'Niujie Mosque', 'Huaisheng Mosque', 'Qingzhen Mosque', 'Dongsi Mosque', 'Silk Road Mosque'],
+    saudi: ['King Fahd Mosque', 'Al-Rajhi Mosque', 'Al-Faisal Mosque', 'Al-Rahman Mosque', 'Al-Noor Mosque', 'Al-Salam Mosque'],
+  };
+  const MOSQUE_WORLD = { mumbai: 'india', delhi: 'india', agra: 'india', jaipur: 'india', kolkata: 'india', lahore: 'pakistan', london: 'uk', newyork: 'us', paris: 'france', tokyo: 'japan', cairo: 'egypt', istanbul: 'turkey', singapore: 'singapore', sydney: 'australia', shanghai: 'china', riyadh: 'saudi' };
+  function mosqueNamesFor() { return MOSQUE_BY_COUNTRY[MOSQUE_WORLD[WORLD.id]] || MOSQUE_NAMES; }
   const RESTAURANTS = [
     { name: 'Al Mandi Grill', cuisine: 'arabic', c: 0xb85c2e }, { name: 'Shawarma House', cuisine: 'arabic', c: 0xd9a02e }, { name: 'Karak and Co Cafe', cuisine: 'cafe', c: 0x8b5a2b },
     { name: 'Burger Barn', cuisine: 'burger', c: 0xc8102e }, { name: 'Pizza Piazza', cuisine: 'pizza', c: 0x2e7d32 }, { name: 'Sultan Seafood', cuisine: 'seafood', c: 0x1d6fa5 },
@@ -1414,7 +1431,7 @@
       if (pk) { mcParkingLot(lot, sx, sz, pk); continue; }
       const parkLot = () => mcParkingLot(lot, sx, sz, 'Parking');
       const greenLot = (n) => { lot.park = true; lot.ground = 'grass'; for (let i = 0; i < n; i++) lot.trees.push([sx * (14 + rnd() * 23), sz * (14 + rnd() * 23)]); lot.deco.push(['mc', 'park', sx * 25.5, sz * 25.5]); };
-      const mosqueLot = () => { bld(lot, 'mosque', sx * 25.5, sz * 25.5, 16, 16, 12, 0, { enter: { kind: 'mosque', name: pickName(MOSQUE_NAMES, rnd) } }); lot.trees.push([sx * 14, sz * 37], [sx * 37, sz * 14]); };
+      const mosqueLot = () => { bld(lot, 'mosque', sx * 25.5, sz * 25.5, 16, 16, 12, 0, { enter: { kind: 'mosque', name: pickName(mosqueNamesFor(), rnd) } }); lot.trees.push([sx * 14, sz * 37], [sx * 37, sz * 14]); };
       switch (zone) {
         case 'beach':
           if (sz < 0) {
@@ -6934,6 +6951,8 @@
   // Showrooms line the road through the chunks at cz = 2, cx = -8 .. -5 (west of home). Each lot holds one brand.
   // Cars are bought there; your villa only parks the cars you own (save.owned).
   save.owned = Array.isArray(save.owned) ? save.owned : ['1101', '1306', '2003', '6001'];
+  save.away = save.away && typeof save.away === 'object' ? save.away : {};
+  save.cargo = Array.isArray(save.cargo) ? save.cargo : [];
   const SR_CZ = 2, SR_CX0 = -8, SR_CX1 = -5;
   const PRICE = {
     1301: 1050000, 1401: 1100000, 1402: 1800000, 1403: 2300000, 1404: 650000,
@@ -6975,6 +6994,16 @@
     ['tesla', -7, 1, -1], ['landrover', -7, 1, 1], ['audi', -7, -1, -1], ['toyota', -7, -1, 1],
     ['indian', -8, 1, -1], ['bikes', -8, 1, 1], ['heli', -8, -1, -1], ['park', -8, -1, 1],
   ];
+  // every day the brand showrooms swap places along the row, so the cars in each building change daily
+  const SR_DAY = (() => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); })();
+  function dayRng(seed) { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  {
+    const slots = SR_LOTS.filter((l) => !['plaza', 'park', 'bikes', 'heli'].includes(l[0]));
+    const ids = slots.map((l) => l[0]), r = dayRng(SR_DAY);
+    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+    slots.forEach((l, i) => { l[0] = ids[i]; });
+  }
+  var FSR = {};    // showrooms abroad, filled in by the CARGO block
   const brandById = new Map(BRANDS.map((b) => [b.id, b]));
   const SR_W = 26, SR_D = 20, SR_H = 8;
   // a showroom's local frame: u along x, w toward the road (front); world = lot centre + (u, -sz * w)
@@ -7224,9 +7253,11 @@
 
   // ---- walking up to a car: name, price, buy ----
   function nearShowCar(x, z) {
-    if (WORLD.id !== 'dubai' || z < SR_CZ * CH - 40 || z > SR_CZ * CH + 40) return null;
+    const fr = WORLD.id !== 'dubai' ? FSR[WORLD.id] : null;
+    if (WORLD.id !== 'dubai' && !fr) return null;
+    if (!fr && (z < SR_CZ * CH - 40 || z > SR_CZ * CH + 40)) return null;
     let best = null, bd = Infinity;
-    for (const c of SHOW_CARS) {
+    for (const c of (fr ? fr.cars : SHOW_CARS)) {
       if (!showSpec(c)) continue;
       const d = Math.hypot(x - c.x, z - c.z);
       if (d < c.r && d < bd) { bd = d; best = c; }
@@ -7255,12 +7286,12 @@
     openPanel(c.brand.title + ' showroom', '', (act) => {
       if (act !== 'buy' || owns(c.num)) return;
       if (save.cash < price) { toast('Not enough cash for the ' + s.name + '.', 'fail'); return; }
-      save.cash -= price; save.owned.unshift(c.num); persist();
+      save.cash -= price; save.owned.unshift(c.num); if (WORLD.id !== 'dubai') save.away[c.num] = WORLD.id; persist();
       if (typeof addXP === 'function') addXP(Math.min(500, Math.round(price / 20000) + 40));
       const v = deliverBought(c.room, s);
       closePanel();
       partyPopper();
-      toast('Mubarak ho! The ' + s.name + ' is yours. Get in and drive it away. It is saved in your garage at the villa.', 'win', 5200);
+      toast('Mubarak ho! The ' + s.name + ' is yours. Get in and drive it away.' + (WORLD.id === 'dubai' ? ' It is saved in your garage at the villa.' : ' To bring it home, ship it from the airport cargo yard.'), 'win', 5200);
       // sit the player in it straight away so the new car can be driven out of the showroom
       setTimeout(() => { if (v && !v.dead && mode === 'foot' && !INT.active && vehicles.includes(v)) { try { enter(v); } catch (e) {} } }, 1500);
     });
@@ -7303,7 +7334,7 @@
   const HOME_SLOTS = [[-19.5, -17, Math.PI], [-22.5, -17, Math.PI], [-16.5, -17, Math.PI], [-25.5, -17, Math.PI], [-19.5, -35, 0], [-16.5, -35, 0], [-22.5, -35, 0]];
   const GARAGE_BOARD = { x: -24.2, z: -29.8 };
   const isHeliNum = (n) => !!(byNum.get(n) && byNum.get(n).heli);
-  const homeOrder = () => save.owned.filter((n) => byNum.get(n) && !isHeliNum(n));
+  const homeOrder = () => save.owned.filter((n) => byNum.get(n) && !isHeliNum(n) && !(save.away && save.away[n]));
   const padHeli = () => save.owned.find(isHeliNum) || null;
   const inMechanic = (num) => !!(save.mechJob && save.mechJob.num === num);
   spawnHomeVehicles = function () {
@@ -7381,7 +7412,7 @@
   // ---- hooks: hints, doors, the map ----
   const nearestDoor_sr = nearestDoor;
   nearestDoor = function (x, z) {
-    if (WORLD.id === 'dubai' && !INT.active && mode === 'foot') {
+    if ((WORLD.id === 'dubai' || FSR[WORLD.id]) && !INT.active && mode === 'foot') {
       const c = nearShowCar(x, z); if (c) return { kind: 'showcar', name: showSpec(c).name, car: c };
       if (nearBoard(x, z)) return { kind: 'mygarage', name: 'My garage' };
     }
@@ -7395,7 +7426,7 @@
   };
   const lifeHint_sr = lifeHint;
   lifeHint = function () {
-    if (started && !phoneOpen && !panelOpen && !uiBusy && !mapOpen && !INT.active && WORLD.id === 'dubai' && mode === 'foot') {
+    if (started && !phoneOpen && !panelOpen && !uiBusy && !mapOpen && !INT.active && (WORLD.id === 'dubai' || FSR[WORLD.id]) && mode === 'foot') {
       const c = nearShowCar(P.x, P.z); if (c) return showHint(c);
       if (nearBoard(P.x, P.z)) return 'My garage: choose which of your cars wait on the drive';
     }
@@ -8866,7 +8897,7 @@
       if (cx === 1 && cz === 0 && sx === 1 && sz === 1) { lot.ground = 'plaza'; bld(lot, 'terminal', sx * 25.5, sz * 25.5, 24, 22, 14, 0, { enter: { kind: 'airport', name: d.airport } }); continue; }
       const r = rnd();
       if (r < 0.1) { lot.park = true; lot.ground = 'grass'; for (let i = 0; i < 6; i++) lot.trees.push([sx * (14 + rnd() * 23), sz * (14 + rnd() * 23)]); }
-      else if (r < 0.1 + d.mosque) bld(lot, 'mosque', sx * 25.5, sz * 25.5, 16, 16, 12, 0, { enter: { kind: 'mosque', name: pickName(MOSQUE_NAMES, rnd) } });
+      else if (r < 0.1 + d.mosque) bld(lot, 'mosque', sx * 25.5, sz * 25.5, 16, 16, 12, 0, { enter: { kind: 'mosque', name: pickName(mosqueNamesFor(), rnd) } });
       else if (r < 0.28) {
         const pool = RESTAURANTS.filter((x) => d.cuisines.includes(x.cuisine));
         for (const [a0, a1] of [[13.5, 24.5], [26.5, 37.5]]) for (const [b0, b1] of [[13.5, 24.5], [26.5, 37.5]]) {
@@ -21465,6 +21496,200 @@
     document.head.appendChild(st);
   })();
   // </UIFIT>
+  // <CARGO>
+  // Showrooms in every country, a cargo yard at every airport (ship a car to another country), daily-changing stock abroad.
+  const FSR_POOL = {
+    india: ['1102', '1103', '1004', '1001', '1003', '1002', '1005', '1101', '1006'],
+    pakistan: ['1005', '1101', '1106', '1001', '1002', '1003', '1004', '1102'],
+    uk: ['1105', '1471', '1472', '1473', '1201', '1421', '1431', '1432', '1303'],
+    us: ['1304', '1443', '1441', '1442', '1202', '1204', '1307', '1481', '1103'],
+    france: ['1303', '1305', '1491', '1462', '1463', '1203', '1482', '1483'],
+    japan: ['1101', '1106', '1005', '1002', '1003', '1102', '1001', '1004'],
+    egypt: ['1101', '1106', '1005', '1104', '1002', '1003', '1004', '1201'],
+    turkey: ['1203', '1201', '1202', '1412', '1204', '1411', '1481', '1483'],
+    singapore: ['1201', '1421', '1422', '1411', '1307', '1441', '1462', '1303'],
+    australia: ['1304', '1472', '1101', '1106', '1442', '1204', '1303', '1105'],
+    china: ['1441', '1442', '1443', '1422', '1307', '1462', '1483', '1203'],
+    saudi: ['1104', '1106', '1105', '1301', '1401', '1431', '1433', '1403', '1202'],
+  };
+  const cgHash = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h; };
+  const FSR_CAND = [[1, 0, -1, 1], [1, 0, -1, -1], [1, 0, 1, -1], [2, 0, 1, 1], [2, 0, -1, 1], [2, 0, 1, -1], [2, 0, -1, -1]];
+  const FCARGO = {};     // world id -> { cx, cz, sx, sz, x, z } the cargo yard lot
+  for (const wid in WORLD_DEFS) {
+    if (wid === 'dubai') continue;
+    const d = WORLD_DEFS[wid];
+    const taken = (c) => (d.lm || []).some((e) => e[0] === c[0] && e[1] === c[1] && e[2] === c[2] && e[3] === c[3]);
+    const free = FSR_CAND.filter((c) => !taken(c));
+    if (free.length < 2) continue;
+    const pool = FSR_POOL[MOSQUE_WORLD[wid]] || FSR_POOL.india, r = dayRng(SR_DAY * 131 + cgHash(wid));
+    const sh = pool.slice(); for (let i = sh.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [sh[i], sh[j]] = [sh[j], sh[i]]; }
+    const cars = sh.slice(0, 4);
+    const brand = { id: 'f_' + wid, title: d.city + ' Motors', name: d.city.toUpperCase() + ' MOTORS', sub: d.country.toUpperCase() + ' · NEW CARS', bg: '#10243a', fg: '#ffffff', mark: 'wheel', wall: 0x1d4fa8, cars };
+    brandById.set(brand.id, brand);
+    const [cx, cz, sx, sz] = free[0], f = { wx: cx * CH + sx * 25.5, wz: cz * CH + sz * 25.5, sx, sz };
+    const [ex, ez] = srWorld(f, 0, 21.5);
+    const room = { brand, f, cx, sx, sz, exit: { x: ex, z: ez }, cars: [] };
+    srSlots(cars.length, false).forEach(([u, w], i) => { const [x, z] = srWorld(f, u, w); room.cars.push({ num: cars[i], brand, room, x, z, u, w, r: 4.4 }); });
+    [room.x, room.z] = srWorld(f, 0, 0);
+    FSR[wid] = { brand, room, cars: room.cars, key: free[0] };
+    const [kx, kz, ksx, ksz] = free[1];
+    FCARGO[wid] = { cx: kx, cz: kz, sx: ksx, sz: ksz, x: kx * CH + ksx * 25.5, z: kz * CH + ksz * 25.5 };
+  }
+  const cityLot_cg = cityLot;
+  cityLot = function (d, cx, cz, sx, sz, lot, rnd) {
+    if (cityLot_cg(d, cx, cz, sx, sz, lot, rnd)) return true;
+    const fr = FSR[d.id], cg = FCARGO[d.id];
+    if (fr && fr.key[0] === cx && fr.key[1] === cz && fr.key[2] === sx && fr.key[3] === sz) {
+      lot.ground = 'plaza'; lot.park = false; lot.buildings = []; lot.trees = []; lot.deco = [['showroom', fr.brand.id, sx, sz]]; lot.cols = [];
+      const L = (u, w) => srLocal({ sx, sz }, u, w);
+      const wall = (u0, u1, w0, w1) => { const [x0, z0] = L(u0, w0), [x1, z1] = L(u1, w1); lot.cols.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: Math.abs(x1 - x0) || 0.4, d: Math.abs(z1 - z0) || 0.4, h: SR_H }); };
+      wall(-SR_W / 2, SR_W / 2, -SR_D / 2, -SR_D / 2); wall(-SR_W / 2, -SR_W / 2, -SR_D / 2, SR_D / 2); wall(SR_W / 2, SR_W / 2, -SR_D / 2, SR_D / 2);
+      wall(-SR_W / 2, -2.6, SR_D / 2, SR_D / 2); wall(2.6, SR_W / 2, SR_D / 2, SR_D / 2);
+      srSlots(fr.cars.length, false).forEach(([u, w]) => { const [x, z] = L(u, w); lot.cols.push({ x, z, w: 4.4, d: 4.4, h: 1.6 }); });
+      const [tx, tz] = L(SR_W / 2 + 0.2, SR_D / 2 + 3); lot.cols.push({ x: tx, z: tz, w: 1.2, d: 1.2, h: 9 });
+      return true;
+    }
+    if (cg && cg.cx === cx && cg.cz === cz && cg.sx === sx && cg.sz === sz) { lot.ground = 'plaza'; lot.park = false; lot.buildings = []; lot.trees = []; lot.deco = []; lot.cols = []; return true; }
+    return false;
+  };
+
+  // ---- the cargo yard: a pad, a booth and a parked cargo plane (one group, moved to the current country) ----
+  const CARGO_DUBAI = { x: 790, z: -1068 };
+  const cargoPos = () => (WORLD.id === 'dubai' ? CARGO_DUBAI : FCARGO[WORLD.id] || null);
+  const cargoSlots = (p) => [[-9, 6], [-3, 6], [3, 6], [9, 6], [-9, 12], [-3, 12], [3, 12], [9, 12]].map(([u, w]) => ({ x: p.x + u, z: p.z + w }));
+  const cargoYard = new THREE.Group();
+  {
+    const g = cargoYard;
+    plane(g, 32, 20, mat(0x3b3e45), 0, 0.08, 9);
+    plane(g, 32.6, 0.5, mat(0xf2c230), 0, 0.1, -1); plane(g, 32.6, 0.5, mat(0xf2c230), 0, 0.1, 19);
+    plane(g, 0.5, 20.6, mat(0xf2c230), -16, 0.1, 9); plane(g, 0.5, 20.6, mat(0xf2c230), 16, 0.1, 9);
+    box(3.4, 2.8, 2.4, mat(0xe4e6ea), 0, 1.4, -3.4, g);
+    box(3.6, 0.3, 2.6, mat(0x1d4fa8), 0, 2.9, -3.4, g);
+    sign(g, 7, 1.1, labelMat('CARGO · SHIP YOUR CAR', '#ffffff', '#1d4fa8', 640, 90, 38), 0, 4.4, -3.4, 0);
+    sign(g, 7, 1.1, labelMat('CARGO · SHIP YOUR CAR', '#ffffff', '#1d4fa8', 640, 90, 38), 0, 4.4, -3.4, Math.PI);
+    for (const x of [-15, 15]) box(0.3, 7, 0.3, mat(0x2b2e34), x, 3.5, -1, g);
+    const pl = buildPlane(0x1f6f43);
+    const pg = pl.g; if (pl.gear && !pl.gear.parent) pg.add(pl.gear);
+    pg.scale.setScalar(0.55); pg.rotation.y = Math.PI / 2; pg.position.set(0, 2.55, -15);
+    g.add(pg);
+    g.traverse((o) => { o.userData.keep = true; });
+    scene.add(g);
+  }
+  function cargoPlace() {
+    const p = cargoPos();
+    cargoYard.visible = !!p;
+    if (p) cargoYard.position.set(p.x, 0, p.z);
+  }
+  cargoPlace();
+  const nearCargoDesk = (x, z) => { const p = cargoPos(); return !!p && !INT.active && mode === 'foot' && Math.hypot(x - p.x, z - (p.z - 3.4)) < 4.2; };
+
+  // ---- shipping ----
+  const kmBetween = (a, b) => { const A = WORLD_DEFS[a], B = WORLD_DEFS[b], R = Math.PI / 180; const dl = (B.lat - A.lat) * R, dn = (B.lon - A.lon) * R; const q = Math.sin(dl / 2) ** 2 + Math.cos(A.lat * R) * Math.cos(B.lat * R) * Math.sin(dn / 2) ** 2; return 12742 * Math.asin(Math.sqrt(q)); };
+  const cargoPrice = (km) => Math.round((2500 + km * 6) / 100) * 100;
+  const cargoEta = (km) => Math.round(90 + km / 10);
+  const carsOnYard = () => { const p = cargoPos(); if (!p) return []; return vehicles.filter((v) => !v.dead && v !== current && v.owned && (v.spec.kind === 'car' || v.spec.kind === 'bike') && save.owned.includes(v.spec.num) && Math.hypot(v.x - p.x, v.z - (p.z + 9)) < 22); };
+  let cargoPick = null;
+  function openCargo() {
+    cargoPick = null;
+    const render = () => {
+      const here = WORLD.id, list = carsOnYard();
+      let html = '<p class="note">Cargo desk. A cargo plane carries your car to another country. Park your own car on the yellow pad, then choose it here. When you reach that country, your car is waiting at its airport cargo yard. Ship it to Dubai and it is parked at your villa.</p>';
+      if (!cargoPick) {
+        if (!list.length) html += '<p class="note">No car of yours is on the pad. Drive one of your own cars onto the yellow pad, step out and talk to the desk again.</p>';
+        for (const v of list) html += '<button class="b" data-act="pick" data-n="' + v.spec.num + '" style="width:100%;margin:5px 0">' + v.spec.name + '</button>';
+        const mine = save.cargo.filter((c) => c.status === 'transit');
+        if (mine.length) html += '<p class="note" style="margin-top:10px"><b>On the way:</b><br>' + mine.map((c) => (byNum.get(c.num) || {}).name + ' to ' + WORLD_DEFS[c.to].city + ' · ' + fmtTotal(c.arrTotal)).join('<br>') + '</p>';
+      } else {
+        const s = byNum.get(cargoPick);
+        html += '<p class="note"><b>' + s.name + '</b>: where to?</p>';
+        for (const id in WORLD_DEFS) {
+          if (id === here) continue;
+          const km = kmBetween(here, id), price = cargoPrice(km);
+          html += '<button class="b" data-act="ship" data-to="' + id + '" style="width:100%;margin:4px 0;font-size:16px">' + WORLD_DEFS[id].city + ' · ' + fmtMoney(price) + ' · ' + fmtLeft(cargoEta(km)) + '</button>';
+        }
+        html += '<button class="b" data-act="back" style="width:100%;margin-top:8px;opacity:.8">Back</button>';
+      }
+      html += '<p class="note" style="margin-top:8px">Your cash: ' + fmtMoney(save.cash) + '</p>';
+      setPanel(html);
+    };
+    openPanel('Airport cargo · ' + WORLD_DEFS[WORLD.id].city, '', (act, data) => {
+      if (act === 'pick') { cargoPick = data.n; render(); return; }
+      if (act === 'back') { cargoPick = null; render(); return; }
+      if (act === 'ship') {
+        const to = data.to, num = cargoPick, v = carsOnYard().find((q) => q.spec.num === num);
+        if (!v || !WORLD_DEFS[to]) { cargoPick = null; render(); return; }
+        const km = kmBetween(WORLD.id, to), price = cargoPrice(km);
+        if (save.cash < price) { toast('Not enough cash for cargo to ' + WORLD_DEFS[to].city + '.', 'fail'); return; }
+        save.cash -= price;
+        const ent = { id: 'CG' + (100 + Math.floor(Math.random() * 900)), num, from: WORLD.id, to, price, arrTotal: GC.total + 60 + cargoEta(km), status: 'transit' };
+        save.cargo.push(ent); save.away[num] = 'transit';
+        try { removeVehicle(v); } catch (e) {}
+        persist(); closePanel();
+        toast('Cargo flight ' + ent.id + ' booked. Your ' + (byNum.get(num) || {}).name + ' reaches ' + WORLD_DEFS[to].city + ' at ' + fmtTotal(ent.arrTotal) + '. Fly there and it is waiting at the airport.', 'win', 6500);
+        beep([523, 659, 784], 0.4, 'sine', 0.08);
+        return;
+      }
+    });
+    render();
+  }
+  function cargoSpawn(num, wid) {
+    const p = wid === 'dubai' ? CARGO_DUBAI : FCARGO[wid]; const s = byNum.get(num);
+    if (!p || !s || vehicles.some((v) => v.spec.num === num && !v.dead)) return null;
+    const used = vehicles.filter((v) => !v.dead).map((v) => [v.x, v.z]);
+    for (const q of cargoSlots(p)) {
+      if (used.some(([x, z]) => Math.hypot(x - q.x, z - q.z) < 5)) continue;
+      const v = createVehicle(s, q.x, q.z, -Math.PI / 2, {}); v.owned = true; return v;
+    }
+    const v = createVehicle(s, p.x + 20, p.z + 9, -Math.PI / 2, {}); v.owned = true; return v;
+  }
+  function cargoDeliver() {
+    for (const c of save.cargo) {
+      if (c.status !== 'transit') continue;
+      if (!c.noted && GC.total >= c.arrTotal) { c.noted = true; persist(); }
+      if (WORLD.id !== c.to || GC.total < c.arrTotal) continue;
+      c.status = 'delivered'; const s = byNum.get(c.num);
+      if (c.to === 'dubai') {
+        delete save.away[c.num];
+        const i = save.owned.indexOf(c.num); if (i > 0) { save.owned.splice(i, 1); save.owned.unshift(c.num); }
+        persist(); try { spawnHomeVehicles(); } catch (e) {}
+        toast('Your cargo has landed. ' + (s ? s.name : 'Your car') + ' is parked at your villa.', 'win', 6000);
+      } else {
+        save.away[c.num] = c.to; persist(); cargoSpawn(c.num, c.to);
+        toast('Your cargo has landed. ' + (s ? s.name : 'Your car') + ' is waiting at the airport cargo yard.', 'win', 6000);
+      }
+    }
+  }
+  function cargoAwayHere() {
+    for (const n in save.away) if (save.away[n] === WORLD.id && WORLD.id !== 'dubai') cargoSpawn(n, WORLD.id);
+  }
+  let cargoT = 0;
+  const tickTravel_cg = tickTravel;
+  tickTravel = function (dt) { tickTravel_cg(dt); cargoT -= dt; if (cargoT <= 0) { cargoT = 1; try { cargoDeliver(); } catch (e) {} } };
+  const switchWorld_cg = switchWorld;
+  switchWorld = function (id, spawn) { switchWorld_cg(id, spawn); cargoPlace(); try { cargoAwayHere(); cargoDeliver(); } catch (e) {} };
+
+  // ---- hooks ----
+  const nearestDoor_cg = nearestDoor;
+  nearestDoor = function (x, z) { if (nearCargoDesk(x, z)) return { kind: 'cargo', name: 'Cargo desk' }; return nearestDoor_cg(x, z); };
+  const openDoor_cg = openDoor;
+  openDoor = function (d) { if (d && d.kind === 'cargo') { openCargo(); return; } openDoor_cg(d); };
+  const lifeHint_cg = lifeHint;
+  lifeHint = function () {
+    if (started && !phoneOpen && !panelOpen && !uiBusy && !mapOpen && !INT.active && mode === 'foot' && nearCargoDesk(P.x, P.z)) return 'Cargo desk: ship your car to another country';
+    return lifeHint_cg();
+  };
+  const staticPois_cg = staticPois;
+  staticPois = function () {
+    const L = staticPois_cg(), p = cargoPos();
+    try { POI_COL.cargo = '#4aa3ff'; POI_ICON.cargo = 'K'; POI_COL.showroom = POI_COL.showroom || '#e8c76a'; POI_ICON.showroom = POI_ICON.showroom || 'C'; } catch (e) {}
+    if (p && !L.some((q) => q.k === 'cargo')) L.push({ n: 'Airport cargo yard', x: p.x, z: p.z + 9, k: 'cargo', major: false });
+    const fr = FSR[WORLD.id];
+    if (fr && !L.some((q) => q.k === 'showroom')) L.push({ n: fr.brand.title + ' showroom', x: fr.room.x, z: fr.room.z, k: 'showroom', major: true });
+    return L;
+  };
+  if (location.hash === '#debug') window.__cargo = { FSR, FCARGO, openCargo, cargoDeliver, cargoSpawn, cargoPos, nearCargoDesk, carsOnYard, SR_DAY, mosqueNamesFor, SR_LOTS };
+  // </CARGO>
+
   // <MOBILE>
   // ================= Mobile controls: a joystick on the left, big buttons on the right =================
   // Every action has an on-screen button. Keyboard keys still work silently for the Windows build, but no text names them.
